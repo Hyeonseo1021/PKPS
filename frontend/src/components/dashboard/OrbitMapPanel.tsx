@@ -1,0 +1,34 @@
+import { useAppStore } from '../../store/appStore';
+
+export const OrbitMapPanel = () => {
+  const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
+  const setSelectedMoonId = useAppStore(s => s.setSelectedMoonId);
+  const planet = useAppStore(s => s.planets.find(p => p.id === selectedPlanetId));
+
+  if (!planet) return null;
+
+  return (
+    <div className="p-8 bg-black/40 backdrop-blur-3xl border border-white/5 rounded-xl shadow-2xl h-full relative overflow-hidden">
+      <div className="absolute top-0 left-0 w-full h-1 bg-white/20" />
+
+      <h2 className="text-white/60 font-medium tracking-[0.2em] mb-6 text-sm">SATELLITE NETWORK</h2>
+
+      <div className="flex space-x-4 overflow-x-auto pb-4 custom-scrollbar">
+        {planet.moons.map(sat => (
+          <div key={sat.id} onClick={() => setSelectedMoonId(sat.id)} className="flex flex-col items-center justify-center min-w-[140px] p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors cursor-pointer group relative overflow-hidden">
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity" style={{ backgroundColor: sat.color }} />
+            <span className="text-white/90 font-light tracking-wider text-sm mb-2">{sat.name}</span>
+            <span className="text-xs tracking-widest " style={{ color: sat.color }}>
+              Lvl.{sat.difficulty}
+            </span>
+          </div>
+        ))}
+        {planet.moons.length === 0 && (
+          <div className="w-full text-center text-white/30 text-sm py-8 font-light tracking-widest">
+            NO SATELLITES DETECTED
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
