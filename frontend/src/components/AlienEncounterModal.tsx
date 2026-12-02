@@ -1,103 +1,225 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '../store/appStore';
+import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { HologramAlien } from './HologramAlien';
 
 export const AlienEncounterModal = () => {
   const alienEncounterPlanetId = useAppStore(s => s.alienEncounterPlanetId);
   const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
+  const alienEncounterMoonId = useAppStore(s => s.alienEncounterMoonId);
+  const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
+  const selectedMoonId = useAppStore(s => s.selectedMoonId);
   const planets = useAppStore(s => s.planets);
+  const profileId = useAppStore(s => s.profileId);
+  const fetchRecords = useAppStore(s => s.fetchRecords);
 
-  if (!alienEncounterPlanetId) return null;
+  const [status, setStatus] = useState<'connecting' | 'questioning' | 'answering' | 'evaluating' | 'finished' | 'error'>('connecting');
+  const [question, setQuestion] = useState('');
+  const [userAnswer, setUserAnswer] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [score, setScore] = useState(0);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [errorPhase, setErrorPhase] = useState<'question' | 'evaluation'>('question');
+  const [retryCount, setRetryCount] = useState(0);
+  const evaluationInFlight = useRef(false);
 
-  const planet = planets.find(p => p.id === alienEncounterPlanetId);
-  if (!planet) return null;
+  const activeMoonId = alienEncounterMoonId || selectedMoonId;
+  const activePlanetId = alienEncounterPlanetId || planets.find(p => p.moons?.some(m => m.id === activeMoonId))?.id;
+  const planet = planets.find(p => p.id === activePlanetId);
+
+  const isVisible = !!alienEncounterPlanetId || !!alienEncounterMoonId;
+
+  useEffect(() => {
+    if (isVisible && activePlanetId && activeMoonId) {
+      let cancelled = false;
+      let timer: number | undefined;
+      const controller = new AbortController();
+      setStatus('connecting');
+      setErrorMessage('');
+      setQuestion('');
+      setScore(0);
+      // Fetch mission question using the specific moon/record ID[cite: 5]
+      fetch(`http://localhost:8001/api/missions/daily?moon_id=${activeMoonId}`, {
+        headers: { 'X-Profile-Id': profileId ?? '' }, signal: controller.signal
+      })
+        .then(res => readApiResponse<{ question?: unknown }>(res, '질문을 가져오지 못했습니다. 다시 시도해 주세요.'))
+        .then(data => {
+          if (cancelled) return;
+          if (typeof data.question !== 'string' || !data.question.trim()) {
+            throw new ApiRequestError('AI가 올바른 질문을 보내지 않았습니다. 다시 시도해 주세요.');
+          }
+          setQuestion(data.question);
+          timer = window.setTimeout(() => setStatus('questioning'), 1500);
+        })
+        .catch(err => {
+          if (cancelled) return;
+          console.error(err);
+          setErrorMessage(requestErrorMessage(err, '질문을 가져오지 못했습니다. 백엔드와 AI 서버 연결을 확인해 주세요.'));
+          setErrorPhase('question');
+          setStatus('error');
+        });
+      return () => {
+        cancelled = true;
+        controller.abort();
+        if (timer !== undefined) window.clearTimeout(timer);
+      };
+    }
+  }, [isVisible, activePlanetId, activeMoonId, profileId, retryCount]);
+
+  if (!isVisible || !planet) return null;
+
+  const handleSubmit = async () => {
+    if (!userAnswer.trim() || !activeMoonId || evaluationInFlight.current) return;
+    evaluationInFlight.current = true;
+    setStatus('evaluating');
+    try {
+      const res = await fetch('http://localhost:8001/api/missions/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
+        body: JSON.stringify({ moonId: activeMoonId, question, userAnswer })
+      });
+      const data = await readApiResponse<{ aiFeedback?: unknown; masteryScore?: unknown }>(res, '평가 결과를 가져오지 못했습니다. 다시 시도해 주세요.');
+      if (typeof data.aiFeedback !== 'string' || !data.aiFeedback.trim() || typeof data.masteryScore !== 'number' || data.masteryScore < 1 || data.masteryScore > 5) {
+        throw new ApiRequestError('AI 평가 결과가 올바르지 않습니다. 다시 시도해 주세요.');
+      }
+      setFeedback(data.aiFeedback);
+      setScore(data.masteryScore);
+      await fetchRecords();
+      setStatus('finished');
+    } catch (e) {
+      console.error(e);
+      setErrorMessage(requestErrorMessage(e, '평가 중 오류가 발생했습니다. 백엔드와 AI 서버 연결을 확인해 주세요.'));
+      setErrorPhase('evaluation');
+      setStatus('error');
+    } finally {
+      evaluationInFlight.current = false;
+    }
+  };
+
+  const handleClose = () => {
+    setAlienEncounterPlanetId(null);
+    setAlienEncounterMoonId(null);
+    setUserAnswer('');
+    setFeedback('');
+    setScore(0);
+    setErrorMessage('');
+    setStatus('connecting');
+  };
 
   return (
-    <div className="absolute inset-0 z-[250] flex items-center justify-center pointer-events-auto bg-black">
+    <div className="fixed inset-0 z-[10000] flex pointer-events-auto bg-[#030508] font-sans">
+      <div className="relative h-full w-full overflow-hidden flex flex-col justify-between">
 
-      {/* 전체 화면 영상통화 컨테이너 */}
-      <div className="relative w-full h-full overflow-hidden bg-black flex flex-col justify-between">
+        {/* 홀로그램 투영: 이미지의 색과 밝기는 고정하고, 합성 가능한 층만 움직인다. */}
+        <div className="alien-hologram absolute inset-0 z-0" aria-hidden="true">
+          <HologramAlien />
+          <div className="alien-hologram__scanlines" />
+          <div className="alien-hologram__sweep" />
+          <div className="alien-hologram__vignette" />
+        </div>
 
-        {/* 1. 배경 외계인 홀로그램 이미지 (Full Screen) */}
-        <img
-          src="/alien_hologram.jpg"
-          alt="Alien Native Video Call"
-          className="absolute inset-0 w-full h-full object-contain opacity-90"
-        />
-
-        {/* 영상 송출 이펙트 (오버레이) */}
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(0,229,255,0.05)_1px,transparent_1px)] bg-[length:100%_4px] pointer-events-none z-10" />
-        <div className="absolute inset-0 shadow-[inset_0_0_200px_rgba(0,229,255,0.6)] pointer-events-none z-10 mix-blend-screen" />
-
-        {/* 2. 상단 UI (통화 상태, 타이머, 종료 버튼) */}
+        {/* 2. 상단 UI (클린 글래스모피즘 알림창) */}
         <div className="relative z-20 flex justify-between items-start p-10 w-full pointer-events-none">
-          {/* 좌측 상단: 상태표시 */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-4">
-              <span className="w-4 h-4 rounded-full bg-red-500 animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.8)]" />
-              <span className="text-white  tracking-[0.2em] text-lg shadow-black drop-shadow-md">LIVE SECURE SIGNAL</span>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-4 bg-white/5 backdrop-blur-xl px-6 py-3 rounded-full border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444] animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.9)]" />
+              <span className="text-white/90 tracking-[0.2em] text-[11px] font-medium pt-px uppercase">LIVE SECURE SIGNAL</span>
             </div>
-            <p className="text-hologram-cyan  text-sm tracking-widest bg-black/40 px-3 py-1 rounded inline-block backdrop-blur-sm border border-hologram-cyan/30 mt-2">
-              TARGET: {planet.name} NATIVE
-            </p>
+            <div className="bg-[#00e5ff]/10 backdrop-blur-md px-5 py-2 rounded-full border border-[#00e5ff]/20 self-start">
+              <p className="text-[#00e5ff]/90 text-[10px] tracking-[0.2em] font-medium uppercase">
+                TARGET: {planet.name} NATIVE
+              </p>
+            </div>
           </div>
 
-          {/* 우측 상단: 타이머 및 종료 */}
-          <div className="flex flex-col items-end gap-6 pointer-events-auto">
-            <div className="text-white  tracking-widest text-2xl shadow-black drop-shadow-lg">
-              00:03:42
-            </div>
+          <div className="flex flex-col items-end pointer-events-auto">
             <button
-              onClick={() => setAlienEncounterPlanetId(null)}
-              className="px-8 py-3 bg-red-500/20 border-2 border-red-500/50 text-red-100 hover:bg-red-500/40 hover:text-white transition  text-lg tracking-widest rounded-lg shadow-[0_0_20px_rgba(239,68,68,0.3)] backdrop-blur-md"
+              onClick={handleClose}
+              className="px-8 py-3.5 bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 hover:text-white hover:border-red-500/40 transition-all text-[11px] tracking-[0.2em] rounded-full backdrop-blur-xl font-bold shadow-[0_0_20px_rgba(239,68,68,0.1)]"
             >
-              ✕ END CALL
+              END CALL
             </button>
           </div>
         </div>
 
-        {/* 3. 하단 UI (자막/대화 내역 및 마이크 조작부) */}
-        <div className="relative z-20 w-full p-10 flex items-end justify-between pointer-events-none">
+        {/* 3. 하단 UI (대화창 및 입력 폼) */}
+        <div className="alien-hologram__interface relative z-20 w-full p-10 flex flex-col items-center justify-end pointer-events-none gap-6 h-full pb-16">
 
-          {/* 좌측 하단: 대화 내역 (자막 느낌) */}
-          <div className="w-[600px] flex flex-col gap-4">
-            <div className="p-5 bg-black/60 border border-hologram-cyan/30 rounded-2xl backdrop-blur-md shadow-lg pointer-events-auto">
-              <p className="text-hologram-cyan/70 text-xs  mb-2">SYSTEM_</p>
-              <p className="text-hologram-cyan/90  text-base leading-relaxed">
-                [{planet.name}] 행성의 원주민과 영상 교신이 연결되었습니다.
-                이들에게 이 행성의 주요 개념을 파인만 기법으로 설명하십시오.
-              </p>
-            </div>
+          {/* Alien Dialogue Box (둥근 유리 패널) */}
+          <div className="w-full max-w-4xl flex flex-col gap-4 pointer-events-auto">
+            <div className="p-10 bg-white/5 border border-white/10 rounded-[40px] backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] flex flex-col transition-all duration-500">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-2 h-2 rounded-full bg-[#00e5ff] shadow-[0_0_8px_#00e5ff] animate-pulse" />
+                <p className="text-white/40 text-[10px] tracking-[0.2em] font-medium uppercase">NATIVE TRANSMISSION</p>
+              </div>
 
-            <div className="p-6 bg-hologram-cyan/10 border-l-4 border-hologram-cyan rounded-r-2xl backdrop-blur-md shadow-lg pointer-events-auto">
-              <p className="text-white/50 text-xs  mb-2">NATIVE</p>
-              <p className="text-white text-xl font-light tracking-wide leading-relaxed drop-shadow-md">
-                "저한테 지식을 설명해주세요!"
+              <p role={status === 'error' ? 'alert' : undefined} className="text-white/90 text-2xl font-light tracking-wide leading-relaxed">
+                {status === 'connecting' && "AI가 학습 기록을 읽고 질문을 만들고 있습니다..."}
+                {(status === 'questioning' || status === 'answering') && question}
+                {status === 'evaluating' && "답변을 분석 중입니다..."}
+                {status === 'finished' && feedback}
+                {status === 'error' && errorMessage}
               </p>
+
+              {/*[cite: 5] Mastery Score Badge */}
+              {status === 'finished' && score > 0 && (
+                <div className="mt-8 flex items-center">
+                  <div className="bg-[#00e5ff]/10 px-6 py-3 border border-[#00e5ff]/30 text-[#00e5ff] text-[11px] font-bold tracking-[0.2em] rounded-full flex items-center gap-3">
+                    <span>MASTERY SCORE</span>
+                    <span className="text-white/30">|</span>
+                    <span className="text-lg text-white">{score} <span className="text-[#00e5ff]/50 text-sm">/ 5</span></span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* 우측 하단/중앙: 마이크 입력부 */}
-          <div className="flex flex-col items-center gap-6 pointer-events-auto bg-black/50 p-8 rounded-3xl border border-hologram-cyan/20 backdrop-blur-lg">
-            <p className="text-white/60  text-sm tracking-widest">HOLD TO TRANSMIT AUDIO</p>
-
-            <button
-              className="w-32 h-32 rounded-full bg-hologram-cyan/10 border-4 border-hologram-cyan flex items-center justify-center text-hologram-cyan hover:bg-hologram-cyan hover:text-black hover:shadow-[0_0_50px_rgba(0,229,255,0.6)] transition-all active:scale-95 group relative"
-            >
-              {/* 애니메이션 물결 효과 */}
-              <div className="absolute inset-0 rounded-full border-2 border-hologram-cyan animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] opacity-50" />
-              <span className="text-6xl">🎤</span>
-            </button>
-
-            <div className="flex gap-2 items-center h-10 mt-2">
-              <div className="w-1.5 h-4 bg-hologram-cyan/40 rounded-full animate-pulse" />
-              <div className="w-1.5 h-8 bg-hologram-cyan/60 rounded-full animate-pulse" style={{ animationDelay: '0.1s' }} />
-              <div className="w-1.5 h-5 bg-hologram-cyan/50 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }} />
-              <div className="w-1.5 h-10 bg-hologram-cyan/80 rounded-full animate-pulse" style={{ animationDelay: '0.3s' }} />
-              <div className="w-1.5 h-6 bg-hologram-cyan/60 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }} />
-              <div className="w-1.5 h-4 bg-hologram-cyan/40 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }} />
+          {/* User Input Box */}
+          {(status === 'questioning' || status === 'answering') && (
+            <div className="w-full max-w-4xl flex flex-col pointer-events-auto bg-black/40 p-3 rounded-[32px] border border-white/10 backdrop-blur-2xl transition-all focus-within:border-[#00e5ff]/40 focus-within:bg-black/60 shadow-xl">
+              <textarea
+                value={userAnswer}
+                onChange={(e) => {
+                  setUserAnswer(e.target.value);
+                  if (status === 'questioning') setStatus('answering');
+                }}
+                placeholder="외계인이 이해할 수 있도록 명확하고 쉬운 언어로 답변을 작성하세요..."
+                className="w-full h-32 bg-transparent text-white/90 p-6 outline-none resize-none font-light leading-relaxed placeholder:text-white/20 text-lg custom-scrollbar"
+              />
+              <div className="flex justify-end p-2 shrink-0">
+                <button
+                  onClick={handleSubmit}
+                  disabled={!userAnswer.trim()}
+                  className="px-10 py-4 rounded-full bg-[#00e5ff]/10 border border-[#00e5ff]/30 text-[#00e5ff] hover:bg-[#00e5ff]/20 hover:border-[#00e5ff]/60 hover:text-white transition-all font-bold tracking-[0.2em] text-[11px] disabled:opacity-30 disabled:hover:bg-[#00e5ff]/10 disabled:hover:text-[#00e5ff] shadow-[0_0_15px_rgba(0,229,255,0.1)]"
+                >
+                  TRANSMIT ANSWER
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
+          {status === 'error' && (
+            <div className="pointer-events-auto mt-4">
+              <button
+                onClick={() => errorPhase === 'question' ? setRetryCount(count => count + 1) : void handleSubmit()}
+                className="px-12 py-4 rounded-full border border-red-400/50 bg-red-500/10 text-red-200 hover:bg-red-500/20 tracking-[0.2em] text-[11px] font-bold"
+              >
+                다시 시도
+              </button>
+            </div>
+          )}
+
+          {/* Mission Accomplished Button */}
+          {status === 'finished' && (
+            <div className="pointer-events-auto mt-4">
+              <button
+                onClick={handleClose}
+                className="px-12 py-4 rounded-full bg-[#00e5ff]/10 border border-[#00e5ff]/30 text-[#00e5ff] hover:bg-[#00e5ff] hover:text-black transition-all font-bold tracking-[0.2em] text-[11px] shadow-[0_0_20px_rgba(0,229,255,0.2)] hover:shadow-[0_0_30px_rgba(0,229,255,0.5)]"
+              >
+                MISSION ACCOMPLISHED
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

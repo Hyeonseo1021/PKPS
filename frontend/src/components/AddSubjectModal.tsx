@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { getDifficultyColor } from '../store/appStore';
+import { requestErrorMessage } from '../utils/apiError';
 
 interface Props {
   title: string;
@@ -7,7 +8,7 @@ interface Props {
   initialName?: string;
   initialDifficulty?: number;
   onClose: () => void;
-  onSubmit: (name: string, difficulty: number) => void;
+  onSubmit: (name: string, difficulty: number) => Promise<void>;
 }
 
 const DIFF_LABELS = [
@@ -45,6 +46,9 @@ const colorAt = (value: number, stops: string[]) => {
 export const AddSubjectModal = ({ title, placeholder, initialName = '', initialDifficulty = 1, onClose, onSubmit }: Props) => {
   const [name, setName] = useState(initialName);
   const [difficulty, setDifficulty] = useState(initialDifficulty); // 1.00 ~ 5.00 연속값
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+  const submitInFlight = useRef(false);
 
   const stops = useMemo(() => DIFF_LABELS.map(d => getDifficultyColor(d.level)), []);
   const liveColor = useMemo(() => colorAt(difficulty, stops), [difficulty, stops]);
@@ -52,80 +56,84 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
   const nearestLevel = Math.min(5, Math.max(1, Math.round(difficulty)));
   const nearestLabel = DIFF_LABELS.find(d => d.level === nearestLevel)?.label ?? '';
 
-  const trackGradient = `linear-gradient(90deg, ${stops.map((c, i) => `${c} ${(i / (stops.length - 1)) * 100}%`).join(', ')})`;
+  const trackGradient = `linear-gradient(90deg, ${stops.map((c, i) => `${c}${(i / (stops.length - 1)) * 100}%`).join(', ')})`;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim()) {
-      onSubmit(name.trim(), Math.round(difficulty));
+    if (!name.trim() || submitInFlight.current) return;
+    submitInFlight.current = true;
+    setIsSaving(true);
+    setError('');
+    try {
+      await onSubmit(name.trim(), Math.round(difficulty));
       onClose();
+    } catch (cause) {
+      setError(requestErrorMessage(cause, '저장하지 못했습니다. 백엔드 연결을 확인하고 다시 시도해 주세요.'));
+    } finally {
+      submitInFlight.current = false;
+      setIsSaving(false);
     }
   };
 
   const isLocked = name.trim().length > 0;
 
   return (
-    <div className="absolute inset-0 z-[300] bg-space-black/70 backdrop-blur-md flex items-center justify-center pointer-events-auto" onMouseDown={onClose}>
-
-      {/* 렌즈 왜곡 배경 (터미널 뷰) */}
-      <div className="absolute inset-0 pointer-events-none z-0 bg-[linear-gradient(rgba(0,229,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(0,229,255,0.02)_1px,transparent_1px)] bg-[length:40px_4px,40px_100%] opacity-60 mix-blend-screen" />
-
+    <div className="absolute inset-0 z-[300] bg-[#030508]/60 backdrop-blur-md flex items-center justify-center pointer-events-auto transition-all" onMouseDown={() => { if (!submitInFlight.current) onClose(); }}>
       <form
         onSubmit={handleSubmit}
         onMouseDown={e => e.stopPropagation()}
-        className="relative z-10 w-[560px] bg-space-panel/95 border border-hologram-cyan/30 flex flex-col p-8 [clip-path:polygon(0_0,95%_0,100%_5%,100%_100%,5%_100%,0_95%)] transition-shadow duration-500"
-        style={{ boxShadow: `0 0 40px -6px ${liveColor}55, 0 0 0 1px rgba(0,229,255,0.05)` }}
+        className="relative z-10 w-[500px] bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl flex flex-col p-8 transition-shadow duration-500 font-sans"
+        style={{ boxShadow: `0 20px 50px -10px ${liveColor}30, inset 0 0 0 1px rgba(255,255,255,0.05)` }}
       >
-
-        {/* 장식용 프레임 */}
-        <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-hologram-cyan m-1" />
-        <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-hologram-cyan m-1" />
-
-        <button type="button" onClick={onClose} className="absolute top-4 right-4 z-50 w-10 h-10 flex items-center justify-center text-hologram-cyan/50 hover:text-hologram-cyan text-xl transition bg-hologram-cyan/5 border border-hologram-cyan/20 hover:shadow-hologram-glow hover:bg-hologram-cyan/20 cursor-pointer">
+        {/* 닫기 버튼 */}
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); if (!submitInFlight.current) onClose(); }}
+          disabled={isSaving}
+          className="absolute top-6 right-6 z-50 w-8 h-8 flex items-center justify-center rounded-full text-white/40 hover:text-white hover:bg-white/10 transition-all cursor-pointer pointer-events-auto"
+        >
           ✕
         </button>
 
-        {/* 헤더: 관제실 텔레메트리 스트립 */}
-        <div className="border-b border-hologram-cyan/30 pb-4 mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <p
-              className=" text-[10px] tracking-[0.2em] px-2 py-1 border transition-colors duration-300"
-              style={{
-                color: isLocked ? '#4ade80' : 'rgba(0,229,255,0.4)',
-                borderColor: isLocked ? '#4ade8060' : 'rgba(0,229,255,0.2)',
-              }}
-            >
-              {isLocked ? 'DESIGNATION LOCKED' : 'AWAITING DESIGNATION'}
-            </p>
+        {/* 헤더 */}
+        <div className="border-b border-white/10 pb-5 mb-8">
+          <div className="flex items-center mb-3">
+            <div className={`px-3 py-1 rounded-full text-[9px] tracking-[0.2em] font-medium transition-colors duration-300 ${isLocked ? 'bg-[#4ade80]/10 text-[#4ade80]' : 'bg-white/5 text-white/40'}`}>
+              <div className="flex items-center gap-2">
+                {isLocked && <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] animate-pulse" />}
+                {isLocked ? 'TARGET LOCKED' : 'AWAITING TARGET'}
+              </div>
+            </div>
           </div>
-          <h2 className="text-2xl font-light text-white tracking-[0.2em]">{title}</h2>
+          <h2 className="text-2xl font-light text-white/90 tracking-[0.15em]">{title}</h2>
         </div>
 
         {/* 이름 입력 */}
-        <div className="relative mb-5 group">
+        <div className="relative mb-8">
           <input
             value={name}
             onChange={e => setName(e.target.value)}
+            disabled={isSaving}
             placeholder={placeholder}
-            className="w-full bg-hologram-cyan/5 border border-hologram-cyan/20 pl-12 pr-4 py-4 text-lg  text-hologram-cyan outline-none focus:border-hologram-cyan focus:bg-hologram-cyan/10 transition-colors placeholder:text-hologram-cyan/20 [clip-path:polygon(0_0,100%_0,100%_90%,98%_100%,0_100%)]"
+            className="w-full bg-black/20 border border-white/10 rounded-xl px-5 py-4 text-lg text-white outline-none focus:border-hologram-cyan/50 focus:bg-white/5 transition-all placeholder:text-white/20 shadow-inner"
             autoFocus
             spellCheck={false}
           />
         </div>
 
-        {/* 난이도: 드래그 슬라이더 + %에 따른 실시간 색상 보간 */}
+        {/* 난이도 슬라이더 */}
         <div className="mb-10">
-          <div className="flex items-end justify-between mb-3">
-            <p className="text-hologram-cyan/60  text-me tracking-widest">DIFFICULTY</p>
+          <div className="flex items-end justify-between mb-4 px-1">
+            <p className="text-white/40 text-[10px] tracking-[0.2em] font-medium">DIFFICULTY LEVEL</p>
             <p
-              className=" text-sm tracking-widest transition-colors duration-150"
-              style={{ color: liveColor, textShadow: `0 0 12px ${liveColor}80` }}
+              className="text-xs tracking-[0.2em] font-medium transition-colors duration-150"
+              style={{ color: liveColor, textShadow: `0 0 15px ${liveColor}80` }}
             >
-              LV {nearestLevel} · {nearestLabel} · {Math.round(percent)}%
+              LV.{nearestLevel} <span className="mx-1 text-white/20">|</span> {nearestLabel} <span className="mx-1 text-white/20">|</span> {Math.round(percent)}%
             </p>
           </div>
 
-          <div className="relative py-3">
+          <div className="relative py-2">
             <input
               type="range"
               min={1}
@@ -133,6 +141,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
               step={0.01}
               value={difficulty}
               onChange={e => setDifficulty(parseFloat(e.target.value))}
+              disabled={isSaving}
               className="orbit-slider w-full"
               style={{
                 ['--track-gradient' as string]: trackGradient,
@@ -141,19 +150,19 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
             />
 
             {/* 눈금 */}
-            <div className="flex justify-between mt-2 px-[2px]">
+            <div className="flex justify-between mt-3 px-1">
               {DIFF_LABELS.map(d => {
                 const active = d.level === nearestLevel;
                 const c = stops[d.level - 1];
                 return (
-                  <div key={d.level} className="flex flex-col items-center gap-1" style={{ width: '10%' }}>
+                  <div key={d.level} className="flex flex-col items-center gap-1.5" style={{ width: '10%' }}>
                     <div
-                      className="w-px transition-all duration-150"
-                      style={{ height: active ? 8 : 4, backgroundColor: active ? c : `${c}40` }}
+                      className="w-px transition-all duration-300 rounded-full"
+                      style={{ height: active ? 6 : 3, backgroundColor: active ? c : 'rgba(255,255,255,0.2)' }}
                     />
                     <span
-                      className=" text-[14px] tracking-tighter transition-colors duration-150"
-                      style={{ color: active ? c : `${c}50` }}
+                      className="text-[10px] tracking-[0.1em] font-medium transition-colors duration-300"
+                      style={{ color: active ? c : 'rgba(255,255,255,0.3)' }}
                     >
                       {d.label}
                     </span>
@@ -164,13 +173,21 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
           </div>
         </div>
 
-        <div className="border-t border-hologram-cyan/20 pt-6 flex justify-end">
+        {/* 하단 버튼 */}
+        {error && <p role="alert" className="mb-4 text-sm text-red-300">{error}</p>}
+        <div className="pt-2 flex justify-end">
           <button
             type="submit"
-            className="px-8 py-3 bg-hologram-cyan/10 border  tracking-[0.3em] font-bold transition-all [clip-path:polygon(10%_0,100%_0,100%_100%,0_100%)]"
-            style={{ borderColor: liveColor, color: liveColor, boxShadow: `0 0 15px ${liveColor}40` }}
+            disabled={isSaving || !name.trim()}
+            className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-[11px] tracking-[0.2em] font-bold transition-all hover:brightness-125 relative z-50 pointer-events-auto disabled:cursor-wait disabled:opacity-50"
+            style={{
+              backgroundColor: `${liveColor}15`,
+              color: liveColor,
+              border: `1px solid ${liveColor}40`,
+              boxShadow: `0 0 20px ${liveColor}10`
+            }}
           >
-            {initialName ? 'UPDATE ORBIT' : 'INITIALIZE ORBIT'}
+            {isSaving ? '저장 중...' : initialName ? 'UPDATE ORBIT' : 'INITIALIZE ORBIT'}
           </button>
         </div>
       </form>
@@ -179,42 +196,48 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         .orbit-slider {
           -webkit-appearance: none;
           appearance: none;
-          height: 6px;
+          height: 4px;
           background: transparent;
           cursor: pointer;
         }
         .orbit-slider::-webkit-slider-runnable-track {
-          height: 6px;
-          border-radius: 1px;
+          height: 4px;
+          border-radius: 2px;
           background: var(--track-gradient);
         }
         .orbit-slider::-webkit-slider-thumb {
           -webkit-appearance: none;
-          width: 16px;
-          height: 16px;
-          margin-top: -5px;
-          border-radius: 2px;
-          transform: rotate(45deg);
+          width: 18px;
+          height: 18px;
+          margin-top: -7px;
+          border-radius: 50%;
           background: var(--thumb-color);
-          border: 2px solid rgba(255,255,255,0.85);
-          box-shadow: 0 0 10px var(--thumb-color);
+          border: 2px solid rgba(255, 255, 255, 0.9);
+          box-shadow: 0 0 12px var(--thumb-color);
+          transition: transform 0.1s;
+        }
+        .orbit-slider::-webkit-slider-thumb:hover {
+          transform: scale(1.15);
         }
         .orbit-slider::-moz-range-track {
-          height: 6px;
-          border-radius: 1px;
+          height: 4px;
+          border-radius: 2px;
           background: var(--track-gradient);
         }
         .orbit-slider::-moz-range-progress {
           background: transparent;
         }
         .orbit-slider::-moz-range-thumb {
-          width: 16px;
-          height: 16px;
-          border-radius: 2px;
-          transform: rotate(45deg);
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
           background: var(--thumb-color);
-          border: 2px solid rgba(255,255,255,0.85);
-          box-shadow: 0 0 10px var(--thumb-color);
+          border: 2px solid rgba(255, 255, 255, 0.9);
+          box-shadow: 0 0 12px var(--thumb-color);
+          transition: transform 0.1s;
+        }
+        .orbit-slider::-moz-range-thumb:hover {
+          transform: scale(1.15);
         }
       `}</style>
     </div>

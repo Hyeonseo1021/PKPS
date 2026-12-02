@@ -1,224 +1,238 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useAppStore } from '../store/appStore';
+import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 
 export const DailyDiary = () => {
   const isDiaryOpen = useAppStore(s => s.isDiaryOpen);
   const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
-  const logs = useAppStore(s => s.logs) || [];
-  const addLog = useAppStore(s => s.addLog);
-  const updateLog = useAppStore(s => s.updateLog);
-  const deleteLog = useAppStore(s => s.deleteLog);
+  const selectedMoonId = useAppStore(s => s.selectedMoonId);
+  const profileId = useAppStore(s => s.profileId);
 
-  const [title, setTitle] = useState('');
-  const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'writing' | 'evaluating' | 'results' | 'error'>('idle');
+  const [topic, setTopic] = useState('');
+  const [moonId, setMoonId] = useState('');
+  const [text, setText] = useState('');
+  const [feedback, setFeedback] = useState<{ remembered: string[], missed: string[] } | null>(null);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [errorPhase, setErrorPhase] = useState<'start' | 'evaluate'>('start');
 
-  const editorRef = useRef<HTMLDivElement>(null);
+  const [timeLeft, setTimeLeft] = useState(180); // 3 minutes
+
+  // Timer logic
+  useEffect(() => {
+    let interval: any;
+    if (status === 'writing' && timeLeft > 0) {
+      interval = setInterval(() => setTimeLeft(t => t - 1), 1000);
+    } else if (timeLeft === 0 && status === 'writing') {
+      handleSubmit();
+    }
+    return () => clearInterval(interval);
+  }, [status, timeLeft]);
+
+  // Format time
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
+  // Reset when opened/closed
+  useEffect(() => {
+    if (!isDiaryOpen) {
+      setStatus('idle');
+      setText('');
+      setFeedback(null);
+      setErrorMessage('');
+      setTimeLeft(180);
+    }
+  }, [isDiaryOpen]);
 
   if (!isDiaryOpen) return null;
 
-  const handleTransmit = () => {
-    const editorContent = editorRef.current?.innerHTML || '';
-    if (title.trim() || editorContent.trim()) {
-      if (isEditing && selectedLogId) {
-        updateLog(selectedLogId, title, editorContent);
-        setIsEditing(false);
-      } else {
-        addLog(title, editorContent);
-        setTitle('');
-        if (editorRef.current) {
-          editorRef.current.innerHTML = '';
-        }
+  const startChallenge = async () => {
+    if (!selectedMoonId) {
+      setErrorMessage('훈련할 위성을 먼저 선택해 주세요.');
+      setErrorPhase('start');
+      setStatus('error');
+      return;
+    }
+    setErrorMessage('');
+    setStatus('evaluating');
+    try {
+      const res = await fetch(`http://localhost:8001/api/missions/blank-sheet/moon/${selectedMoonId}`, { headers: { 'X-Profile-Id': profileId ?? '' } });
+      const data = await readApiResponse<{ moon_id?: unknown; topic_name?: unknown }>(res, '훈련 주제를 가져오지 못했습니다. 다시 시도해 주세요.');
+      if (typeof data.moon_id !== 'string' || typeof data.topic_name !== 'string' || !data.topic_name.trim()) {
+        throw new ApiRequestError('훈련 주제 응답이 올바르지 않습니다. 다시 시도해 주세요.');
       }
+      setMoonId(data.moon_id);
+      setTopic(data.topic_name);
+      setStatus('writing');
+      setTimeLeft(180);
+
+    } catch (e) {
+      console.error(e);
+      setErrorMessage(requestErrorMessage(e, '훈련 주제를 가져오지 못했습니다. 백엔드 연결을 확인해 주세요.'));
+      setErrorPhase('start');
+      setStatus('error');
     }
   };
 
-  const selectedLog = logs.find(l => l.id === selectedLogId);
-
-  const execCommand = (command: string, value: string | undefined = undefined) => {
-    document.execCommand(command, false, value);
-    editorRef.current?.focus();
-  };
-
-  const handleDelete = () => {
-    if (selectedLogId) {
-      deleteLog(selectedLogId);
-      setSelectedLogId(null);
-      setIsEditing(false);
-    }
-  };
-
-  const startEdit = () => {
-    if (selectedLog) {
-      setTitle(selectedLog.title || '');
-      setIsEditing(true);
-      setTimeout(() => {
-        if (editorRef.current) {
-          editorRef.current.innerHTML = selectedLog.content;
-          editorRef.current.focus();
-        }
-      }, 0);
+  const handleSubmit = async () => {
+    if (!text.trim()) return;
+    setErrorMessage('');
+    setStatus('evaluating');
+    try {
+      const res = await fetch('http://localhost:8001/api/missions/blank-sheet/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
+        body: JSON.stringify({ moonId, userAnswer: text })
+      });
+      const data = await readApiResponse<{ remembered?: unknown; missed?: unknown }>(res, '분석 결과를 가져오지 못했습니다. 다시 시도해 주세요.');
+      const remembered = data.remembered;
+      const missed = data.missed;
+      if (!Array.isArray(remembered) || !remembered.every(item => typeof item === 'string') ||
+          !Array.isArray(missed) || !missed.every(item => typeof item === 'string')) {
+        throw new ApiRequestError('AI 분석 결과가 올바르지 않습니다. 다시 시도해 주세요.');
+      }
+      setFeedback({ remembered, missed });
+      setStatus('results');
+    } catch (e) {
+      console.error(e);
+      setErrorMessage(requestErrorMessage(e, '분석 중 오류가 발생했습니다. 백엔드와 AI 서버 연결을 확인해 주세요.'));
+      setErrorPhase('evaluate');
+      setStatus('error');
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[500] flex items-center justify-center pointer-events-auto bg-black/90 backdrop-blur-xl w-screen h-screen">
-
-      {/* 렌즈 왜곡 배경 */}
+    <div className="fixed inset-0 z-[600] flex items-center justify-center pointer-events-auto bg-[#0a0a0c]/95 backdrop-blur-2xl w-screen h-screen">
       <div className="absolute inset-0 pointer-events-none z-40 bg-[linear-gradient(rgba(0,229,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(0,229,255,0.03)_1px,transparent_1px)] bg-[length:40px_4px,40px_100%] opacity-60 mix-blend-screen" />
 
-      <div className="w-full h-full bg-space-panel/95 border-x border-hologram-cyan/30 shadow-[inset_0_0_100px_rgba(0,229,255,0.05)] flex flex-col relative">
+      <div className="w-screen h-screen flex flex-col relative z-50 overflow-hidden">
 
-        {/* 관제화면 스타일 테두리 장식 */}
-        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-hologram-cyan/50 to-transparent" />
-        <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-hologram-cyan/50 to-transparent" />
-        <div className="absolute top-0 left-0 w-32 h-32 border-t-4 border-l-4 border-hologram-cyan/70 m-4 pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-32 h-32 border-b-4 border-r-4 border-hologram-cyan/70 m-4 pointer-events-none" />
-
-        {/* 헤더 바 */}
-        <div className="flex justify-between items-center p-6 bg-hologram-cyan/5 border-b border-hologram-cyan/20 z-10 relative">
+        {/* Header */}
+        <div className="flex justify-between items-center p-8 border-b border-white/5 shrink-0">
           <div className="flex items-center gap-4">
             <span className="w-3 h-3 bg-hologram-cyan rounded-full animate-pulse shadow-hologram-glow" />
-            <h2 className="text-2xl font-light text-white tracking-[0.3em] uppercase">CAPTAIN'S LOG</h2>
-            <div className="h-6 w-[1px] bg-hologram-cyan/30 mx-2" />
+            <h2 className="text-2xl font-light text-white tracking-[0.3em] uppercase">BLANK SHEET RECALL</h2>
           </div>
-          <button
-            onClick={() => setDiaryOpen(false)}
-            className="text-hologram-cyan/70 hover:text-white  tracking-widest transition px-6 py-2 border border-hologram-cyan/40 bg-hologram-cyan/10 hover:bg-hologram-cyan/30 hover:shadow-hologram-glow cursor-pointer z-50 flex items-center gap-2"
-          >
-            <span className="text-xl">✕</span> CLOSE TERMINAL
+          <button onClick={() => setDiaryOpen(false)} className="text-white/50 hover:text-white transition px-6 py-2 tracking-widest text-sm font-mono">
+            ✕ CLOSE
           </button>
         </div>
 
-        {/* 메인 레이아웃 */}
-        <div className="flex-1 flex overflow-hidden z-10 relative">
-
-          {/* 좌측 패널 (목록) */}
-          <div className="w-72 border-r border-hologram-cyan/20 flex flex-col bg-space-panel/60">
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 flex flex-col gap-2">
-              <button
-                onClick={() => {
-                  setSelectedLogId(null);
-                  setIsEditing(false);
-                  setTitle('');
-                  if (editorRef.current) editorRef.current.innerHTML = '';
-                }}
-                className={`text-left p-4  text-xs tracking-widest transition-all ${!selectedLogId ? 'border-l-2 border-hologram-cyan bg-hologram-cyan/10 text-white' : 'border-l-2 border-transparent text-white/40 hover:bg-white/5'}`}
-              >
-                [ NEW ENTRY ]
+        {/* Content */}
+        <div className="flex-1 max-w-5xl w-full mx-auto p-12 flex flex-col overflow-y-auto">
+          {status === 'idle' && (
+            <div className="flex-1 flex flex-col items-center justify-center text-center">
+              <h3 className="text-5xl text-white font-light tracking-[0.2em] mb-6 uppercase">Recall Training</h3>
+              <p className="text-white/50 max-w-xl mb-12 text-xl font-light leading-relaxed">
+                아무런 단서 없이 머릿속의 지식을 끄집어내는 훈련입니다.<br/>
+                가장 완벽한 인출(Active Recall)을 통해 뇌에 강력한 시냅스를 형성하세요.
+              </p>
+              <button onClick={startChallenge} className="px-12 py-5 bg-hologram-cyan/10 border border-hologram-cyan text-hologram-cyan hover:bg-hologram-cyan hover:text-black tracking-[0.3em] text-lg font-bold transition-all shadow-[0_0_30px_rgba(0,229,255,0.2)]">
+                훈련 시작
               </button>
-              {logs.map(log => (
-                <button
-                  key={log.id}
-                  onClick={() => {
-                    setSelectedLogId(log.id);
-                    setIsEditing(false);
-                  }}
-                  className={`text-left p-4  text-xs tracking-widest transition-all ${selectedLogId === log.id ? 'border-l-2 border-hologram-cyan bg-hologram-cyan/10 text-hologram-cyan' : 'border-l-2 border-transparent text-white/40 hover:bg-white/5'}`}
-                >
-                  <div className="font-bold mb-1 truncate">{log.title || 'NO TITLE'}</div>
-                  <div className="text-[10px] opacity-60">{new Date(log.date).toLocaleDateString()}</div>
-                </button>
-              ))}
             </div>
-          </div>
+          )}
 
-          {/* 우측 패널 (에디터/뷰어) */}
-          <div className="flex-1 flex flex-col relative group">
-            {/* 에디터 배경 그리드 장식 */}
-            <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(0,229,255,0.02)_1px,transparent_1px)] bg-[length:100%_2rem]" />
-
-            {selectedLog && !isEditing ? (
-              <div className="absolute inset-0 p-10 overflow-y-auto custom-scrollbar z-10 flex flex-col">
-                <div className="flex justify-between items-start mb-4 border-b border-hologram-cyan/20 pb-4">
-                  <h3 className="text-white text-3xl font-light tracking-[0.2em] ">
-                    {selectedLog.title || 'NO TITLE'}
-                  </h3>
-                  <div className="flex gap-2">
-                    <button onClick={startEdit} className="px-6 py-2 bg-hologram-cyan/10 border border-hologram-cyan/40 text-hologram-cyan hover:bg-hologram-cyan hover:text-black transition-all  text-xs tracking-widest">
-                      EDIT
-                    </button>
-                    <button onClick={handleDelete} className="px-6 py-2 bg-red-500/10 border border-red-500/40 text-red-500 hover:bg-red-500 hover:text-black transition-all  text-xs tracking-widest">
-                      DELETE
-                    </button>
-                  </div>
+          {status === 'writing' && (
+            <div className="flex-1 flex flex-col h-full animate-fade-in">
+              <div className="flex justify-between items-end mb-8">
+                <div>
+                  <div className="text-hologram-cyan/50 text-sm tracking-widest mb-2">TARGET CONCEPT</div>
+                  <h3 className="text-5xl text-white font-bold tracking-tight">{topic}</h3>
                 </div>
-                <div className="text-hologram-cyan/50  text-sm mb-8">
-                  RECORDED : {new Date(selectedLog.date).toLocaleString()}
+                <div className={`text-4xl font-mono tracking-widest ${timeLeft < 30 ? 'text-red-400 animate-pulse' : 'text-hologram-cyan'}`}>
+                  {formatTime(timeLeft)}
                 </div>
-                <div
-                  className=" text-white/90 text-base leading-loose tracking-wide overflow-hidden break-words"
-                  dangerouslySetInnerHTML={{ __html: selectedLog.content }}
-                />
               </div>
-            ) : (
-              <>
-                {/* 제목 입력 영역 */}
-                <div className="px-10 py-6 border-b border-hologram-cyan/10 bg-black/20 z-20 relative">
-                  <input
-                    type="text"
-                    placeholder="일지 제목을 입력하세요..."
-                    value={title}
-                    onChange={e => setTitle(e.target.value)}
-                    className="w-full bg-transparent text-3xl font-light text-white outline-none placeholder:text-hologram-cyan/30  tracking-wide"
-                  />
+              <p className="text-white/40 text-lg font-light mb-8">3분 동안 주어진 주제에 대해 기억나는 모든 것을 머릿속에서 끄집어내어 작성하세요.</p>
+
+              <textarea
+                autoFocus
+                value={text}
+                onChange={e => setText(e.target.value)}
+                placeholder="여기에 생각나는 모든 것을 쏟아내세요..."
+                className="flex-1 w-full bg-transparent border-none text-white/90 text-xl font-light leading-loose outline-none resize-none custom-scrollbar mb-8"
+              />
+
+              <div className="mt-auto flex justify-end shrink-0">
+                <button onClick={handleSubmit} className="px-10 py-4 bg-hologram-cyan text-black font-bold tracking-[0.2em] hover:bg-white transition-colors text-lg">
+                  스캔 및 분석 시작
+                </button>
+              </div>
+            </div>
+          )}
+
+          {status === 'evaluating' && (
+            <div className="flex-1 flex flex-col items-center justify-center">
+              <div className="w-16 h-16 border-4 border-hologram-cyan/20 border-t-hologram-cyan rounded-full animate-spin mb-6" />
+              <p className="text-hologram-cyan tracking-widest animate-pulse">지식 스캔 및 대조 분석 중...</p>
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="flex-1 flex flex-col items-center justify-center text-center" role="alert">
+              <h3 className="text-3xl text-red-300 mb-5">분석을 완료하지 못했습니다</h3>
+              <p className="text-white/70 max-w-xl mb-8">{errorMessage}</p>
+              {selectedMoonId && (
+                <button
+                  onClick={() => errorPhase === 'start' ? void startChallenge() : void handleSubmit()}
+                  className="px-10 py-4 border border-red-400/50 text-red-200 hover:bg-red-500/20 tracking-[0.2em]"
+                >
+                  다시 시도
+                </button>
+              )}
+            </div>
+          )}
+
+          {status === 'results' && feedback && (
+            <div className="flex-1 flex flex-col animate-fade-in">
+              <div className="text-center mb-12">
+                <h3 className="text-4xl text-white font-bold tracking-[0.2em] mb-4">분석 완료</h3>
+                <p className="text-hologram-cyan/70 tracking-widest text-xl">TARGET: {topic}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-10 flex-1">
+                {/* Remembered */}
+                <div className="bg-[#0f1a15] border border-green-500/30 p-8 rounded-xl flex flex-col">
+                  <h4 className="text-green-400 font-light tracking-[0.2em] mb-6 flex items-center gap-3 text-xl uppercase">
+                    <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse shadow-[0_0_10px_#4ade80]"></span> 잘 기억한 개념
+                  </h4>
+                  <ul className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-5 pr-2">
+                    {feedback.remembered.map((item, i) => (
+                      <li key={i} className="text-green-100/80 text-lg font-light leading-relaxed border-b border-green-500/10 pb-4">{item}</li>
+                    ))}
+                    {feedback.remembered.length === 0 && (
+                      <li className="text-green-500/40 text-lg italic font-light">기록된 내용이 없습니다.</li>
+                    )}
+                  </ul>
                 </div>
 
-                {/* 툴바 */}
-                <div className="flex items-center gap-2 px-10 py-3 border-b border-hologram-cyan/10 bg-hologram-cyan/5 z-20 relative">
-                  <button onMouseDown={(e) => { e.preventDefault(); execCommand('bold'); }} className="p-2 hover:bg-hologram-cyan/20 text-hologram-cyan/70 hover:text-hologram-cyan transition-colors" title="Bold">
-                    <b className="font-serif">B</b>
-                  </button>
-                  <button onMouseDown={(e) => { e.preventDefault(); execCommand('italic'); }} className="p-2 hover:bg-hologram-cyan/20 text-hologram-cyan/70 hover:text-hologram-cyan transition-colors" title="Italic">
-                    <i className="font-serif">I</i>
-                  </button>
-                  <button onMouseDown={(e) => { e.preventDefault(); execCommand('underline'); }} className="p-2 hover:bg-hologram-cyan/20 text-hologram-cyan/70 hover:text-hologram-cyan transition-colors" title="Underline">
-                    <u className="font-serif">U</u>
-                  </button>
-                  <div className="w-[1px] h-4 bg-hologram-cyan/30 mx-2" />
-                  <select onChange={(e) => execCommand('fontSize', e.target.value)} className="bg-transparent border border-hologram-cyan/30 text-hologram-cyan/70 text-sm px-2 py-1 outline-none focus:border-hologram-cyan">
-                    <option value="3">보통 크기</option>
-                    <option value="5">큰 글씨</option>
-                    <option value="7">매우 큰 글씨</option>
-                  </select>
-                  <div className="w-[1px] h-4 bg-hologram-cyan/30 mx-2" />
-                  <input
-                    type="color"
-                    onChange={(e) => execCommand('foreColor', e.target.value)}
-                    className="w-6 h-6 p-0 border-0 bg-transparent cursor-pointer"
-                    title="글자 색상"
-                  />
+                {/* Missed */}
+                <div className="bg-[#1a0f0f] border border-red-500/30 p-8 rounded-xl flex flex-col">
+                  <h4 className="text-red-400 font-light tracking-[0.2em] mb-6 flex items-center gap-3 text-xl uppercase">
+                    <span className="w-2 h-2 bg-red-400 rounded-full shadow-[0_0_10px_#f87171]"></span> 놓치거나 틀린 개념
+                  </h4>
+                  <ul className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-5 pr-2">
+                    {feedback.missed.map((item, i) => (
+                      <li key={i} className="text-red-100/80 text-lg font-light leading-relaxed border-b border-red-500/10 pb-4">{item}</li>
+                    ))}
+                    {feedback.missed.length === 0 && (
+                      <li className="text-red-500/40 text-lg italic font-light">놓친 개념이 없습니다! 완벽합니다!</li>
+                    )}
+                  </ul>
                 </div>
+              </div>
 
-                {/* 컨텐트에디터 영역 */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar relative z-10 p-10">
-                  <div
-                    ref={editorRef}
-                    contentEditable
-                    suppressContentEditableWarning
-                    className="min-h-full w-full outline-none text-white/90  text-base leading-loose tracking-wide"
-                    style={{ wordBreak: 'break-word' }}
-                    onFocus={(e) => {
-                      if (e.currentTarget.innerHTML === '') {
-                        e.currentTarget.innerHTML = '<p><br></p>';
-                      }
-                    }}
-                  >
-                  </div>
-                </div>
-
-                {/* 푸터 액션 바 */}
-                <div className="p-4 px-6 border-t border-hologram-cyan/20 flex justify-end items-center bg-space-panel/80 z-20 relative">
-                  <button
-                    className="px-10 py-3 bg-hologram-cyan/10 border border-hologram-cyan text-hologram-cyan hover:bg-hologram-cyan hover:text-black  tracking-[0.3em] text-sm font-bold transition-all shadow-hologram-glow [clip-path:polygon(10%_0,100%_0,100%_100%,0%_100%)]"
-                    onClick={handleTransmit}
-                  >
-                    {isEditing ? 'UPDATE RECORD' : 'SAVE RECORD'}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+              <div className="mt-12 flex justify-center shrink-0">
+                <button onClick={() => setStatus('idle')} className="px-12 py-4 border border-hologram-cyan/50 text-hologram-cyan hover:bg-hologram-cyan hover:text-black tracking-[0.2em] transition-all font-bold text-lg">
+                  새로운 훈련 시작
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,0 +1,102 @@
+import unittest
+from unittest.mock import patch
+
+import requests
+from pydantic import ValidationError
+
+from app.api import missions, records
+from app.services.ai_service import AIServiceError, _call_lm_studio, evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question, ingest_paper_text
+
+
+class AIErrorTests(unittest.TestCase):
+    def test_connection_failure_is_not_returned_as_ai_content(self):
+        with patch('app.services.ai_service.requests.post', side_effect=requests.ConnectionError('offline')):
+            with self.assertRaises(AIServiceError) as raised:
+                _call_lm_studio([])
+        self.assertEqual(raised.exception.status_code, 503)
+
+    def test_slow_model_is_reported_as_timeout(self):
+        with patch('app.services.ai_service.requests.post', side_effect=requests.Timeout('slow')):
+            with self.assertRaises(AIServiceError) as raised:
+                _call_lm_studio([])
+        self.assertEqual(raised.exception.status_code, 504)
+        self.assertIn('응답이 너무 오래', str(raised.exception))
+
+    def test_empty_ai_response_is_rejected(self):
+        with patch('app.services.ai_service.requests.post') as post:
+            post.return_value.json.return_value = {'choices': [{'message': {'content': '  '}}]}
+            with self.assertRaises(AIServiceError):
+                _call_lm_studio([])
+
+    def test_truncated_ai_response_is_rejected(self):
+        with patch('app.services.ai_service.requests.post') as post:
+            post.return_value.json.return_value = {
+                'choices': [{'message': {'content': '미완성 질문'}, 'finish_reason': 'length'}]
+            }
+            with self.assertRaisesRegex(AIServiceError, '중간에서 끊겼습니다'):
+                _call_lm_studio([])
+
+    def test_incomplete_question_is_rejected(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='물 순환에 대한 지식을 면밀'):
+            with self.assertRaisesRegex(AIServiceError, '질문이 문장 중간에서 끊겼습니다'):
+                generate_feynman_question('Water cycle', 'source')
+
+    def test_complete_question_is_accepted(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='물은 어떻게 순환하나요?'):
+            self.assertEqual(generate_feynman_question('Water cycle', 'source'), '물은 어떻게 순환하나요?')
+
+    def test_malformed_evaluation_is_rejected(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='평가할 수 없습니다'):
+            with self.assertRaises(AIServiceError):
+                evaluate_feynman_answer('topic', 'source', 'question', 'answer')
+
+    def test_valid_evaluation_keeps_the_model_score(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='[SCORE: 4]\n[FEEDBACK: 핵심을 잘 설명했습니다.]'):
+            result = evaluate_feynman_answer('topic', 'source', 'question', 'answer')
+        self.assertEqual(result, {'score': 4, 'feedback': '핵심을 잘 설명했습니다.'})
+
+    def test_malformed_blank_sheet_is_rejected(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='{"remembered": "wrong", "missed": []}'):
+            with self.assertRaises(AIServiceError):
+                evaluate_blank_sheet('topic', 'source', 'answer')
+
+    def test_malformed_paper_cards_are_rejected(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='[{"title":"Good","summary":"Good","content":"Good"}, {"title":"","summary":"Bad","content":"Bad"}]'):
+            with self.assertRaises(AIServiceError):
+                ingest_paper_text('paper')
+
+    def test_valid_paper_cards_are_returned(self):
+        raw = '[{"title":"Title","summary":"Summary","content":"Content"}]'
+        with patch('app.services.ai_service._call_lm_studio', return_value=raw):
+            result = ingest_paper_text('paper')
+        self.assertEqual(result[0]['title'], 'Title')
+
+    def test_ai_failure_does_not_create_encounter_log(self):
+        payload = missions.MissionEvaluationRequest(moonId='moon', question='question', userAnswer='answer')
+        with patch.object(missions.neo4j_service, 'get_record_by_moon_id', return_value={'id': 'record', 'title': 'topic', 'content': 'source'}), \
+             patch.object(missions, 'evaluate_feynman_answer', side_effect=AIServiceError('invalid')), \
+             patch.object(missions.neo4j_service, 'create_encounter_log_and_update_srs') as create_log:
+            with self.assertRaises(AIServiceError):
+                missions.evaluate_mission(payload, x_profile_id='profile')
+            create_log.assert_not_called()
+
+    def test_ai_failure_does_not_save_paper_cards(self):
+        with patch.object(records.neo4j_service, 'moon_exists', return_value=True), \
+             patch.object(records, 'ingest_paper_text', side_effect=AIServiceError('invalid')), \
+             patch.object(records.neo4j_service, 'create_record') as create_record:
+            with self.assertRaises(AIServiceError):
+                records.ingest_paper('moon', records.IngestRequest(text='paper'), x_profile_id='profile')
+            create_record.assert_not_called()
+
+    def test_invalid_card_is_rejected_before_any_database_write(self):
+        ai_records = [
+            {'title': 'Valid', 'summary': 'Summary', 'content': 'Content'},
+            {'title': '', 'summary': 'Summary', 'content': 'Content'},
+        ]
+        with patch.object(records.neo4j_service, 'create_record') as create_record:
+            with self.assertRaises(ValidationError):
+                records.save_ingested_records('profile', 'moon', ai_records, 'PDF Ingest')
+            create_record.assert_not_called()
+
+if __name__ == '__main__':
+    unittest.main()

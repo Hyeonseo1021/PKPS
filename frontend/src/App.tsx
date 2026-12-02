@@ -1,58 +1,78 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { HUD } from './components/HUD';
 import { Onboarding } from './components/Onboarding';
-import { CosmicScene } from './components/CosmicScene';
 import { MainPlanetDashboard } from './components/dashboard/MainPlanetDashboard';
-import { DailyTaskPanel } from './components/dashboard/DailyTaskPanel';
-import { KnowledgeRecordModal } from './components/KnowledgeRecordModal';
-import { AlienEncounterModal } from './components/AlienEncounterModal';
 import { useAppStore } from './store/appStore';
 
+const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ CosmicScene }) => ({ default: CosmicScene })));
+const DailyTaskPanel = lazy(() => import('./components/dashboard/DailyTaskPanel').then(({ DailyTaskPanel }) => ({ default: DailyTaskPanel })));
+const KnowledgeRecordModal = lazy(() => import('./components/KnowledgeRecordModal').then(({ KnowledgeRecordModal }) => ({ default: KnowledgeRecordModal })));
+const AlienEncounterModal = lazy(() => import('./components/AlienEncounterModal').then(({ AlienEncounterModal }) => ({ default: AlienEncounterModal })));
+
 function App() {
-  const username = useAppStore(s => s.username);
-  const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
-  const setSelectedPlanetId = useAppStore(s => s.setSelectedPlanetId);
-  const selectedMoonId = useAppStore(s => s.selectedMoonId);
-  const setSelectedMoonId = useAppStore(s => s.setSelectedMoonId);
-  const fetchPlanets = useAppStore(s => s.fetchPlanets);
-  const fetchRecords = useAppStore(s => s.fetchRecords);
+  const profileId = useAppStore((state) => state.profileId);
+  const selectedPlanetId = useAppStore((state) => state.selectedPlanetId);
+  const setSelectedPlanetId = useAppStore((state) => state.setSelectedPlanetId);
+  const selectedMoonId = useAppStore((state) => state.selectedMoonId);
+  const alienEncounterPlanetId = useAppStore((state) => state.alienEncounterPlanetId);
+  const alienEncounterMoonId = useAppStore((state) => state.alienEncounterMoonId);
+  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId);
+  const fetchPlanets = useAppStore((state) => state.fetchPlanets);
+  const fetchRecords = useAppStore((state) => state.fetchRecords);
+  const planetsLoadError = useAppStore((state) => state.planetsLoadError);
+  const recordsLoadError = useAppStore((state) => state.recordsLoadError);
+  const [retryingLoad, setRetryingLoad] = useState(false);
+
+  const retryDataLoad = async () => {
+    setRetryingLoad(true);
+    try {
+      await Promise.all([fetchPlanets(), fetchRecords()]);
+    } finally {
+      setRetryingLoad(false);
+    }
+  };
 
   useEffect(() => {
-    if (username) {
-      fetchPlanets();
-      fetchRecords();
+    if (profileId) {
+      void fetchPlanets();
+      void fetchRecords();
     }
-  }, [username, fetchPlanets, fetchRecords]);
+  }, [profileId, fetchPlanets, fetchRecords]);
 
-  if (!username) {
-    return <Onboarding />;
-  }
+  if (!profileId) return <Onboarding />;
 
   return (
     <HUD>
-      <CosmicScene />
-      
-      {/* 메인 화면 (행성 미선택 상태) 일일 과제 패널 */}
-      <DailyTaskPanel />
-      
-      {/* 행성이 선택되었으나 위성이 선택되지 않은 상태: 행성 관제 모드 (사이드 패널) */}
-      {selectedPlanetId && !selectedMoonId && (
-        <>
-          <MainPlanetDashboard />
-          <button 
-            onClick={() => setSelectedPlanetId(null)}
-            className="absolute top-20 left-10 text-white/50 font-light text-sm tracking-[0.3em] hover:text-hologram-cyan z-50 flex items-center gap-2 transition-all hover:-translate-x-2 pointer-events-auto"
-          >
-            <span className="text-xl">‹</span> ESCAPE ORBIT
-          </button>
-        </>
-      )}
-
-      {/* 위성이 선택된 상태: 지식 기록 모달 */}
-      <KnowledgeRecordModal />
-
-      {/* 외계인 조우 모드 */}
-      <AlienEncounterModal />
+      <Suspense fallback={<div className="absolute inset-0 bg-[#030508]" />}>
+        <CosmicScene paused={isSceneCovered} />
+        <DailyTaskPanel />
+        {(planetsLoadError || recordsLoadError) && (
+          <div role="alert" className="absolute top-24 left-1/2 z-[100] w-[min(92vw,38rem)] -translate-x-1/2 rounded-2xl border border-red-400/40 bg-[#180d14]/95 p-5 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
+            <p className="text-sm font-semibold">학습 데이터를 불러오지 못했습니다.</p>
+            <p className="mt-1 text-xs text-white/70">백엔드 연결을 확인한 뒤 다시 시도해 주세요. 기존 데이터는 삭제되지 않았습니다.</p>
+            <button onClick={() => void retryDataLoad()} disabled={retryingLoad} className="mt-4 rounded-full border border-red-300/50 px-5 py-2 text-xs font-bold text-red-100 transition hover:bg-red-400/20 disabled:cursor-wait disabled:opacity-50">
+              {retryingLoad ? '다시 불러오는 중...' : '다시 시도'}
+            </button>
+          </div>
+        )}
+        {selectedPlanetId && !selectedMoonId && !alienEncounterPlanetId && !alienEncounterMoonId && (
+          <>
+            <MainPlanetDashboard />
+            <button
+              onClick={(event) => {
+                event.stopPropagation();
+                setSelectedPlanetId(null);
+              }}
+              onPointerDown={(event) => event.stopPropagation()}
+              className="absolute top-8 left-10 z-[9999] flex cursor-pointer items-center gap-2 text-sm font-light tracking-[0.16em] text-transparent transition-all hover:-translate-x-2 after:content-['←_행성_화면_나가기'] after:text-white/50 hover:after:text-[#00e5ff]"
+            >
+              <span className="text-xl">←</span> ESCAPE ORBIT
+            </button>
+          </>
+        )}
+        <KnowledgeRecordModal />
+        <AlienEncounterModal />
+      </Suspense>
     </HUD>
   );
 }

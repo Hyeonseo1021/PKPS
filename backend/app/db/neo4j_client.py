@@ -12,9 +12,25 @@ class Neo4jClient:
         try:
             self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
             self.driver.verify_connectivity()
+            self._ensure_schema()
             print("Connected to Neo4j successfully!")
         except Exception as e:
             print(f"Failed to connect to Neo4j: {e}")
+
+    def _ensure_schema(self):
+        """Create the lookup constraints and indexes used by the API exactly once."""
+        statements = (
+            "CREATE CONSTRAINT planet_id_unique IF NOT EXISTS FOR (p:Planet) REQUIRE p.id IS UNIQUE",
+            "CREATE CONSTRAINT profile_id_unique IF NOT EXISTS FOR (p:Profile) REQUIRE p.id IS UNIQUE",
+            "CREATE CONSTRAINT moon_id_unique IF NOT EXISTS FOR (m:Moon) REQUIRE m.id IS UNIQUE",
+            "CREATE CONSTRAINT record_id_unique IF NOT EXISTS FOR (r:KnowledgeRecord) REQUIRE r.id IS UNIQUE",
+            "CREATE CONSTRAINT encounter_log_id_unique IF NOT EXISTS FOR (e:EncounterLog) REQUIRE e.id IS UNIQUE",
+            "CREATE INDEX record_moon_id IF NOT EXISTS FOR (r:KnowledgeRecord) ON (r.moonId)",
+            "CREATE INDEX encounter_log_moon_id IF NOT EXISTS FOR (e:EncounterLog) ON (e.moonId)",
+        )
+        with self.driver.session() as session:
+            for statement in statements:
+                session.run(statement).consume()
 
     def close(self):
         if self.driver:

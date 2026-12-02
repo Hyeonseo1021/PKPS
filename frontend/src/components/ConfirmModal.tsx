@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { requestErrorMessage } from '../utils/apiError';
 
 interface ConfirmModalProps {
   title: string;
@@ -6,7 +7,7 @@ interface ConfirmModalProps {
   confirmText?: string;
   cancelText?: string;
   isDestructive?: boolean;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void>;
   onCancel: () => void;
 }
 
@@ -19,6 +20,25 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   onCancel
 }) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const submitInFlight = useRef(false);
+
+  const handleConfirm = async () => {
+    if (submitInFlight.current) return;
+    submitInFlight.current = true;
+    setIsSubmitting(true);
+    setError('');
+    try {
+      await onConfirm();
+    } catch (cause) {
+      setError(requestErrorMessage(cause, '작업을 완료하지 못했습니다. 백엔드 연결을 확인하고 다시 시도해 주세요.'));
+    } finally {
+      submitInFlight.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center pointer-events-auto bg-black/80 backdrop-blur-sm">
       <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(0,229,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(0,229,255,0.02)_1px,transparent_1px)] bg-[length:40px_40px]" />
@@ -39,21 +59,25 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           {message}
         </div>
 
+        {error && <p role="alert" className="mb-5 text-sm text-red-300">{error}</p>}
+
         <div className="flex gap-4 justify-end">
           <button
-            onClick={onCancel}
-            className="px-6 py-2 bg-white/5 border border-white/20 text-white/60 hover:text-white hover:bg-white/10  text-xs tracking-widest transition-all"
+            onClick={(e) => { e.stopPropagation(); onCancel(); }}
+            disabled={isSubmitting}
+            className="px-6 py-2 bg-white/5 border border-white/20 text-white/60 hover:text-white hover:bg-white/10 text-xs tracking-widest transition-all relative z-50 pointer-events-auto"
           >
             {cancelText}
           </button>
           <button
-            onClick={onConfirm}
-            className={`px-6 py-2  text-xs tracking-widest font-bold transition-all border ${isDestructive
+            onClick={(e) => { e.stopPropagation(); void handleConfirm(); }}
+            disabled={isSubmitting}
+            className={`px-6 py-2 text-xs tracking-widest font-bold transition-all border relative z-50 pointer-events-auto ${isDestructive
                 ? 'bg-red-500/10 border-red-500/50 text-red-400 hover:bg-red-500 hover:text-black shadow-[0_0_15px_rgba(239,68,68,0.2)]'
                 : 'bg-hologram-cyan/10 border-hologram-cyan/50 text-hologram-cyan hover:bg-hologram-cyan hover:text-black shadow-hologram-glow'
               }`}
           >
-            {confirmText}
+            {isSubmitting ? '처리 중...' : confirmText}
           </button>
         </div>
       </div>

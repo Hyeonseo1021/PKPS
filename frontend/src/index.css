@@ -34,3 +34,89 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 229, 255, 0.5);
 }
+
+.alien-hologram {
+  background:
+    radial-gradient(ellipse 36% 62% at 50% 47%, rgba(0, 198, 233, 0.22), transparent 90%),
+    #020910;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.alien-hologram__figure {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.94;
+  animation: alien-signal 8s steps(1, end) infinite, alien-pixel-bob 1.8s steps(2, end) infinite;
+}
+
+@media (min-width: 1600px) {
+  .alien-hologram__figure {
+    position: absolute;
+    right: 5%;
+    width: min(42vw, 850px);
+  }
+
+  .alien-hologram__interface {
+    align-items: flex-start;
+    padding-left: clamp(60px, 9vw, 230px);
+  }
+}
+
+.alien-hologram__scanlines,
+.alien-hologram__sweep,
+.alien-hologram__vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.alien-hologram__scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 3px,
+    rgba(1, 13, 21, 0.3) 4px 5px
+  );
+  opacity: 0.18;
+}
+
+.alien-hologram__sweep {
+  height: 18%;
+  background: linear-gradient(to bottom, transparent, rgba(91, 245, 255, 0.09) 72%, rgba(91, 245, 255, 0.32) 78%, transparent);
+  animation: alien-sweep 7s linear infinite;
+}
+
+.alien-hologram__vignette {
+  background:
+    linear-gradient(to bottom, rgba(2, 9, 16, 0.35), transparent 18%, transparent 62%, #020910 100%),
+    radial-gradient(ellipse at 70% 45%, transparent 42%, rgba(2, 9, 16, 0.48) 100%);
+}
+
+@keyframes alien-signal {
+  0%, 94%, 100% { opacity: 0.94; }
+  95% { opacity: 0.67; }
+  96% { opacity: 0.96; }
+  97% { opacity: 0.74; }
+}
+
+@keyframes alien-sweep {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(670%); }
+}
+
+@keyframes alien-pixel-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alien-hologram__figure,
+  .alien-hologram__sweep {
+    animation: none;
+  }
+
+  .alien-hologram__sweep {
+    display: none;
+  }
+}

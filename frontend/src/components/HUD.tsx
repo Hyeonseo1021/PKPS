@@ -1,93 +1,107 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { AddSubjectModal } from './AddSubjectModal';
 import { DailyDiary } from './DailyDiary';
+import { TelemetryModal } from './TelemetryModal';
 
 export const HUD = ({ children }: { children: ReactNode }) => {
   const addPlanet = useAppStore(s => s.addPlanet);
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
+  const selectedMoonId = useAppStore(s => s.selectedMoonId);
+  const alienEncounterPlanetId = useAppStore(s => s.alienEncounterPlanetId);
+  const alienEncounterMoonId = useAppStore(s => s.alienEncounterMoonId);
   const isSidebarOpen = useAppStore(s => s.isSidebarOpen);
   const toggleSidebar = useAppStore(s => s.toggleSidebar);
-  const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showTelemetry, setShowTelemetry] = useState(false);
+  const [coordinate] = useState(() => Math.random().toFixed(4));
+  const closeTelemetry = useCallback(() => setShowTelemetry(false), []);
 
   const handleClose = () => {
     window.close();
   };
 
-  const hudOpacity = selectedPlanetId ? 'opacity-0 pointer-events-none' : 'opacity-100';
+  const isOverlayOpen = Boolean(selectedPlanetId || selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId);
+  const hudOpacity = isOverlayOpen ? 'opacity-0 pointer-events-none' : 'opacity-100';
 
   return (
-    <div className="relative w-screen h-screen box-border pointer-events-none z-10 overflow-hidden flex flex-col bg-space-black">
-      {/* Top Drag Region (For Electron/Tauri window dragging if applicable) */}
-      <div className="absolute top-0 left-0 right-0 h-8 z-[200] pointer-events-auto" style={({ WebkitAppRegion: 'drag' } as any)} />
+    <div className="relative w-screen h-screen box-border overflow-hidden bg-[#030508] font-sans">
+      {/* 3D Scene / Content */}
+      <div className="absolute inset-0 z-0 pointer-events-auto">
+        {children}
+      </div>
 
-      {/* 1. TOP HEADER BAR */}
-      <div className={`h-14 w-full bg-space-panel/95 border-b border-hologram-cyan/30 flex items-center justify-between px-6 pointer-events-auto z-[100] transition-opacity duration-700 ${hudOpacity}`}>
+      {/* Top Drag Region */}
+      <div className="absolute top-0 left-0 right-0 h-8 z-[200] pointer-events-auto" style={{ WebkitAppRegion: 'drag' } as any} />
 
-        {/* Left: Hamburger & Status */}
-        <div className="flex items-center gap-6">
+      {/* --- CLEAN MINIMAL SCIFI HUD --- */}
+      <div inert={isOverlayOpen} className={`absolute inset-0 z-50 pointer-events-none transition-all duration-700 ${hudOpacity}`}>
+
+        {/* 1. TOP LEFT: 사이드바 & 상태창 (깔끔한 라운드 박스) */}
+        <div className={`absolute top-6 left-6 flex items-center gap-4 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`}>
           <button
             onClick={toggleSidebar}
-            className="w-10 h-10 flex flex-col justify-center items-center gap-1.5 hover:bg-hologram-cyan/20 rounded transition-all cursor-pointer group"
+            className="w-12 h-12 flex flex-col justify-center items-center gap-1.5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 hover:border-hologram-cyan/50 transition-all duration-300 group"
           >
-            <span className={`w-5 h-0.5 bg-hologram-cyan rounded-full transition-all duration-300 ${isSidebarOpen ? 'rotate-45 translate-y-2' : ''}`}></span>
-            <span className={`w-5 h-0.5 bg-hologram-cyan rounded-full transition-all duration-300 ${isSidebarOpen ? 'opacity-0' : ''}`}></span>
-            <span className={`w-5 h-0.5 bg-hologram-cyan rounded-full transition-all duration-300 ${isSidebarOpen ? '-rotate-45 -translate-y-2' : ''}`}></span>
+            <span className={`w-5 h-[2px] bg-white/80 group-hover:bg-hologram-cyan transition-all duration-300 ${isSidebarOpen ? 'rotate-45 translate-y-[8px]' : ''}`}></span>
+            <span className={`w-5 h-[2px] bg-white/80 group-hover:bg-hologram-cyan transition-all duration-300 ${isSidebarOpen ? 'opacity-0' : ''}`}></span>
+            <span className={`w-5 h-[2px] bg-white/80 group-hover:bg-hologram-cyan transition-all duration-300 ${isSidebarOpen ? '-rotate-45 -translate-y-[8px]' : ''}`}></span>
           </button>
 
-          <div className="flex items-center gap-2 text-white/50  text-xs tracking-widest">
-            <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
-            STATUS: <span className="text-white">ONLINE</span>
-            <span className="mx-2 text-hologram-cyan/30">|</span>
-            ORBITAL: <span className="text-hologram-cyan">STABLE</span>
+          <div className="h-12 px-5 flex items-center gap-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-[11px] tracking-[0.2em]">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
+              <span className="text-white/80">SYSTEM <span className="text-white font-medium">ON</span></span>
+            </div>
+            <span className="w-px h-3 bg-white/20"></span>
+            <span className="text-white/60">ORBIT <span className="text-hologram-cyan">STABLE</span></span>
           </div>
         </div>
 
-        {/* Right: Coordinates & Close */}
-        <div className="flex items-center gap-6">
-          <div className="text-right text-white/40  text-[10px] tracking-widest hidden md:block">
-            <p>DEEP SPACE QUADRANT</p>
-            <p>COORD: {Math.random().toFixed(4)} . {Math.random().toFixed(4)}</p>
+        {/* 2. TOP RIGHT: 좌표 & 닫기 버튼 */}
+        <div className={`absolute top-6 right-6 flex items-center gap-4 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+          <div className="hidden md:flex h-12 px-5 items-center rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-[11px] tracking-[0.2em] text-white/60 font-mono">
+            COORD // <span className="text-white ml-2">{coordinate}</span>
           </div>
-          <button onClick={handleClose} className="text-white/50 hover:text-white text-xl hover:rotate-90 transition-all duration-300 cursor-pointer" style={({ WebkitAppRegion: 'no-drag' } as any)}>
-            ✕
+
+          <button
+            onClick={handleClose}
+            className="w-12 h-12 flex justify-center items-center rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-white/60 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/30 transition-all duration-300"
+            style={{ WebkitAppRegion: 'no-drag' } as any}
+          >
+            <span className="text-sm">✕</span>
+          </button>
+        </div>
+
+        {/* 3. BOTTOM CENTER: 메인 액션 버튼 (미니멀 캡슐 형태) */}
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-3 h-14 px-8 rounded-full bg-hologram-cyan/10 backdrop-blur-md border border-hologram-cyan/30 hover:bg-hologram-cyan/20 hover:border-hologram-cyan/80 transition-all duration-300 shadow-[0_0_15px_rgba(0,255,255,0.1)] hover:shadow-[0_0_25px_rgba(0,255,255,0.2)] group"
+          >
+            <span className="text-hologram-cyan text-xl font-light mb-0.5 group-hover:scale-110 transition-transform">+</span>
+            <span className="text-hologram-cyan text-xs font-medium tracking-[0.2em] pt-0.5 group-hover:text-white transition-colors">
+              새로운 행성 추가
+            </span>
+          </button>
+        </div>
+
+        {/* 4. BOTTOM RIGHT: 갤럭틱 텔레메트리 */}
+        <div className="absolute bottom-10 right-8 pointer-events-auto">
+          <button
+            onClick={() => setShowTelemetry(true)}
+            className="text-[10px] tracking-[0.2em] text-white/40 hover:text-hologram-cyan transition-colors"
+          >
+            하위보드 텔레메트리
           </button>
         </div>
       </div>
 
-      {/* 2. MAIN VIEWPORT */}
-      <div className="flex-1 relative w-full overflow-hidden">
-        {/* Sleek minimal border & Vignette */}
-        <div className={`absolute inset-0 m-4 border border-hologram-cyan/10 rounded-xl z-50 pointer-events-none transition-opacity duration-700 ${hudOpacity}`} style={{ boxShadow: 'inset 0 0 100px rgba(0,0,0,0.8)' }}></div>
-
-        {/* The 3D Scene / Content */}
-        <div className="pointer-events-auto absolute inset-0 z-0">
-          {children}
-        </div>
-      </div>
-
-      {/* 3. BOTTOM FOOTER BAR */}
-      <div className={`h-12 w-full bg-space-panel/95 border-t border-hologram-cyan/30 flex items-center justify-between px-6 pointer-events-auto z-[100] transition-opacity duration-700 ${hudOpacity}`}>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="text-hologram-cyan text-xs font-bold tracking-widest flex items-center gap-2 hover:text-white transition-colors"
-        >
-          <span className="text-lg">+</span> 행성 추가
-        </button>
-
-        <button
-          onClick={() => setDiaryOpen(true)}
-          className="text-white/50 hover:text-hologram-cyan text-xs  tracking-widest transition-colors"
-        >
-          CAPTAIN'S LOG
-        </button>
-      </div>
-
+      {/* Modals & Overlays */}
       {showAddModal && (
         <AddSubjectModal
-          title="새로운 탐사 목표 (행성) 설정"
+          title="새로운 탐사 목표 (행성) 추가"
           placeholder="목표명"
           onClose={() => setShowAddModal(false)}
           onSubmit={(name, difficulty) => addPlanet(name, difficulty)}
@@ -95,6 +109,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
       )}
 
       <DailyDiary />
+      {showTelemetry && <TelemetryModal onClose={closeTelemetry} />}
     </div>
   );
 };

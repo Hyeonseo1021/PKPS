@@ -1,17 +1,27 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Sphere, Text, Stars, Ring, Billboard } from '@react-three/drei';
+import { OrbitControls, Sphere, Stars, Ring, Html } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { useAppStore, type Planet, type Moon } from '../store/appStore';
 import { useRef } from 'react';
 import * as THREE from 'three';
 
-const MoonMesh = ({ moon }: { moon: Moon }) => {
+type SceneTime = { current: number };
+
+const SceneClock = ({ sceneTime }: { sceneTime: SceneTime }) => {
+  // R3F resets its clock when frameloop changes; keep the orbit time across pauses.
+  useFrame((_, delta) => {
+    sceneTime.current += delta;
+  }, -1);
+  return null;
+};
+
+const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => {
   const ref = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const setSelectedMoonId = useAppStore(s => s.setSelectedMoonId);
 
-  useFrame((state) => {
-    if (ref.current) ref.current.rotation.y = moon.initialAngle + state.clock.elapsedTime * moon.orbitSpeed;
+  useFrame(() => {
+    if (ref.current) ref.current.rotation.y = moon.initialAngle + sceneTime.current * moon.orbitSpeed;
     if (meshRef.current) meshRef.current.rotation.y += 0.05;
   });
 
@@ -31,21 +41,19 @@ const MoonMesh = ({ moon }: { moon: Moon }) => {
         >
           <meshPhysicalMaterial color="#111" emissive={moon.color} emissiveIntensity={2.0} roughness={0.6} metalness={0.8} clearcoat={0.5} />
         </Sphere>
-        <Billboard position={[0, 0.6, 0]}>
-          <Text fontSize={0.2} color="white" fillOpacity={0.8}>{moon.name}</Text>
-        </Billboard>
+        <Html position={[0, 0.6, 0]} center style={{ color: 'white', fontSize: '11px', whiteSpace: 'nowrap', pointerEvents: 'none' }}>{moon.name}</Html>
       </group>
     </group>
   );
 };
 
-const PlanetMesh = ({ planet }: { planet: Planet }) => {
+const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTime }) => {
   const ref = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const setSelected = useAppStore(s => s.setSelectedPlanetId);
   
-  useFrame((state) => {
-    if (ref.current) ref.current.rotation.y = planet.initialAngle + state.clock.elapsedTime * planet.orbitSpeed;
+  useFrame(() => {
+    if (ref.current) ref.current.rotation.y = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
     if (meshRef.current) meshRef.current.rotation.y += 0.02;
   });
 
@@ -70,28 +78,26 @@ const PlanetMesh = ({ planet }: { planet: Planet }) => {
         >
           <meshPhysicalMaterial color="#0a0a0a" emissive={planet.color} emissiveIntensity={1.5} roughness={0.8} metalness={0.2} clearcoat={0.2} />
         </Sphere>
-        <Billboard position={[0, 1.5, 0]}>
-          <Text fontSize={0.35} color="white" fillOpacity={0.9}>{planet.name}</Text>
-        </Billboard>
-        {planet.moons.map(moon => <MoonMesh key={moon.id} moon={moon} />)}
+        <Html position={[0, 1.5, 0]} center style={{ color: 'white', fontSize: '14px', whiteSpace: 'nowrap', pointerEvents: 'none' }}>{planet.name}</Html>
+        {planet.moons.map(moon => <MoonMesh key={moon.id} moon={moon} sceneTime={sceneTime} />)}
       </group>
     </group>
   );
 };
 
-  const CameraRig = () => {
+  const CameraRig = ({ sceneTime }: { sceneTime: SceneTime }) => {
     const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
     const alienEncounterPlanetId = useAppStore(s => s.alienEncounterPlanetId);
     const planets = useAppStore(s => s.planets);
     const { camera } = useThree();
     const controlsRef = useRef<any>(null);
     
-    useFrame((state) => {
+    useFrame(() => {
       const activePlanetId = alienEncounterPlanetId || selectedPlanetId;
       if (activePlanetId) {
         const planet = planets.find(p => p.id === activePlanetId);
         if (planet) {
-          const angle = planet.initialAngle + state.clock.elapsedTime * planet.orbitSpeed;
+          const angle = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
           const x = Math.cos(angle) * planet.orbitRadius;
           const z = -Math.sin(angle) * planet.orbitRadius;
           const target = new THREE.Vector3(x, 0, z);
@@ -120,7 +126,8 @@ const PlanetMesh = ({ planet }: { planet: Planet }) => {
   return <OrbitControls ref={controlsRef} enablePan={false} enableZoom={true} enableRotate={true} maxDistance={100} minDistance={2} />;
 };
 
-export const CosmicScene = () => {
+export const CosmicScene = ({ paused = false }: { paused?: boolean }) => {
+  const sceneTime = useRef(0);
   const planets = useAppStore(s => s.planets);
   const username = useAppStore(s => s.username);
   const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
@@ -128,30 +135,30 @@ export const CosmicScene = () => {
   
   return (
     <div className="absolute inset-0 z-0 bg-[#010103]">
-      <Canvas camera={{ position: [0, 15, 30], fov: 45 }}>
+      <Canvas camera={{ position: [0, 15, 30], fov: 45 }} frameloop={paused ? 'never' : 'always'}>
         <color attach="background" args={['#010103']} />
         <ambientLight intensity={0.02} />
         <pointLight position={[0, 0, 0]} intensity={150} color="#ffaa00" distance={150} decay={2} />
         
-        <CameraRig />
+        <SceneClock sceneTime={sceneTime} />
+        <CameraRig sceneTime={sceneTime} />
         
         <Stars radius={150} depth={50} count={3000} factor={4} saturation={0.5} fade speed={0.5} />
         
-        <Sphere args={[2.5, 64, 64]} onClick={(e) => { 
-          e.stopPropagation(); 
-          if (!selectedPlanetId) setDiaryOpen(true); 
+        <Sphere args={[2.5, 64, 64]} onClick={(e) => {
+          e.stopPropagation();
+          if (!selectedPlanetId) setDiaryOpen(true);
         }}>
           <meshBasicMaterial color="#ffcc00" />
         </Sphere>
-        <Billboard position={[0, 3.5, 0]}>
-          <Text fontSize={0.7} color="white">{username}</Text>
-        </Billboard>
+        <Html position={[0, 3.5, 0]} center style={{ color: 'white', fontSize: '18px', whiteSpace: 'nowrap', pointerEvents: 'none' }}>{username}</Html>
         
-        {planets.map(p => <PlanetMesh key={p.id} planet={p} />)}
+        {planets.map(p => <PlanetMesh key={p.id} planet={p} sceneTime={sceneTime} />)}
 
         <EffectComposer>
           <Bloom luminanceThreshold={0.5} mipmapBlur intensity={1.5} />
         </EffectComposer>
+
       </Canvas>
     </div>
   );

@@ -1,12 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppStore } from '../../store/appStore';
+import { getReviewDueType } from '../../utils/reviewSchedule';
 
 export const DailyTaskPanel = () => {
   const knowledgeRecords = useAppStore(s => s.knowledgeRecords);
   const setSelectedMoonId = useAppStore(s => s.setSelectedMoonId);
   const setSelectedPlanetId = useAppStore(s => s.setSelectedPlanetId);
+  const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
+  const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
   const planets = useAppStore(s => s.planets);
-  const [now, setNow] = useState(Date.now());
+  const dataLoadError = useAppStore(s => s.planetsLoadError || s.recordsLoadError);
+  const [now, setNow] = useState(Date.now);
 
   // Update time every minute
   useEffect(() => {
@@ -18,38 +22,16 @@ export const DailyTaskPanel = () => {
     const tasks: any[] = [];
 
     knowledgeRecords.forEach(record => {
-      if (!record.createdAt) return;
-      const createdTime = new Date(record.createdAt).getTime();
-      const diff = now - createdTime;
+      const dueType = getReviewDueType(record, now);
+      if (!dueType) return;
       const stage = record.reviewStage || 0;
-
-      let isDue = false;
-      let targetTime = 0;
-
-      if (stage === 0) { // 10 minutes
-        targetTime = 10 * 60 * 1000;
-      } else if (stage === 1) { // 1 day
-        targetTime = 24 * 60 * 60 * 1000;
-      } else if (stage === 2) { // 1 week
-        targetTime = 7 * 24 * 60 * 60 * 1000;
-      } else if (stage === 3) { // 1 month
-        targetTime = 30 * 24 * 60 * 60 * 1000;
-      }
-
-      if (stage < 4 && diff >= targetTime) {
-        isDue = true;
-      }
-
-      if (isDue) {
-        // Find planet to show context
-        const planet = planets.find(p => p.moons.some(m => m.id === record.moonId));
-        tasks.push({
-          ...record,
-          planetName: planet?.name || 'Unknown Planet',
-          stageName: ['10분 후 복습', '1일 후 복습', '1주 후 복습', '1달 후 복습'][stage],
-          stageNum: stage
-        });
-      }
+      const planet = planets.find(p => p.moons.some(m => m.id === record.moonId));
+      tasks.push({
+        ...record,
+        planetName: planet?.name || 'Unknown Planet',
+        stageName: dueType === 'scheduled' ? 'SCHEDULED REVIEW' : ['10분 후 복습', '1일 후 복습', '1주 후 복습', '1달 후 복습'][stage],
+        stageNum: stage
+      });
     });
 
     return tasks.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
@@ -58,8 +40,20 @@ export const DailyTaskPanel = () => {
   const dueTasks = getDueTasks();
 
   const handleTaskClick = (moonId: string, planetId: string | undefined) => {
-    if (planetId) setSelectedPlanetId(planetId);
+    if (planetId) {
+      setSelectedPlanetId(planetId);
+      setAlienEncounterPlanetId(planetId);
+    }
     setSelectedMoonId(moonId);
+  };
+
+  const launchCometQuiz = () => {
+    if (knowledgeRecords.length === 0) return;
+    const record = knowledgeRecords[Math.floor(Math.random() * knowledgeRecords.length)];
+    const planet = planets.find(p => p.moons.some(moon => moon.id === record.moonId));
+    if (planet) setAlienEncounterPlanetId(planet.id);
+    setAlienEncounterMoonId(record.moonId);
+    setSelectedMoonId(record.moonId);
   };
 
   const totalArchives = knowledgeRecords.length;
@@ -84,7 +78,24 @@ export const DailyTaskPanel = () => {
 
           <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 flex flex-col gap-8">
 
+            <button
+              onClick={launchCometQuiz}
+              disabled={dataLoadError || knowledgeRecords.length === 0}
+              className="w-full rounded-xl border border-orange-400/50 bg-orange-500/10 p-5 text-left transition hover:border-orange-300 hover:bg-orange-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold tracking-widest text-orange-300">☄ COMET COLLISION ALERT</span>
+                <span className="text-xs text-orange-200/70">RAPID RECALL</span>
+              </div>
+              <p className="mt-2 text-sm text-white/70">A comet is approaching. Explain a random archive before impact.</p>
+            </button>
+
             {/* PROGRESS METRICS */}
+            {dataLoadError ? (
+              <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-5 text-sm text-red-100">
+                학습 진행 정보를 불러오지 못했습니다.
+              </div>
+            ) : (
             <div className="bg-black/60 border border-hologram-cyan/40 p-5 rounded-xl shadow-[inset_0_0_20px_rgba(0,229,255,0.1)]">
               <h2 className="text-hologram-cyan text-sm  tracking-widest mb-4 flex items-center gap-2">
                 <span className="w-2 h-2 bg-hologram-cyan rounded-full"></span> LEARNING PROGRESS
@@ -111,13 +122,18 @@ export const DailyTaskPanel = () => {
                 </div>
               </div>
             </div>
+            )}
 
             {/* REVIEW TASKS */}
             <div className="flex flex-col gap-4">
               <h2 className="text-hologram-cyan text-sm  tracking-widest mb-2 flex items-center gap-2">
-                <span className="text-xl"></span> TODAY'S REVIEW QUIZZES
+                <span className="text-xl">👽</span> TODAY'S MISSIONS (Feynman Test)
               </h2>
-              {dueTasks.length === 0 ? (
+              {dataLoadError ? (
+                <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-5 text-sm text-red-100">
+                  복습 목록을 불러오지 못했습니다.
+                </div>
+              ) : dueTasks.length === 0 ? (
                 <div className="text-center text-white/50 text-sm p-8 border border-dashed border-hologram-cyan/30 rounded-xl bg-hologram-cyan/5">
                   현재 복습할 과제가 없습니다.<br /><span className="text-xs mt-2 block  text-hologram-cyan/50">SYSTEM OPTIMAL</span>
                 </div>

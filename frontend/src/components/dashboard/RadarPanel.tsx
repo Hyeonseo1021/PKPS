@@ -1,5 +1,3 @@
-import { useAppStore } from '../../store/appStore';
-
 interface Props {
   color: string;
 }

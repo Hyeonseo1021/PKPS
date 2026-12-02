@@ -14,9 +14,12 @@ function createWindow() {
     minWidth: 1280,
     minHeight: 800,
     frame: false,
+    backgroundColor: '#010103',
+    show: false,
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
     },
   });
 
@@ -25,6 +28,11 @@ function createWindow() {
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.maximize();
+    mainWindow?.show();
+  });
 }
 
 app.whenReady().then(createWindow);

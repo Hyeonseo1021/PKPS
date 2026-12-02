@@ -1,0 +1,59 @@
+import uuid
+from typing import Dict
+
+from fastapi import APIRouter, Header, HTTPException, Query
+
+from app.models.schemas import BlankSheetEvaluationRequest, EncounterLog, MissionEvaluationRequest
+from app.services.ai_service import evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question
+from app.services.neo4j_service import neo4j_service
+
+router = APIRouter()
+
+
+@router.get("/daily", response_model=Dict)
+def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    record = neo4j_service.get_record_by_moon_id(x_profile_id, moon_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
+
+    topic_name = record.get("title", "Unknown Topic")
+    content = record.get("content") or record.get("summary") or topic_name
+    question = generate_feynman_question(topic_name, content)
+    return {"mission_id": str(uuid.uuid4()), "topic_name": topic_name, "question": question}
+
+
+@router.post("/evaluate", response_model=EncounterLog)
+def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    record = neo4j_service.get_record_by_moon_id(x_profile_id, payload.moonId)
+    if not record:
+        raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
+
+    topic_name = record.get("title", "Unknown Topic")
+    content = record.get("content") or record.get("summary") or topic_name
+    evaluation = evaluate_feynman_answer(topic_name, content, payload.question, payload.userAnswer)
+    log = neo4j_service.create_encounter_log_and_update_srs(
+        record_id=record["id"], moon_id=payload.moonId, question=payload.question,
+        user_answer=payload.userAnswer, feedback=evaluation["feedback"], score=evaluation["score"],
+    )
+    if not log:
+        raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
+    return log
+
+
+@router.get("/blank-sheet/moon/{moon_id}")
+def get_moon_blank_sheet(moon_id: str, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    record = neo4j_service.get_random_record_by_moon_id(x_profile_id, moon_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="No knowledge record found for this moon.")
+    return {"moon_id": record["moonId"], "topic_name": record.get("title", "Unknown Topic")}
+
+
+@router.post("/blank-sheet/evaluate")
+def evaluate_blank_sheet_mission(payload: BlankSheetEvaluationRequest, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    record = neo4j_service.get_record_by_moon_id(x_profile_id, payload.moonId)
+    if not record:
+        raise HTTPException(status_code=404, detail="Record not found for this moon.")
+
+    topic_name = record.get("title", "Unknown Topic")
+    content = record.get("content") or record.get("summary") or topic_name
+    return evaluate_blank_sheet(topic_name, content, payload.userAnswer)

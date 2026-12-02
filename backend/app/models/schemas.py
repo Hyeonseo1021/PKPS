@@ -1,14 +1,24 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import List, Optional
 
 # MOON SCHEMAS
 class MoonBase(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=120)
+    difficulty: int = Field(ge=1, le=5)
+    orbitRadius: float = Field(gt=0, le=1_000)
+    orbitSpeed: float = Field(ge=0, le=10)
+    initialAngle: float = Field(ge=0, le=6.284)
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+class ProfileCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+
+class Profile(BaseModel):
+    id: str
     name: str
-    difficulty: int
-    orbitRadius: float
-    orbitSpeed: float
-    initialAngle: float
-    color: str
+    createdAt: str
 
 class MoonCreate(MoonBase):
     pass
@@ -21,43 +31,74 @@ class Moon(MoonBase):
 
 # PLANET SCHEMAS
 class PlanetBase(BaseModel):
-    name: str
-    difficulty: int
-    orbitRadius: float
-    orbitSpeed: float
-    initialAngle: float
-    color: str
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=120)
+    difficulty: int = Field(ge=1, le=5)
+    orbitRadius: float = Field(gt=0, le=1_000)
+    orbitSpeed: float = Field(ge=0, le=10)
+    initialAngle: float = Field(ge=0, le=6.284)
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
 
 class PlanetCreate(PlanetBase):
     pass
 
+class PlanetUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=120)
+    difficulty: int = Field(ge=1, le=5)
+
 class Planet(PlanetBase):
     id: str
-    moons: List[Moon] = []
+    moons: List[Moon] = Field(default_factory=list)
 
     class Config:
         from_attributes = True
 
 # KNOWLEDGE RECORD SCHEMAS
 class KnowledgeRecordBase(BaseModel):
-    moonId: str
-    title: str
-    summary: str
-    content: str
-    tags: List[str]
-    understandingLevel: int
-    reviewStage: Optional[int] = 0
+    model_config = ConfigDict(str_strip_whitespace=True)
+    moonId: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=240)
+    summary: str = Field(max_length=5_000)
+    content: str = Field(max_length=50_000)
+    tags: List[str] = Field(max_length=20)
+    understandingLevel: int = Field(ge=0, le=100)
+    reviewStage: Optional[int] = Field(default=0, ge=0, le=100)
+
+    # Template Metadata
+    sourceType: Optional[str] = Field(default="Blank", max_length=40)
+    sourceMetadata: Optional[str] = Field(default="{}", max_length=10_000)
+
+    # SRS Fields
+    nextReviewDate: Optional[str] = None
+    interval: Optional[int] = Field(default=1, ge=1, le=3650)
+    easeFactor: Optional[float] = Field(default=2.5, ge=1.3, le=3.0)
 
 class KnowledgeRecordCreate(KnowledgeRecordBase):
     pass
 
 class KnowledgeRecordUpdate(BaseModel):
-    title: Optional[str] = None
-    summary: Optional[str] = None
-    content: Optional[str] = None
-    tags: Optional[List[str]] = None
-    understandingLevel: Optional[int] = None
-    reviewStage: Optional[int] = None
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: Optional[str] = Field(default=None, min_length=1, max_length=240)
+    summary: Optional[str] = Field(default=None, max_length=5_000)
+    content: Optional[str] = Field(default=None, max_length=50_000)
+    tags: Optional[List[str]] = Field(default=None, max_length=20)
+    understandingLevel: Optional[int] = Field(default=None, ge=0, le=100)
+    reviewStage: Optional[int] = Field(default=None, ge=0, le=100)
+    sourceType: Optional[str] = Field(default=None, max_length=40)
+    sourceMetadata: Optional[str] = Field(default=None, max_length=10_000)
+    nextReviewDate: Optional[str] = None
+    interval: Optional[int] = Field(default=None, ge=1, le=3650)
+    easeFactor: Optional[float] = Field(default=None, ge=1.3, le=3.0)
+
+    @model_validator(mode="after")
+    def validate_update(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be updated")
+        required_fields = {"title", "summary", "content", "tags", "understandingLevel"}
+        if any(getattr(self, field) is None for field in self.model_fields_set & required_fields):
+            raise ValueError("Required record fields cannot be null")
+        return self
 
 class KnowledgeRecord(KnowledgeRecordBase):
     id: str
@@ -67,17 +108,31 @@ class KnowledgeRecord(KnowledgeRecordBase):
     class Config:
         from_attributes = True
 
-# LOG ENTRY SCHEMAS
-class LogEntryBase(BaseModel):
-    title: Optional[str] = None
-    content: str
+# ENCOUNTER LOG SCHEMAS
+class EncounterLogBase(BaseModel):
+    moonId: str = Field(min_length=1, max_length=64)
+    question: str = Field(min_length=1, max_length=10_000)
+    userAnswer: str = Field(min_length=1, max_length=20_000)
+    aiFeedback: str = Field(max_length=10_000)
+    masteryScore: int = Field(ge=1, le=5)
 
-class LogEntryCreate(LogEntryBase):
+class EncounterLogCreate(EncounterLogBase):
     pass
 
-class LogEntry(LogEntryBase):
+class EncounterLog(EncounterLogBase):
     id: str
     date: str
 
     class Config:
         from_attributes = True
+
+class MissionEvaluationRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    moonId: str = Field(min_length=1, max_length=64)
+    question: str = Field(min_length=1, max_length=10_000)
+    userAnswer: str = Field(min_length=1, max_length=20_000)
+
+class BlankSheetEvaluationRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    moonId: str = Field(min_length=1, max_length=64)
+    userAnswer: str = Field(min_length=1, max_length=20_000)
