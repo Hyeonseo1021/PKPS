@@ -129,6 +129,7 @@ class EncounterLog(EncounterLogBase):
 class MissionEvaluationRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     moonId: str = Field(min_length=1, max_length=64)
+    recordId: Optional[str] = Field(default=None, min_length=1, max_length=64)
     question: str = Field(min_length=1, max_length=10_000)
     userAnswer: str = Field(min_length=1, max_length=20_000)
 

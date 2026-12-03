@@ -44,20 +44,30 @@ def main():
             "content": "Sunlight evaporates liquid water into vapor. Cooling condenses vapor into cloud droplets. Rain returns water to the surface.",
             "tags": ["smoke"], "understandingLevel": 50,
         }, profile_id)
+        other_record = request("POST", "/records/", {
+            "moonId": moon["id"], "title": "Rainfall",
+            "summary": "Rain falls when cloud droplets become heavy.",
+            "content": "Cloud droplets combine and fall as rain when they become too heavy to stay aloft.",
+            "tags": ["smoke"], "understandingLevel": 30,
+        }, profile_id)
 
-        question = request("GET", f"/missions/daily?moon_id={moon['id']}", profile_id=profile_id)["question"]
+        mission = request("GET", f"/missions/daily?moon_id={moon['id']}&record_id={record['id']}", profile_id=profile_id)
+        assert mission["record_id"] == record["id"]
+        question = mission["question"]
         assert isinstance(question, str) and question.rstrip().endswith(("?", "？")), question
         print("PASS generated complete question", flush=True)
 
         result = request("POST", "/missions/evaluate", {
-            "moonId": moon["id"], "question": question,
+            "moonId": moon["id"], "recordId": record["id"], "question": question,
             "userAnswer": "Sunlight turns liquid water into vapor. Cooling makes the vapor condense into cloud droplets, and rain brings it back to the ground.",
         }, profile_id)
         assert 1 <= result["masteryScore"] <= 5 and result["aiFeedback"].strip()
         updated_records = request("GET", "/records/", profile_id=profile_id)
         updated = next(item for item in updated_records if item["id"] == record["id"])
+        untouched = next(item for item in updated_records if item["id"] == other_record["id"])
         assert updated["nextReviewDate"] and updated["reviewStage"] >= 0
-        print("PASS evaluation persisted review schedule", flush=True)
+        assert untouched["nextReviewDate"] is None and untouched["reviewStage"] == 0
+        print("PASS evaluation updated only the requested record", flush=True)
 
         blank_sheet = request("GET", f"/missions/blank-sheet/moon/{moon['id']}", profile_id=profile_id)
         assert blank_sheet["moon_id"] == moon["id"]

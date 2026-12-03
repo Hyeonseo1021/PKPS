@@ -90,6 +90,7 @@ export const KnowledgeRecordModal = () => {
   const updateMoon = useAppStore(s => s.updateMoon);
   const deleteMoon = useAppStore(s => s.deleteMoon);
   const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
+  const setAlienEncounterRecordId = useAppStore(s => s.setAlienEncounterRecordId);
 
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
@@ -548,7 +549,7 @@ export const KnowledgeRecordModal = () => {
 
                     <div className="mb-8 grid gap-3 md:grid-cols-[1fr_1fr_auto]">
                       <button onClick={() => setIsIngestModalOpen(true)} className="rounded-2xl border border-blue-400/20 bg-gradient-to-r from-blue-500/10 to-purple-500/10 px-5 py-4 text-sm font-bold tracking-[0.12em] text-blue-200 transition-all hover:border-blue-400/50 hover:text-white">자료 가져오기</button>
-                      <button onClick={() => setAlienEncounterMoonId(selectedMoonId)} className="rounded-2xl border border-orange-400/20 bg-gradient-to-r from-red-500/10 to-orange-500/10 px-5 py-4 text-sm font-bold tracking-[0.12em] text-orange-200 transition-all hover:border-orange-400/50 hover:text-white">자가 점검</button>
+                      <button onClick={() => { setAlienEncounterRecordId(null); setAlienEncounterMoonId(selectedMoonId); }} className="rounded-2xl border border-orange-400/20 bg-gradient-to-r from-red-500/10 to-orange-500/10 px-5 py-4 text-sm font-bold tracking-[0.12em] text-orange-200 transition-all hover:border-orange-400/50 hover:text-white">자가 점검</button>
                       <button onClick={startNewEntry} className="rounded-2xl bg-[#00e5ff] px-6 py-4 text-sm font-bold tracking-[0.12em] text-black shadow-[0_0_24px_rgba(0,229,255,0.28)] transition-all hover:bg-white">+ 새 기록</button>
                     </div>
 
@@ -594,8 +595,8 @@ export const KnowledgeRecordModal = () => {
                       INGEST PAPER
                     </button>
                     <button
-                      onClick={(e) => { e.stopPropagation(); setAlienEncounterMoonId(selectedMoonId); }}
-                      onPointerDown={(e) => { e.stopPropagation(); setAlienEncounterMoonId(selectedMoonId); }}
+                      onClick={(e) => { e.stopPropagation(); setAlienEncounterRecordId(null); setAlienEncounterMoonId(selectedMoonId); }}
+                      onPointerDown={(e) => { e.stopPropagation(); setAlienEncounterRecordId(null); setAlienEncounterMoonId(selectedMoonId); }}
                       className="flex-1 py-5 rounded-[24px] bg-gradient-to-r from-red-500/10 to-orange-500/10 border border-red-400/20 text-red-300 hover:text-white hover:border-red-400/50 hover:from-red-500/20 hover:to-orange-500/20 transition-all font-bold tracking-[0.2em] text-[11px] pointer-events-auto flex items-center justify-center gap-3 shadow-[0_0_20px_rgba(239,68,68,0.1)] hover:shadow-[0_0_30px_rgba(239,68,68,0.2)]">
                       DEFEND NODE
                     </button>

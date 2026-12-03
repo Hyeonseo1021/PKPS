@@ -11,20 +11,22 @@ router = APIRouter()
 
 
 @router.get("/daily", response_model=Dict)
-def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
-    record = neo4j_service.get_record_by_moon_id(x_profile_id, moon_id)
+def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), record_id: str | None = Query(default=None, min_length=1, max_length=64), x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    record = (neo4j_service.get_record_for_moon(x_profile_id, moon_id, record_id)
+              if record_id else neo4j_service.get_record_by_moon_id(x_profile_id, moon_id))
     if not record:
         raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
 
     topic_name = record.get("title", "Unknown Topic")
     content = record.get("content") or record.get("summary") or topic_name
     question = generate_feynman_question(topic_name, content)
-    return {"mission_id": str(uuid.uuid4()), "topic_name": topic_name, "question": question}
+    return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question}
 
 
 @router.post("/evaluate", response_model=EncounterLog)
 def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
-    record = neo4j_service.get_record_by_moon_id(x_profile_id, payload.moonId)
+    record = (neo4j_service.get_record_for_moon(x_profile_id, payload.moonId, payload.recordId)
+              if payload.recordId else neo4j_service.get_record_by_moon_id(x_profile_id, payload.moonId))
     if not record:
         raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
 

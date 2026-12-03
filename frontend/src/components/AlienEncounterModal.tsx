@@ -6,23 +6,26 @@ import { HologramAlien } from './HologramAlien';
 export const AlienEncounterModal = () => {
   const alienEncounterPlanetId = useAppStore(s => s.alienEncounterPlanetId);
   const alienEncounterMoonId = useAppStore(s => s.alienEncounterMoonId);
+  const alienEncounterRecordId = useAppStore(s => s.alienEncounterRecordId);
   const selectedMoonId = useAppStore(s => s.selectedMoonId);
   const planets = useAppStore(s => s.planets);
   const activeMoonId = alienEncounterMoonId || selectedMoonId || (alienEncounterPlanetId ? planets.find(p => p.id === alienEncounterPlanetId)?.moons[0]?.id : null) || null;
   const activePlanetId = alienEncounterPlanetId || planets.find(p => p.moons?.some(m => m.id === activeMoonId))?.id;
   const planet = planets.find(p => p.id === activePlanetId);
   if ((!alienEncounterPlanetId && !alienEncounterMoonId) || !planet) return null;
-  return <AlienEncounterContent key={`${planet.id}:${activeMoonId ?? ''}`} activeMoonId={activeMoonId} planet={planet} />;
+  return <AlienEncounterContent key={`${planet.id}:${activeMoonId ?? ''}:${alienEncounterRecordId ?? ''}`} activeMoonId={activeMoonId} requestedRecordId={alienEncounterRecordId} planet={planet} />;
 };
 
-const AlienEncounterContent = ({ activeMoonId, planet }: { activeMoonId: string | null; planet: Planet }) => {
+const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { activeMoonId: string | null; requestedRecordId: string | null; planet: Planet }) => {
   const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
   const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
+  const setAlienEncounterRecordId = useAppStore(s => s.setAlienEncounterRecordId);
   const profileId = useAppStore(s => s.profileId);
   const fetchRecords = useAppStore(s => s.fetchRecords);
 
   const [status, setStatus] = useState<'connecting' | 'questioning' | 'answering' | 'evaluating' | 'finished' | 'error'>(activeMoonId ? 'connecting' : 'error');
   const [question, setQuestion] = useState('');
+  const [recordId, setRecordId] = useState<string | null>(null);
   const [userAnswer, setUserAnswer] = useState('');
   const [feedback, setFeedback] = useState('');
   const [score, setScore] = useState(0);
@@ -37,15 +40,21 @@ const AlienEncounterContent = ({ activeMoonId, planet }: { activeMoonId: string 
       let timer: number | undefined;
       const controller = new AbortController();
       // Fetch mission question using the specific moon/record ID[cite: 5]
-      fetch(`http://localhost:8001/api/missions/daily?moon_id=${activeMoonId}`, {
+      const params = new URLSearchParams({ moon_id: activeMoonId });
+      if (requestedRecordId) params.set('record_id', requestedRecordId);
+      fetch(`http://localhost:8001/api/missions/daily?${params}`, {
         headers: { 'X-Profile-Id': profileId ?? '' }, signal: controller.signal
       })
-        .then(res => readApiResponse<{ question?: unknown }>(res, '질문을 가져오지 못했습니다. 다시 시도해 주세요.'))
+        .then(res => readApiResponse<{ question?: unknown; record_id?: unknown }>(res, '질문을 가져오지 못했습니다. 다시 시도해 주세요.'))
         .then(data => {
           if (cancelled) return;
           if (typeof data.question !== 'string' || !data.question.trim()) {
             throw new ApiRequestError('AI가 올바른 질문을 보내지 않았습니다. 다시 시도해 주세요.');
           }
+          if (typeof data.record_id !== 'string' || !data.record_id.trim() || (requestedRecordId && data.record_id !== requestedRecordId)) {
+            throw new ApiRequestError('AI가 다른 학습 기록을 선택했습니다. 다시 시도해 주세요.');
+          }
+          setRecordId(data.record_id);
           setQuestion(data.question);
           timer = window.setTimeout(() => setStatus('questioning'), 1500);
         })
@@ -62,17 +71,17 @@ const AlienEncounterContent = ({ activeMoonId, planet }: { activeMoonId: string 
         if (timer !== undefined) window.clearTimeout(timer);
       };
     }
-  }, [activeMoonId, profileId, retryCount]);
+  }, [activeMoonId, requestedRecordId, profileId, retryCount]);
 
   const handleSubmit = async () => {
-    if (!userAnswer.trim() || !activeMoonId || evaluationInFlight.current) return;
+    if (!userAnswer.trim() || !activeMoonId || !recordId || evaluationInFlight.current) return;
     evaluationInFlight.current = true;
     setStatus('evaluating');
     try {
       const res = await fetch('http://localhost:8001/api/missions/evaluate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
-        body: JSON.stringify({ moonId: activeMoonId, question, userAnswer })
+        body: JSON.stringify({ moonId: activeMoonId, recordId, question, userAnswer })
       });
       const data = await readApiResponse<{ aiFeedback?: unknown; masteryScore?: unknown }>(res, '평가 결과를 가져오지 못했습니다. 다시 시도해 주세요.');
       if (typeof data.aiFeedback !== 'string' || !data.aiFeedback.trim() || typeof data.masteryScore !== 'number' || data.masteryScore < 1 || data.masteryScore > 5) {
@@ -95,6 +104,7 @@ const AlienEncounterContent = ({ activeMoonId, planet }: { activeMoonId: string 
   const handleClose = () => {
     setAlienEncounterPlanetId(null);
     setAlienEncounterMoonId(null);
+    setAlienEncounterRecordId(null);
     setUserAnswer('');
     setFeedback('');
     setScore(0);
@@ -107,6 +117,7 @@ const AlienEncounterContent = ({ activeMoonId, planet }: { activeMoonId: string 
     setStatus('connecting');
     setErrorMessage('');
     setQuestion('');
+    setRecordId(null);
     setUserAnswer('');
     setScore(0);
     setRetryCount(count => count + 1);

@@ -80,6 +80,24 @@ class AIErrorTests(unittest.TestCase):
                 missions.evaluate_mission(payload, x_profile_id='profile')
             create_log.assert_not_called()
 
+    def test_evaluation_uses_requested_record_and_checks_ownership(self):
+        payload = missions.MissionEvaluationRequest(recordId='target', moonId='moon', question='question', userAnswer='answer')
+        with patch.object(missions.neo4j_service, 'get_record_for_moon', return_value={'id': 'target', 'title': 'topic', 'content': 'source'}) as lookup, \
+             patch.object(missions, 'evaluate_feynman_answer', return_value={'score': 4, 'feedback': 'good'}), \
+             patch.object(missions.neo4j_service, 'create_encounter_log_and_update_srs', return_value={'id': 'log'}) as create_log:
+            missions.evaluate_mission(payload, x_profile_id='profile')
+            lookup.assert_called_once_with('profile', 'moon', 'target')
+            self.assertEqual(create_log.call_args.kwargs['record_id'], 'target')
+
+        with patch.object(missions.neo4j_service, 'get_record_for_moon', return_value=None), \
+             patch.object(missions, 'evaluate_feynman_answer') as evaluate, \
+             patch.object(missions.neo4j_service, 'create_encounter_log_and_update_srs') as create_log:
+            with self.assertRaises(missions.HTTPException) as raised:
+                missions.evaluate_mission(payload, x_profile_id='profile')
+            self.assertEqual(raised.exception.status_code, 404)
+            evaluate.assert_not_called()
+            create_log.assert_not_called()
+
     def test_ai_failure_does_not_save_paper_cards(self):
         with patch.object(records.neo4j_service, 'moon_exists', return_value=True), \
              patch.object(records, 'ingest_paper_text', side_effect=AIServiceError('invalid')), \

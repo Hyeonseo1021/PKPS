@@ -8,6 +8,7 @@ export const DailyTaskPanel = () => {
   const setSelectedPlanetId = useAppStore(s => s.setSelectedPlanetId);
   const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
   const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
+  const setAlienEncounterRecordId = useAppStore(s => s.setAlienEncounterRecordId);
   const planets = useAppStore(s => s.planets);
   const dataLoadError = useAppStore(s => s.planetsLoadError || s.recordsLoadError);
   const [now, setNow] = useState(Date.now);
@@ -39,11 +40,13 @@ export const DailyTaskPanel = () => {
 
   const dueTasks = getDueTasks();
 
-  const handleTaskClick = (moonId: string, planetId: string | undefined) => {
+  const handleTaskClick = (moonId: string, recordId: string, planetId: string | undefined) => {
     if (planetId) {
       setSelectedPlanetId(planetId);
       setAlienEncounterPlanetId(planetId);
     }
+    setAlienEncounterRecordId(recordId);
+    setAlienEncounterMoonId(moonId);
     setSelectedMoonId(moonId);
   };
 
@@ -52,6 +55,7 @@ export const DailyTaskPanel = () => {
     const record = knowledgeRecords[Math.floor(Math.random() * knowledgeRecords.length)];
     const planet = planets.find(p => p.moons.some(moon => moon.id === record.moonId));
     if (planet) setAlienEncounterPlanetId(planet.id);
+    setAlienEncounterRecordId(record.id);
     setAlienEncounterMoonId(record.moonId);
     setSelectedMoonId(record.moonId);
   };
@@ -143,7 +147,7 @@ export const DailyTaskPanel = () => {
                     key={task.id}
                     onClick={() => {
                       const planet = planets.find(p => p.moons.some(m => m.id === task.moonId));
-                      handleTaskClick(task.moonId, planet?.id);
+                      handleTaskClick(task.moonId, task.id, planet?.id);
                     }}
                     className="bg-hologram-cyan/10 border-2 border-hologram-cyan/30 p-5 rounded-xl cursor-pointer hover:bg-hologram-cyan/20 hover:border-hologram-cyan hover:shadow-[0_0_15px_rgba(0,229,255,0.3)] transition-all group relative overflow-hidden shrink-0"
                   >

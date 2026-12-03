@@ -173,6 +173,12 @@ class Neo4jService:
             res = result.single()
             return dict(res["r"]) if res else None
 
+    def get_record_for_moon(self, profile_id: str, moon_id: str, record_id: str):
+        query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord {id: $recordId}) RETURN r LIMIT 1"
+        with neo4j_client.get_session() as session:
+            record = session.run(query, profileId=profile_id, moonId=moon_id, recordId=record_id).single()
+            return dict(record["r"]) if record else None
+
     def get_random_record_by_moon_id(self, profile_id: str, moon_id: str):
         query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord) RETURN r ORDER BY rand() LIMIT 1"
         with neo4j_client.get_session() as session:

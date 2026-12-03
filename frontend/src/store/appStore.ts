@@ -88,6 +88,8 @@ interface AppState {
   setAlienEncounterPlanetId: (id: string | null) => void;
   alienEncounterMoonId: string | null;
   setAlienEncounterMoonId: (id: string | null) => void;
+  alienEncounterRecordId: string | null;
+  setAlienEncounterRecordId: (id: string | null) => void;
 
   isDiaryOpen: boolean;
   setDiaryOpen: (open: boolean) => void;
@@ -147,7 +149,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectProfile: (profile) => {
     localStorage.setItem('cosmos_username', profile.name);
     localStorage.setItem('cosmos_profile_id', profile.id);
-    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null });
+    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
   },
   setUsername: async (name) => {
     const response = await fetch(`${API_BASE}/profiles/`, {
@@ -268,6 +270,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setAlienEncounterPlanetId: (id) => set({ alienEncounterPlanetId: id }),
   alienEncounterMoonId: null,
   setAlienEncounterMoonId: (id) => set({ alienEncounterMoonId: id }),
+  alienEncounterRecordId: null,
+  setAlienEncounterRecordId: (id) => set({ alienEncounterRecordId: id }),
   isDiaryOpen: false,
   setDiaryOpen: (open) => set({ isDiaryOpen: open }),
 
