@@ -13,7 +13,7 @@ def _call_lm_studio(messages: list) -> str:
         "model": settings.LM_MODEL_NAME,
         "messages": messages,
         "temperature": 0.7,
-        "max_tokens": 500
+        "max_tokens": settings.LM_MAX_TOKENS
     }
     try:
         response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=60)

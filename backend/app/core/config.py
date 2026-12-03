@@ -1,5 +1,6 @@
 from functools import cached_property
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     # AI Settings
     LM_STUDIO_URL: str = "http://localhost:1234/v1/chat/completions"
     LM_MODEL_NAME: str = "local-model"
+    LM_MAX_TOKENS: int = Field(default=2048, ge=256, le=8192)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
