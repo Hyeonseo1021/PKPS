@@ -1,19 +1,10 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Sphere, Stars, Ring, Html } from '@react-three/drei';
-import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { useAppStore, type Planet, type Moon } from '../store/appStore';
 import { useRef } from 'react';
 import * as THREE from 'three';
 
 type SceneTime = { current: number };
-
-const SceneClock = ({ sceneTime }: { sceneTime: SceneTime }) => {
-  // R3F resets its clock when frameloop changes; keep the orbit time across pauses.
-  useFrame((_, delta) => {
-    sceneTime.current += delta;
-  }, -1);
-  return null;
-};
 
 const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => {
   const ref = useRef<THREE.Group>(null);
@@ -126,21 +117,24 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
   return <OrbitControls ref={controlsRef} enablePan={false} enableZoom={true} enableRotate={true} maxDistance={100} minDistance={2} />;
 };
 
-export const CosmicScene = ({ paused = false }: { paused?: boolean }) => {
+const SceneContent = () => {
   const sceneTime = useRef(0);
   const planets = useAppStore(s => s.planets);
   const username = useAppStore(s => s.username);
   const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
-  
+
+  // R3F resets its clock when frameloop changes; keep the orbit time across pauses.
+  useFrame((_, delta) => {
+    sceneTime.current += delta;
+  }, -1);
+
   return (
-    <div className="absolute inset-0 z-0 bg-[#010103]">
-      <Canvas camera={{ position: [0, 15, 30], fov: 45 }} frameloop={paused ? 'never' : 'always'}>
+    <>
         <color attach="background" args={['#010103']} />
         <ambientLight intensity={0.02} />
         <pointLight position={[0, 0, 0]} intensity={150} color="#ffaa00" distance={150} decay={2} />
         
-        <SceneClock sceneTime={sceneTime} />
         <CameraRig sceneTime={sceneTime} />
         
         <Stars radius={150} depth={50} count={3000} factor={4} saturation={0.5} fade speed={0.5} />
@@ -151,14 +145,22 @@ export const CosmicScene = ({ paused = false }: { paused?: boolean }) => {
         }}>
           <meshBasicMaterial color="#ffcc00" />
         </Sphere>
+        <Html position={[0, 0, 0]} center style={{ pointerEvents: 'none' }}>
+          <div className="sun-halo" aria-hidden="true" />
+        </Html>
         <Html position={[0, 3.5, 0]} center style={{ color: 'white', fontSize: '18px', whiteSpace: 'nowrap', pointerEvents: 'none' }}>{username}</Html>
         
         {planets.map(p => <PlanetMesh key={p.id} planet={p} sceneTime={sceneTime} />)}
 
-        <EffectComposer>
-          <Bloom luminanceThreshold={0.5} mipmapBlur intensity={1.5} />
-        </EffectComposer>
+    </>
+  );
+};
 
+export const CosmicScene = ({ paused = false }: { paused?: boolean }) => {
+  return (
+    <div className="absolute inset-0 z-0 bg-[#010103]">
+      <Canvas camera={{ position: [0, 15, 30], fov: 45 }} frameloop={paused ? 'never' : 'always'}>
+        <SceneContent />
       </Canvas>
     </div>
   );

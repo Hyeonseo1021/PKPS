@@ -10,30 +10,35 @@ const script = fileURLToPath(new URL('./benchmark-performance.mjs', import.meta.
 const cwd = path.dirname(path.dirname(script));
 const child = spawn(electron, [script], { cwd, env: process.env, stdio: 'inherit', windowsHide: true });
 
-let exitCode;
-try {
-  exitCode = await new Promise((resolve, reject) => {
-    child.once('error', reject);
-    child.once('close', code => resolve(code ?? 1));
-  });
-} finally {
-  if (child.pid) {
-    const root = realpathSync(tmpdir());
-    const target = path.join(root, `pkps-perf-${child.pid}`);
-    if (path.dirname(target).toLowerCase() !== root.toLowerCase() || path.basename(target) !== `pkps-perf-${child.pid}`) {
-      throw new Error(`Unexpected benchmark cache path: ${target}`);
-    }
-    for (let attempt = 0; attempt < 10 && existsSync(target); attempt++) {
-      try {
-        const resolved = realpathSync(target);
-        if (path.dirname(resolved).toLowerCase() !== root.toLowerCase()) throw new Error(`Unexpected resolved path: ${resolved}`);
-        rmSync(resolved, { recursive: true, force: true });
-      } catch (error) {
-        if (attempt === 9 || !['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(error.code)) throw error;
-        await delay(500);
-      }
-    }
-    console.log('Benchmark cache deleted');
+const [runResult] = await Promise.allSettled([new Promise((resolve, reject) => {
+  child.once('error', reject);
+  child.once('close', code => resolve(code ?? 1));
+})]);
+
+async function cleanupBenchmarkCache(pid) {
+  if (!pid) return;
+  const root = realpathSync(tmpdir());
+  const target = path.join(root, `pkps-perf-${pid}`);
+  if (path.dirname(target).toLowerCase() !== root.toLowerCase() || path.basename(target) !== `pkps-perf-${pid}`) {
+    throw new Error(`Unexpected benchmark cache path: ${target}`);
   }
+  for (let attempt = 0; attempt < 10 && existsSync(target); attempt++) {
+    try {
+      const resolved = realpathSync(target);
+      if (path.dirname(resolved).toLowerCase() !== root.toLowerCase()) throw new Error(`Unexpected resolved path: ${resolved}`);
+      rmSync(resolved, { recursive: true, force: true });
+    } catch (error) {
+      if (attempt === 9 || !['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(error.code)) throw error;
+      await delay(500);
+    }
+  }
+  console.log('Benchmark cache deleted');
 }
-process.exitCode = exitCode;
+
+const [cleanupResult] = await Promise.allSettled([cleanupBenchmarkCache(child.pid)]);
+if (runResult.status === 'rejected' && cleanupResult.status === 'rejected') {
+  throw new AggregateError([runResult.reason, cleanupResult.reason], 'Benchmark and cache cleanup failed');
+}
+if (runResult.status === 'rejected') throw runResult.reason;
+if (cleanupResult.status === 'rejected') throw cleanupResult.reason;
+process.exitCode = runResult.value;

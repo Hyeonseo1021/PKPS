@@ -120,3 +120,11 @@ body {
     display: none;
   }
 }
+.sun-halo {
+  width: min(34vh, 240px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 27%, rgba(255, 190, 35, 0.28) 38%, rgba(255, 150, 15, 0.12) 54%, transparent 72%);
+  filter: blur(8px);
+  pointer-events: none;
+}

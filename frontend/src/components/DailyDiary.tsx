@@ -1,9 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useAppStore } from '../store/appStore';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 
 export const DailyDiary = () => {
   const isDiaryOpen = useAppStore(s => s.isDiaryOpen);
+  return isDiaryOpen ? <DailyDiaryContent /> : null;
+};
+
+const DailyDiaryContent = () => {
   const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
   const selectedMoonId = useAppStore(s => s.selectedMoonId);
   const profileId = useAppStore(s => s.profileId);
@@ -18,36 +22,12 @@ export const DailyDiary = () => {
 
   const [timeLeft, setTimeLeft] = useState(180); // 3 minutes
 
-  // Timer logic
-  useEffect(() => {
-    let interval: any;
-    if (status === 'writing' && timeLeft > 0) {
-      interval = setInterval(() => setTimeLeft(t => t - 1), 1000);
-    } else if (timeLeft === 0 && status === 'writing') {
-      handleSubmit();
-    }
-    return () => clearInterval(interval);
-  }, [status, timeLeft]);
-
   // Format time
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
     const s = secs % 60;
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
-
-  // Reset when opened/closed
-  useEffect(() => {
-    if (!isDiaryOpen) {
-      setStatus('idle');
-      setText('');
-      setFeedback(null);
-      setErrorMessage('');
-      setTimeLeft(180);
-    }
-  }, [isDiaryOpen]);
-
-  if (!isDiaryOpen) return null;
 
   const startChallenge = async () => {
     if (!selectedMoonId) {
@@ -77,7 +57,7 @@ export const DailyDiary = () => {
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (!text.trim()) return;
     setErrorMessage('');
     setStatus('evaluating');
@@ -102,7 +82,19 @@ export const DailyDiary = () => {
       setErrorPhase('evaluate');
       setStatus('error');
     }
-  };
+  }, [moonId, profileId, text]);
+
+  useEffect(() => {
+    if (status !== 'writing') return;
+    const interval = window.setInterval(() => setTimeLeft(left => Math.max(left - 1, 0)), 1000);
+    return () => window.clearInterval(interval);
+  }, [status]);
+
+  useEffect(() => {
+    if (status !== 'writing' || timeLeft !== 0 || !text.trim()) return;
+    const timeout = window.setTimeout(() => void handleSubmit(), 0);
+    return () => window.clearTimeout(timeout);
+  }, [status, timeLeft, text, handleSubmit]);
 
   return (
     <div className="fixed inset-0 z-[600] flex items-center justify-center pointer-events-auto bg-[#0a0a0c]/95 backdrop-blur-2xl w-screen h-screen">

@@ -1,43 +1,41 @@
 import { useState, useEffect, useRef } from 'react';
-import { useAppStore } from '../store/appStore';
+import { useAppStore, type Planet } from '../store/appStore';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { HologramAlien } from './HologramAlien';
 
 export const AlienEncounterModal = () => {
   const alienEncounterPlanetId = useAppStore(s => s.alienEncounterPlanetId);
-  const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
   const alienEncounterMoonId = useAppStore(s => s.alienEncounterMoonId);
-  const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
   const selectedMoonId = useAppStore(s => s.selectedMoonId);
   const planets = useAppStore(s => s.planets);
+  const activeMoonId = alienEncounterMoonId || selectedMoonId || (alienEncounterPlanetId ? planets.find(p => p.id === alienEncounterPlanetId)?.moons[0]?.id : null) || null;
+  const activePlanetId = alienEncounterPlanetId || planets.find(p => p.moons?.some(m => m.id === activeMoonId))?.id;
+  const planet = planets.find(p => p.id === activePlanetId);
+  if ((!alienEncounterPlanetId && !alienEncounterMoonId) || !planet) return null;
+  return <AlienEncounterContent key={`${planet.id}:${activeMoonId ?? ''}`} activeMoonId={activeMoonId} planet={planet} />;
+};
+
+const AlienEncounterContent = ({ activeMoonId, planet }: { activeMoonId: string | null; planet: Planet }) => {
+  const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
+  const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
   const profileId = useAppStore(s => s.profileId);
   const fetchRecords = useAppStore(s => s.fetchRecords);
 
-  const [status, setStatus] = useState<'connecting' | 'questioning' | 'answering' | 'evaluating' | 'finished' | 'error'>('connecting');
+  const [status, setStatus] = useState<'connecting' | 'questioning' | 'answering' | 'evaluating' | 'finished' | 'error'>(activeMoonId ? 'connecting' : 'error');
   const [question, setQuestion] = useState('');
   const [userAnswer, setUserAnswer] = useState('');
   const [feedback, setFeedback] = useState('');
   const [score, setScore] = useState(0);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState(activeMoonId ? '' : '이 행성에 학습 위성을 먼저 추가해 주세요.');
   const [errorPhase, setErrorPhase] = useState<'question' | 'evaluation'>('question');
   const [retryCount, setRetryCount] = useState(0);
   const evaluationInFlight = useRef(false);
 
-  const activeMoonId = alienEncounterMoonId || selectedMoonId;
-  const activePlanetId = alienEncounterPlanetId || planets.find(p => p.moons?.some(m => m.id === activeMoonId))?.id;
-  const planet = planets.find(p => p.id === activePlanetId);
-
-  const isVisible = !!alienEncounterPlanetId || !!alienEncounterMoonId;
-
   useEffect(() => {
-    if (isVisible && activePlanetId && activeMoonId) {
+    if (activeMoonId) {
       let cancelled = false;
       let timer: number | undefined;
       const controller = new AbortController();
-      setStatus('connecting');
-      setErrorMessage('');
-      setQuestion('');
-      setScore(0);
       // Fetch mission question using the specific moon/record ID[cite: 5]
       fetch(`http://localhost:8001/api/missions/daily?moon_id=${activeMoonId}`, {
         headers: { 'X-Profile-Id': profileId ?? '' }, signal: controller.signal
@@ -64,9 +62,7 @@ export const AlienEncounterModal = () => {
         if (timer !== undefined) window.clearTimeout(timer);
       };
     }
-  }, [isVisible, activePlanetId, activeMoonId, profileId, retryCount]);
-
-  if (!isVisible || !planet) return null;
+  }, [activeMoonId, profileId, retryCount]);
 
   const handleSubmit = async () => {
     if (!userAnswer.trim() || !activeMoonId || evaluationInFlight.current) return;
@@ -104,6 +100,16 @@ export const AlienEncounterModal = () => {
     setScore(0);
     setErrorMessage('');
     setStatus('connecting');
+  };
+
+  const retryQuestion = () => {
+    if (!activeMoonId) return;
+    setStatus('connecting');
+    setErrorMessage('');
+    setQuestion('');
+    setUserAnswer('');
+    setScore(0);
+    setRetryCount(count => count + 1);
   };
 
   return (
@@ -198,10 +204,10 @@ export const AlienEncounterModal = () => {
             </div>
           )}
 
-          {status === 'error' && (
+          {status === 'error' && activeMoonId && (
             <div className="pointer-events-auto mt-4">
               <button
-                onClick={() => errorPhase === 'question' ? setRetryCount(count => count + 1) : void handleSubmit()}
+                onClick={() => errorPhase === 'question' ? retryQuestion() : void handleSubmit()}
                 className="px-12 py-4 rounded-full border border-red-400/50 bg-red-500/10 text-red-200 hover:bg-red-500/20 tracking-[0.2em] text-[11px] font-bold"
               >
                 다시 시도
