@@ -16,10 +16,6 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
-  const handleClose = () => {
-    window.close();
-  };
-
   const practiceScope = useAppStore(s => s.practiceScope);
   const isOverlayOpen = Boolean(selectedPlanetId || selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope);
   const hudOpacity = isOverlayOpen ? 'opacity-0 pointer-events-none' : 'opacity-100';
@@ -59,21 +55,13 @@ export const HUD = ({ children }: { children: ReactNode }) => {
           </div>
         </div>
 
-        {/* 2. TOP RIGHT: 설정 & 닫기 버튼 */}
-        <div className={`absolute top-6 right-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`} style={{ WebkitAppRegion: 'no-drag' } as any}>
+        {/* 2. TOP RIGHT: 설정 (창 최소화·닫기는 맨 위 오른쪽의 기본 창 버튼) */}
+        <div className={`absolute top-14 right-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`} style={{ WebkitAppRegion: 'no-drag' } as any}>
           <button
             onClick={() => setShowSettings(true)}
             className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/70 hover:text-white hover:border-white/25 transition-all duration-300"
           >
             설정
-          </button>
-
-          <button
-            onClick={handleClose}
-            className="w-12 h-12 flex justify-center items-center rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-white/60 hover:bg-danger/10 hover:text-danger hover:border-danger/30 transition-all duration-300"
-            style={{ WebkitAppRegion: 'no-drag' } as any}
-          >
-            <span className="text-sm">✕</span>
           </button>
         </div>
 

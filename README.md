@@ -1,10 +1,12 @@
 # PKPS
 
-PKPS는 행성·위성에 학습 주제를 정리하고 기록, 복습 일정, 자가 점검을 관리하는 로컬 학습 앱입니다. React/Electron 프런트엔드, FastAPI 백엔드, Neo4j, ChromaDB를 사용합니다.
+PKPS는 행성·위성에 학습 주제를 정리하고 기록, 복습 일정, 자가 점검을 관리하는 로컬 학습 앱입니다. React/Electron 프런트엔드, FastAPI 백엔드, Neo4j를 사용합니다.
 
 ## 개발 환경 실행 (Windows PowerShell)
 
-한 번에 실행하려면 Docker Desktop과 LM Studio 서버를 켠 뒤 프로젝트 루트의 `start-dev.bat`을 더블클릭합니다. 데이터베이스 시작, 백엔드 패키지 설치, 테스트·빌드·린트, 백엔드와 앱 실행을 순서대로 하고 결과를 `logs` 폴더에 남깁니다. 이전에 켜둔 백엔드(8001)와 Vite(5173)는 먼저 종료합니다. 아래는 같은 과정을 손으로 하는 방법입니다.
+평소에는 Docker Desktop과 LM Studio 서버를 켠 뒤 프로젝트 루트의 `run-app.bat`을 더블클릭합니다. 데이터베이스, 백엔드, 앱만 띄워서 빠릅니다. 패키지를 새로 설치하거나 코드를 바꾼 뒤에는 `start-dev.bat`을 쓰세요.
+
+`start-dev.bat`은 데이터베이스 시작, 백엔드 패키지 설치, 테스트·빌드·린트, 백엔드와 앱 실행을 순서대로 하고 결과를 `logs` 폴더에 남깁니다. 이전에 켜둔 백엔드(8001)와 Vite(5173)는 먼저 종료합니다. 아래는 같은 과정을 손으로 하는 방법입니다.
 
 1. Docker Desktop, Python 3, Node.js와 npm을 준비합니다.
 2. 프로젝트 루트의 `.env`에 Docker Compose가 사용할 `NEO4J_USER`와 `NEO4J_PASSWORD`를 설정합니다. `backend/.env`에도 같은 값을 넣습니다. 환경 파일은 Git에 포함되지 않습니다.

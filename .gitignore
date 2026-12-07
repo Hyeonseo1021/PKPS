@@ -25,3 +25,4 @@ Thumbs.db
 .vscode/
 .idea/
 logs/
+backend/data/

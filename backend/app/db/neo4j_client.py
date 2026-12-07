@@ -1,6 +1,10 @@
 from neo4j import GraphDatabase
 from app.core.config import settings
 
+
+class DatabaseUnavailable(Exception):
+    """Neo4j could not be reached (usually Docker Desktop is not running)."""
+
 class Neo4jClient:
     def __init__(self):
         self.uri = settings.NEO4J_URI
@@ -9,13 +13,18 @@ class Neo4jClient:
         self.driver = None
 
     def connect(self):
+        driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
         try:
-            self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
-            self.driver.verify_connectivity()
-            self._ensure_schema()
-            print("Connected to Neo4j successfully!")
-        except Exception as e:
-            print(f"Failed to connect to Neo4j: {e}")
+            driver.verify_connectivity()
+        except Exception as exc:
+            driver.close()
+            print(f"Failed to connect to Neo4j: {exc}")
+            raise DatabaseUnavailable(
+                "데이터베이스(Neo4j)에 연결할 수 없습니다. Docker Desktop이 켜져 있는지 확인한 뒤 다시 시도해 주세요."
+            ) from exc
+        self.driver = driver
+        self._ensure_schema()
+        print("Connected to Neo4j successfully!")
 
     def _ensure_schema(self):
         """Create the lookup constraints and indexes used by the API exactly once."""
@@ -25,6 +34,8 @@ class Neo4jClient:
             "CREATE CONSTRAINT moon_id_unique IF NOT EXISTS FOR (m:Moon) REQUIRE m.id IS UNIQUE",
             "CREATE CONSTRAINT record_id_unique IF NOT EXISTS FOR (r:KnowledgeRecord) REQUIRE r.id IS UNIQUE",
             "CREATE CONSTRAINT encounter_log_id_unique IF NOT EXISTS FOR (e:EncounterLog) REQUIRE e.id IS UNIQUE",
+            "CREATE CONSTRAINT term_id_unique IF NOT EXISTS FOR (t:Term) REQUIRE t.id IS UNIQUE",
+            "CREATE CONSTRAINT question_id_unique IF NOT EXISTS FOR (q:Question) REQUIRE q.id IS UNIQUE",
             "CREATE INDEX record_moon_id IF NOT EXISTS FOR (r:KnowledgeRecord) ON (r.moonId)",
             "CREATE INDEX encounter_log_moon_id IF NOT EXISTS FOR (e:EncounterLog) ON (e.moonId)",
         )
@@ -37,6 +48,8 @@ class Neo4jClient:
             self.driver.close()
 
     def get_session(self):
+        # Connect lazily and retry on every request until Neo4j is up; the driver
+        # itself reconnects if Neo4j restarts later.
         if not self.driver:
             self.connect()
         return self.driver.session()

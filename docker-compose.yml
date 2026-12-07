@@ -14,21 +14,10 @@ services:
       - cosmos_network
     restart: unless-stopped
 
-  chromadb:
-    image: chromadb/chroma:latest
-    container_name: cosmos_chromadb
-    ports:
-      - "127.0.0.1:8000:8000"
-    volumes:
-      - chroma_data:/chroma/chroma
-    networks:
-      - cosmos_network
-    restart: unless-stopped
 
 volumes:
   neo4j_data:
   neo4j_logs:
-  chroma_data:
 
 networks:
   cosmos_network:

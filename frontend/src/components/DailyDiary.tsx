@@ -15,7 +15,8 @@ const DailyDiaryContent = () => {
   const records = useAppStore(s => s.knowledgeRecords);
   const dataLoadError = useAppStore(s => s.planetsLoadError || s.recordsLoadError);
 
-  const recordedMoonIds = new Set(records.map(record => record.moonId));
+  // Memos are not used for recall, so a moon with only memos has nothing to train on.
+  const recordedMoonIds = new Set(records.filter(record => record.sourceType !== 'Memo').map(record => record.moonId));
   const trainingMoons = planets.flatMap(planet => planet.moons.map(moon => ({ id: moon.id, name: moon.name, planetName: planet.name })))
     .filter(moon => recordedMoonIds.has(moon.id));
   const [trainingMoonId, setTrainingMoonId] = useState(selectedMoonId ?? '');

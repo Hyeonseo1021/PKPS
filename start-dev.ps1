@@ -1,12 +1,14 @@
-﻿# PKPS dev launcher: databases -> backend deps & tests -> frontend checks -> backend + Electron.
+﻿# PKPS launcher: databases -> backend deps & tests -> frontend checks -> backend + Electron.
+# -Quick skips installs, tests and the build (run-app.bat) for everyday use.
 # Logs go to .\logs so each step can be checked afterwards.
+param([switch]$Quick)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logs = Join-Path $root 'logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
 Start-Transcript -Path (Join-Path $logs 'start-dev.log') -Force | Out-Null
 
-Write-Host '== 1/5 Docker (Neo4j, ChromaDB)'
+Write-Host '== 1/5 Docker (Neo4j)'
 $dockerReady = $false
 for ($i = 0; $i -lt 60; $i++) {
     docker info *> $null
@@ -15,25 +17,27 @@ for ($i = 0; $i -lt 60; $i++) {
 }
 if (-not $dockerReady) { Write-Host 'Docker Desktop is not running. Start it and run this again.' }
 Set-Location $root
-docker compose up -d 2>&1 | Out-String | Write-Host
+docker compose up -d --remove-orphans 2>&1 | Out-String | Write-Host
 
-Write-Host '== 2/5 Backend packages'
-Set-Location (Join-Path $root 'backend')
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt 2>&1 | Out-String | Write-Host
+if (-not $Quick) {
+    Write-Host '== 2/5 Backend packages'
+    Set-Location (Join-Path $root 'backend')
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt 2>&1 | Out-String | Write-Host
 
-Write-Host '== 3/5 Backend tests'
-$env:PYTHONIOENCODING = 'utf-8'
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' 2>&1 | Out-String | Write-Host
-Write-Host "BACKEND_TESTS_EXIT=$LASTEXITCODE"
+    Write-Host '== 3/5 Backend tests'
+    $env:PYTHONIOENCODING = 'utf-8'
+    .\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' 2>&1 | Out-String | Write-Host
+    Write-Host "BACKEND_TESTS_EXIT=$LASTEXITCODE"
 
-Write-Host '== 4/5 Frontend tests and build'
-Set-Location (Join-Path $root 'frontend')
-node --test tests/*.test.mjs 2>&1 | Out-String | Write-Host
-Write-Host "FRONTEND_TESTS_EXIT=$LASTEXITCODE"
-npm run build 2>&1 | Out-String | Write-Host
-Write-Host "FRONTEND_BUILD_EXIT=$LASTEXITCODE"
-npm run lint 2>&1 | Out-String | Write-Host
-Write-Host "FRONTEND_LINT_EXIT=$LASTEXITCODE"
+    Write-Host '== 4/5 Frontend tests and build'
+    Set-Location (Join-Path $root 'frontend')
+    node --test tests/*.test.mjs 2>&1 | Out-String | Write-Host
+    Write-Host "FRONTEND_TESTS_EXIT=$LASTEXITCODE"
+    npm run build 2>&1 | Out-String | Write-Host
+    Write-Host "FRONTEND_BUILD_EXIT=$LASTEXITCODE"
+    npm run lint 2>&1 | Out-String | Write-Host
+    Write-Host "FRONTEND_LINT_EXIT=$LASTEXITCODE"
+}
 
 Write-Host '== 5/5 Starting backend and app'
 # Stop an older PKPS backend / Vite server / app window still running, so the new code is what runs.

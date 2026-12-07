@@ -5,7 +5,7 @@ from fastapi import HTTPException
 
 from app.api import practice, terms
 from app.services import ai_service
-from app.services.ai_service import AIServiceError, extract_terms, generate_quiz_questions
+from app.services.ai_service import AIServiceError, extract_terms, generate_feynman_question, generate_quiz_questions
 from app.services.srs import GRADE_SCORES, next_review
 
 
@@ -22,7 +22,27 @@ class SrsTests(unittest.TestCase):
         self.assertEqual(sorted(GRADE_SCORES.values()), [1, 3, 4, 5])
 
 
+    def test_due_date_uses_the_local_calendar_day(self):
+        from datetime import datetime, timedelta, timezone
+        seoul = timezone(timedelta(hours=9))
+        # 08:00 in Seoul on Dec 5 is still Dec 4 in UTC; tomorrow must be Dec 6.
+        morning = datetime(2026, 12, 5, 8, 0, tzinfo=seoul).astimezone(timezone.utc)
+        self.assertEqual(next_review(0, 1, 2.5, 4, now=morning, tz=seoul)['nextReviewDate'], '2026-12-06')
+
+
 class AiParsingTests(unittest.TestCase):
+    def test_prompts_get_plain_text_without_images(self):
+        html = '<p>A &amp; B</p><img src="data:image/png;base64,AAAA"><p>data:image/png;base64,QUJD</p>'
+        self.assertEqual(ai_service._plain_text(html), 'A & B')
+
+    def test_question_prompt_does_not_contain_html(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='무엇인가요?') as call:
+            generate_feynman_question('t', '<p><b>핵심</b> 내용</p><img src="data:image/png;base64,AAAA">')
+        prompt = call.call_args.args[0][1]['content']
+        self.assertIn('핵심 내용', prompt)
+        self.assertNotIn('<', prompt)
+        self.assertNotIn('base64', prompt)
+
     def test_json_inside_code_fence_is_read(self):
         self.assertEqual(ai_service._extract_json('여기요\n```json\n[{"a": 1}]\n```'), [{"a": 1}])
 

@@ -7,7 +7,7 @@ import { TermExtractModal } from './TermExtractModal';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { getReviewDueType } from '../utils/reviewSchedule';
 import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
-import { ApiRequestError, requestErrorMessage } from '../utils/apiError';
+import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 
 // --- 드로잉 패드 모달 컴포넌트 ---
 const DrawingPadModal = ({ onInsert, onCancel }: { onInsert: (dataUrl: string) => void, onCancel: () => void }) => {
@@ -139,6 +139,8 @@ export const KnowledgeRecordModal = () => {
   const [now] = useState(Date.now);
 
   const editorRef = useRef<HTMLDivElement>(null);
+  // Where the caret was when the sketch pad opened, so the image lands there.
+  const sketchRange = useRef<Range | null>(null);
 
   if (!selectedMoonId) return null;
 
@@ -293,26 +295,41 @@ export const KnowledgeRecordModal = () => {
     editorRef.current?.focus();
   };
 
-  const insertSketch = (dataUrl: string) => {
-    editorRef.current?.focus();
-    // 브라우저에 따라 약간 차이가 있을 수 있지만, 기본적으로 이미지 삽입
-    document.execCommand('insertImage', false, dataUrl);
-    setShowDrawingPad(false);
+  const openSketchPad = () => {
+    const selection = window.getSelection();
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    sketchRange.current = range && editorRef.current?.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
+    setShowDrawingPad(true);
+  };
 
-    // 강제로 스타일을 주기 위해 마지막 이미지 태그를 찾아서 클래스 부여 (선택사항)
-    setTimeout(() => {
-      if (editorRef.current) {
-        const imgs = editorRef.current.querySelectorAll('img');
-        const lastImg = imgs[imgs.length - 1];
-        if (lastImg) {
-          lastImg.style.maxWidth = '100%';
-          lastImg.style.borderRadius = '12px';
-          lastImg.style.marginTop = '1rem';
-          lastImg.style.marginBottom = '1rem';
-          lastImg.style.border = '1px solid rgba(255,255,255,0.1)';
+  // Sketches are uploaded as image files; the note only keeps the image address.
+  const insertSketch = async (dataUrl: string) => {
+    setShowDrawingPad(false);
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const form = new FormData();
+      form.append('image', blob, 'sketch.png');
+      const res = await fetch('http://localhost:8001/api/assets/', { method: 'POST', body: form });
+      const { url } = await readApiResponse<{ url: string }>(res, '스케치를 저장하지 못했습니다.');
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      const selection = window.getSelection();
+      if (selection) {
+        selection.removeAllRanges();
+        if (sketchRange.current) {
+          selection.addRange(sketchRange.current);
+        } else {
+          const end = document.createRange();
+          end.selectNodeContents(editor);
+          end.collapse(false);
+          selection.addRange(end);
         }
       }
-    }, 50);
+      document.execCommand('insertImage', false, url);
+    } catch (cause) {
+      setOperationError(requestErrorMessage(cause, '스케치를 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.'));
+    }
   };
 
   const isWriting = isAddingNew || isEditing;
@@ -448,7 +465,7 @@ export const KnowledgeRecordModal = () => {
                 <button title="글머리 목록" onMouseDown={(e) => { e.preventDefault(); execCommand('insertUnorderedList'); }} className={toolbarButton}>목록</button>
                 <button title="번호 목록" onMouseDown={(e) => { e.preventDefault(); execCommand('insertOrderedList'); }} className={toolbarButton}>번호</button>
                 <button title="인용" onMouseDown={(e) => { e.preventDefault(); execCommand('formatBlock', '<blockquote>'); }} className={toolbarButton}>인용</button>
-                <button title="손그림 넣기" onMouseDown={(e) => { e.preventDefault(); setShowDrawingPad(true); }} className={toolbarButton}>스케치</button>
+                <button title="손그림 넣기" onMouseDown={(e) => { e.preventDefault(); openSketchPad(); }} className={toolbarButton}>스케치</button>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button onClick={closeEditor} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/55 transition-colors hover:text-white disabled:opacity-40">취소</button>
@@ -675,7 +692,7 @@ export const KnowledgeRecordModal = () => {
       )}
 
       {showDrawingPad && (
-        <DrawingPadModal onInsert={insertSketch} onCancel={() => setShowDrawingPad(false)} />
+        <DrawingPadModal onInsert={(dataUrl) => void insertSketch(dataUrl)} onCancel={() => setShowDrawingPad(false)} />
       )}
 
       {showEditMoon && (

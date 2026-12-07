@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 
-def next_review(stage: int, interval: int, ease: float, score: int) -> dict:
+def next_review(stage: int, interval: int, ease: float, score: int, now: datetime | None = None, tz=None) -> dict:
     """Next schedule after a review scored 1 (forgot) to 5 (perfect)."""
     stage = int(stage or 0)
     interval = int(interval or 1)
@@ -14,13 +14,16 @@ def next_review(stage: int, interval: int, ease: float, score: int) -> dict:
         new_stage = min(stage + 1, 100)
         new_interval = 1 if stage == 0 else 6 if stage == 1 else min(round(interval * ease), 3650)
     new_ease = max(1.3, min(3.0, ease + 0.1 - (5 - score) * (0.08 + (5 - score) * 0.02)))
-    reviewed_at = datetime.now(timezone.utc)
+    reviewed_at = now or datetime.now(timezone.utc)
+    # Due dates are calendar days in the learner's own time zone (the backend runs on
+    # their computer), so a review at 8 a.m. in Seoul doesn't land on yesterday's UTC date.
+    local_day = reviewed_at.astimezone(tz).date()
     return {
         "reviewStage": new_stage,
         "interval": new_interval,
         "easeFactor": new_ease,
         "reviewedAt": reviewed_at.isoformat(),
-        "nextReviewDate": (reviewed_at + timedelta(days=new_interval)).date().isoformat(),
+        "nextReviewDate": (local_day + timedelta(days=new_interval)).isoformat(),
     }
 
 

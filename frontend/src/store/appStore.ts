@@ -35,13 +35,6 @@ export const getDifficultyColor = (diff: number) => {
   return '#ffffff';
 };
 
-export interface LogEntry {
-  id: string;
-  date: string;
-  title?: string;
-  content: string;
-}
-
 export interface KnowledgeRecord {
   id: string;
   moonId: string;
@@ -132,10 +125,6 @@ interface AppState {
   isDiaryOpen: boolean;
   setDiaryOpen: (open: boolean) => void;
 
-  logs: LogEntry[]; // Remaining local for now
-  addLog: (title: string, content: string) => void;
-  updateLog: (id: string, title: string, content: string) => void;
-  deleteLog: (id: string) => void;
 
   terms: Term[];
   fetchTerms: () => Promise<void>;
@@ -163,20 +152,6 @@ const API_BASE = 'http://localhost:8001/api';
 const sendMutation = async (url: string, options: RequestInit, fallback: string): Promise<void> => {
   const response = await fetch(url, options);
   await requireApiSuccess(response, fallback);
-};
-
-const loadStoredLogs = (): LogEntry[] => {
-  const storedLogs = localStorage.getItem('cosmos_logs');
-  if (!storedLogs) return [];
-
-  try {
-    const parsedLogs: unknown = JSON.parse(storedLogs);
-    return Array.isArray(parsedLogs) ? parsedLogs as LogEntry[] : [];
-  } catch {
-    // A malformed value from a previous version must not prevent the renderer
-    // from mounting. Keep the original value untouched for possible recovery.
-    return [];
-  }
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -359,27 +334,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setAlienEncounterRecordId: (id) => set({ alienEncounterRecordId: id }),
   isDiaryOpen: false,
   setDiaryOpen: (open) => set({ isDiaryOpen: open }),
-
-  logs: loadStoredLogs(),
-  addLog: (title, content) =>
-    set((state) => {
-      const newLog = { id: Date.now().toString(), date: new Date().toISOString(), title, content };
-      const updatedLogs = [newLog, ...state.logs];
-      localStorage.setItem('cosmos_logs', JSON.stringify(updatedLogs));
-      return { logs: updatedLogs };
-    }),
-  updateLog: (id, title, content) =>
-    set((state) => {
-      const updatedLogs = state.logs.map(log => log.id === id ? { ...log, title, content } : log);
-      localStorage.setItem('cosmos_logs', JSON.stringify(updatedLogs));
-      return { logs: updatedLogs };
-    }),
-  deleteLog: (id) =>
-    set((state) => {
-      const updatedLogs = state.logs.filter(log => log.id !== id);
-      localStorage.setItem('cosmos_logs', JSON.stringify(updatedLogs));
-      return { logs: updatedLogs };
-    }),
 
   knowledgeRecords: [],
   recordsLoadError: false,

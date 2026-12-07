@@ -4,6 +4,8 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.services.ai_service import AIServiceError
 from app.services.speech_service import SpeechServiceError
+from app.db.neo4j_client import DatabaseUnavailable
+from neo4j.exceptions import ServiceUnavailable, SessionExpired
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -14,6 +16,15 @@ app = FastAPI(
 @app.exception_handler(AIServiceError)
 async def ai_service_error_handler(request: Request, exc: AIServiceError):
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
+
+@app.exception_handler(DatabaseUnavailable)
+async def database_unavailable_handler(request: Request, exc: DatabaseUnavailable):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+@app.exception_handler(ServiceUnavailable)
+@app.exception_handler(SessionExpired)
+async def database_lost_handler(request: Request, exc: Exception):
+    return JSONResponse(status_code=503, content={"detail": "데이터베이스(Neo4j) 연결이 끊겼습니다. Docker Desktop을 확인한 뒤 다시 시도해 주세요."})
 
 @app.exception_handler(SpeechServiceError)
 async def speech_service_error_handler(request: Request, exc: SpeechServiceError):
@@ -28,7 +39,9 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-Profile-Id"],
 )
 
-from app.api import missions, moons, planets, practice, profiles, records, speech, terms
+from fastapi.staticfiles import StaticFiles
+
+from app.api import assets, missions, moons, planets, practice, profiles, records, speech, terms
 
 app.include_router(planets.router, prefix="/api/planets", tags=["planets"])
 app.include_router(moons.router, prefix="/api/moons", tags=["moons"])
@@ -38,6 +51,8 @@ app.include_router(profiles.router, prefix="/api/profiles", tags=["profiles"])
 app.include_router(speech.router, prefix="/api/speech", tags=["speech"])
 app.include_router(terms.router, prefix="/api/terms", tags=["terms"])
 app.include_router(practice.router, prefix="/api/practice", tags=["practice"])
+app.include_router(assets.router, prefix="/api/assets", tags=["assets"])
+app.mount("/assets", StaticFiles(directory=assets.assets_dir()), name="assets")
 
 @app.get("/")
 def read_root():

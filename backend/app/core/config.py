@@ -15,9 +15,6 @@ class Settings(BaseSettings):
     NEO4J_USER: str = "neo4j"
     NEO4J_PASSWORD: str
     
-    # ChromaDB Settings
-    CHROMA_HOST: str = "localhost"
-    CHROMA_PORT: int = 8000
 
     # AI Settings
     LM_STUDIO_URL: str = "http://localhost:1234/v1/chat/completions"
@@ -30,6 +27,11 @@ class Settings(BaseSettings):
     WHISPER_DEVICE: str = "auto"
     WHISPER_COMPUTE_TYPE: str = "int8"
     MAX_AUDIO_BYTES: int = 25 * 1024 * 1024
+
+    # Images inserted into notes (sketches) are saved here and served under /assets.
+    ASSETS_DIR: str = "data/assets"
+    MAX_IMAGE_BYTES: int = 5 * 1024 * 1024
+    PUBLIC_BASE_URL: str = "http://localhost:8001"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

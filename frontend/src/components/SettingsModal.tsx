@@ -113,7 +113,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
           ) : (
             <>
               <p className="mt-1 text-sm leading-6 text-white/60">
-                행성 {planets.length}개, 위성 {moonCount}개, 기록 {records.length}개와 복습 기록이 모두 지워져요. 되돌릴 수 없어요. 태양 이름과 일기장은 남아요.
+                행성 {planets.length}개, 위성 {moonCount}개, 기록 {records.length}개와 복습 기록이 모두 지워져요. 되돌릴 수 없어요. 태양 이름은 남아요.
               </p>
               <label className="mt-4 block text-sm text-white/50" htmlFor="reset-confirm">
                 계속하려면 <span className="text-white">{RESET_WORD}</span>를 입력하세요
