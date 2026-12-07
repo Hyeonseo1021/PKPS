@@ -1,14 +1,18 @@
 import { useMemo, useRef, useState } from 'react';
 import { getDifficultyColor } from '../store/appStore';
 import { requestErrorMessage } from '../utils/apiError';
+import { DEFAULT_LANGUAGE, STUDY_LANGUAGES } from '../utils/languages';
 
 interface Props {
   title: string;
   placeholder: string;
   initialName?: string;
   initialDifficulty?: number;
+  /** Shows the study-language picker (planets only). */
+  showLanguage?: boolean;
+  initialLanguage?: string;
   onClose: () => void;
-  onSubmit: (name: string, difficulty: number) => Promise<void>;
+  onSubmit: (name: string, difficulty: number, language: string) => Promise<void>;
 }
 
 const DIFF_LABELS = [
@@ -43,8 +47,9 @@ const colorAt = (value: number, stops: string[]) => {
   return mixHex(stops[lower], stops[upper], idx - lower);
 };
 
-export const AddSubjectModal = ({ title, placeholder, initialName = '', initialDifficulty = 1, onClose, onSubmit }: Props) => {
+export const AddSubjectModal = ({ title, placeholder, initialName = '', initialDifficulty = 1, showLanguage = false, initialLanguage = DEFAULT_LANGUAGE, onClose, onSubmit }: Props) => {
   const [name, setName] = useState(initialName);
+  const [language, setLanguage] = useState(initialLanguage);
   const [difficulty, setDifficulty] = useState(initialDifficulty); // 1.00 ~ 5.00 연속값
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -65,7 +70,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
     setIsSaving(true);
     setError('');
     try {
-      await onSubmit(name.trim(), Math.round(difficulty));
+      await onSubmit(name.trim(), Math.round(difficulty), language);
       onClose();
     } catch (cause) {
       setError(requestErrorMessage(cause, '저장하지 못했습니다. 백엔드 연결을 확인하고 다시 시도해 주세요.'));
@@ -78,7 +83,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
   const isLocked = name.trim().length > 0;
 
   return (
-    <div className="absolute inset-0 z-[300] bg-[#030508]/60 backdrop-blur-md flex items-center justify-center pointer-events-auto transition-all" onMouseDown={() => { if (!submitInFlight.current) onClose(); }}>
+    <div className="absolute inset-0 z-[300] bg-base/60 backdrop-blur-md flex items-center justify-center pointer-events-auto transition-all" onMouseDown={() => { if (!submitInFlight.current) onClose(); }}>
       <form
         onSubmit={handleSubmit}
         onMouseDown={e => e.stopPropagation()}
@@ -98,9 +103,9 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 헤더 */}
         <div className="border-b border-white/10 pb-5 mb-8">
           <div className="flex items-center mb-3">
-            <div className={`px-3 py-1 rounded-full text-[9px] tracking-[0.2em] font-medium transition-colors duration-300 ${isLocked ? 'bg-[#4ade80]/10 text-[#4ade80]' : 'bg-white/5 text-white/40'}`}>
+            <div className={`px-3 py-1 rounded-full text-xs tracking-[0.2em] font-medium transition-colors duration-300 ${isLocked ? 'bg-success/10 text-success' : 'bg-white/5 text-white/40'}`}>
               <div className="flex items-center gap-2">
-                {isLocked && <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] animate-pulse" />}
+                {isLocked && <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />}
                 {isLocked ? 'TARGET LOCKED' : 'AWAITING TARGET'}
               </div>
             </div>
@@ -121,10 +126,38 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
           />
         </div>
 
+        {/* 학습 언어: 외계인이 이 언어로 묻고 듣고 말한다 */}
+        {showLanguage && (
+          <div className="mb-8">
+            <p className="mb-3 px-1 text-white/40 text-xs tracking-[0.2em] font-medium">LANGUAGE · 외계인 통화 언어</p>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="학습 언어">
+              {STUDY_LANGUAGES.map(lang => {
+                const active = lang.code === language;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={isSaving}
+                    onClick={() => setLanguage(lang.code)}
+                    className="rounded-full border px-4 py-1.5 text-xs transition-all"
+                    style={active
+                      ? { color: liveColor, borderColor: `${liveColor}80`, backgroundColor: `${liveColor}15` }
+                      : { color: 'rgba(255,255,255,0.5)', borderColor: 'rgba(255,255,255,0.1)' }}
+                  >
+                    {lang.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* 난이도 슬라이더 */}
         <div className="mb-10">
           <div className="flex items-end justify-between mb-4 px-1">
-            <p className="text-white/40 text-[10px] tracking-[0.2em] font-medium">DIFFICULTY LEVEL</p>
+            <p className="text-white/40 text-xs tracking-[0.2em] font-medium">DIFFICULTY LEVEL</p>
             <p
               className="text-xs tracking-[0.2em] font-medium transition-colors duration-150"
               style={{ color: liveColor, textShadow: `0 0 15px ${liveColor}80` }}
@@ -161,7 +194,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
                       style={{ height: active ? 6 : 3, backgroundColor: active ? c : 'rgba(255,255,255,0.2)' }}
                     />
                     <span
-                      className="text-[10px] tracking-[0.1em] font-medium transition-colors duration-300"
+                      className="text-xs tracking-[0.1em] font-medium transition-colors duration-300"
                       style={{ color: active ? c : 'rgba(255,255,255,0.3)' }}
                     >
                       {d.label}
@@ -174,12 +207,12 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         </div>
 
         {/* 하단 버튼 */}
-        {error && <p role="alert" className="mb-4 text-sm text-red-300">{error}</p>}
+        {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
         <div className="pt-2 flex justify-end">
           <button
             type="submit"
             disabled={isSaving || !name.trim()}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-[11px] tracking-[0.2em] font-bold transition-all hover:brightness-125 relative z-50 pointer-events-auto disabled:cursor-wait disabled:opacity-50"
+            className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm tracking-[0.2em] font-bold transition-all hover:brightness-125 relative z-50 pointer-events-auto disabled:cursor-wait disabled:opacity-50"
             style={{
               backgroundColor: `${liveColor}15`,
               color: liveColor,

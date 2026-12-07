@@ -7,21 +7,27 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Theme colours come from CSS variables in src/index.css.
         hologram: {
-          cyan: '#00e5ff',
-          blue: '#0088ff',
+          cyan: 'var(--accent)',
+          blue: 'var(--accent-2)',
         },
         stellar: {
-          amber: '#ffaa00',
-          red: '#ff0033',
+          amber: 'var(--warning)',
+          red: 'var(--danger)',
         },
         space: {
-          black: '#010103',
-          panel: '#050508',
-        }
+          black: 'var(--bg)',
+          panel: 'var(--panel)',
+        },
+        base: 'var(--bg)',
+        panel: 'var(--panel)',
+        success: 'var(--success)',
+        warning: 'var(--warning)',
+        danger: 'var(--danger)',
       },
       boxShadow: {
-        'hologram-glow': '0 0 10px rgba(0,229,255,0.3), 0 0 20px rgba(0,229,255,0.2)',
+        'hologram-glow': '0 0 10px rgba(var(--accent-rgb),0.25), 0 0 20px rgba(var(--accent-rgb),0.12)',
         'stellar-glow': '0 0 15px rgba(255,170,0,0.3), 0 0 30px rgba(255,170,0,0.1)',
       }
     },

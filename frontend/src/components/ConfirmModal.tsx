@@ -41,16 +41,16 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center pointer-events-auto bg-black/80 backdrop-blur-sm">
-      <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(0,229,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(0,229,255,0.02)_1px,transparent_1px)] bg-[length:40px_40px]" />
+      <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(var(--accent-rgb),0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(var(--accent-rgb),0.02)_1px,transparent_1px)] bg-[length:40px_40px]" />
 
-      <div className="w-[480px] bg-space-panel/90 border border-hologram-cyan/30 shadow-[0_0_50px_rgba(0,229,255,0.1)] p-8 relative overflow-hidden backdrop-blur-xl">
+      <div className="w-[480px] bg-space-panel/90 border border-hologram-cyan/30 shadow-[0_0_50px_rgba(var(--accent-rgb),0.1)] p-8 relative overflow-hidden backdrop-blur-xl">
         {isDestructive && (
-          <div className="absolute top-0 left-0 w-full h-1 bg-red-500/80 shadow-[0_0_10px_rgba(239,68,68,0.8)]" />
+          <div className="absolute top-0 left-0 w-full h-1 bg-danger/80 shadow-[0_0_10px_rgba(var(--danger-rgb),0.8)]" />
         )}
 
         <div className="flex items-center gap-4 mb-6">
-          <span className={`w-3 h-3 rounded-full animate-pulse ${isDestructive ? 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,1)]' : 'bg-hologram-cyan shadow-hologram-glow'}`} />
-          <h2 className={`text-xl  tracking-[0.2em] uppercase ${isDestructive ? 'text-red-400' : 'text-hologram-cyan'}`}>
+          <span className={`w-3 h-3 rounded-full animate-pulse ${isDestructive ? 'bg-danger shadow-[0_0_10px_rgba(var(--danger-rgb),1)]' : 'bg-hologram-cyan shadow-hologram-glow'}`} />
+          <h2 className={`text-xl  tracking-[0.2em] uppercase ${isDestructive ? 'text-danger' : 'text-hologram-cyan'}`}>
             {title}
           </h2>
         </div>
@@ -59,7 +59,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           {message}
         </div>
 
-        {error && <p role="alert" className="mb-5 text-sm text-red-300">{error}</p>}
+        {error && <p role="alert" className="mb-5 text-sm text-danger">{error}</p>}
 
         <div className="flex gap-4 justify-end">
           <button
@@ -73,7 +73,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onClick={(e) => { e.stopPropagation(); void handleConfirm(); }}
             disabled={isSubmitting}
             className={`px-6 py-2 text-xs tracking-widest font-bold transition-all border relative z-50 pointer-events-auto ${isDestructive
-                ? 'bg-red-500/10 border-red-500/50 text-red-400 hover:bg-red-500 hover:text-black shadow-[0_0_15px_rgba(239,68,68,0.2)]'
+                ? 'bg-danger/10 border-danger/50 text-danger hover:bg-danger hover:text-black shadow-[0_0_15px_rgba(var(--danger-rgb),0.2)]'
                 : 'bg-hologram-cyan/10 border-hologram-cyan/50 text-hologram-cyan hover:bg-hologram-cyan hover:text-black shadow-hologram-glow'
               }`}
           >

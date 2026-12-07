@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { ApiRequestError, requireApiSuccess } from '../utils/apiError.ts';
+import { ApiRequestError, readApiResponse, requireApiSuccess } from '../utils/apiError.ts';
+import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
 
 export interface Moon {
   id: string;
@@ -19,15 +20,18 @@ export interface Planet {
   orbitSpeed: number;
   initialAngle: number;
   color: string;
+  /** Study language code (see utils/languages.ts). Missing on older planets, which read as Korean. */
+  language?: string;
   moons: Moon[];
 }
 
 export const getDifficultyColor = (diff: number) => {
-  if (diff === 1) return '#00e5ff';
-  if (diff === 2) return '#00ff66';
-  if (diff === 3) return '#ffea00';
-  if (diff === 4) return '#ff9100';
-  if (diff >= 5) return '#ff003c';
+  // Starlight palette: muted steel blue -> sage -> sand -> clay -> rose.
+  if (diff === 1) return '#9fb8d9';
+  if (diff === 2) return '#a9c7b4';
+  if (diff === 3) return '#d8c98f';
+  if (diff === 4) return '#d9a27f';
+  if (diff >= 5) return '#d97f8a';
   return '#ffffff';
 };
 
@@ -57,6 +61,32 @@ export interface KnowledgeRecord {
 }
 export interface Profile { id: string; name: string; createdAt: string }
 
+/** Glossary entry. Belongs to a planet (subject); has its own flashcard review schedule. */
+export interface Term {
+  id: string;
+  planetId: string;
+  term: string;
+  definition: string;
+  example?: string;
+  moonId?: string | null;
+  sourceRecordId?: string | null;
+  reviewStage?: number;
+  interval?: number;
+  easeFactor?: number;
+  nextReviewDate?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export type TermDraft = { term: string; definition: string; example?: string; moonId?: string | null; sourceRecordId?: string | null };
+export type FlashGrade = 'again' | 'hard' | 'good' | 'easy';
+
+/** What a practice session draws from. */
+export type PracticeScope =
+  | { kind: 'today' }
+  | { kind: 'planet'; planetId: string }
+  | { kind: 'moon'; moonId: string }
+  | { kind: 'record'; recordId: string };
+
 interface AppState {
   isSidebarOpen: boolean;
   toggleSidebar: () => void;
@@ -65,13 +95,19 @@ interface AppState {
   profiles: Profile[];
   loadProfiles: () => Promise<void>;
   selectProfile: (profile: Profile) => void;
+  /** Renames the current profile (the name shown on the sun). */
+  renameProfile: (name: string) => Promise<void>;
+  /** Leaves the current profile and shows the profile picker. */
+  switchProfile: () => void;
+  /** Deletes every planet, moon, record and review log of the current profile. */
+  resetUniverse: () => Promise<void>;
   setUsername: (name: string) => Promise<void>;
 
   planets: Planet[];
   planetsLoadError: boolean;
   fetchPlanets: () => Promise<void>;
-  addPlanet: (name: string, difficulty: number) => Promise<void>;
-  updatePlanet: (id: string, name: string, difficulty: number) => Promise<void>;
+  addPlanet: (name: string, difficulty: number, language?: string) => Promise<void>;
+  updatePlanet: (id: string, name: string, difficulty: number, language?: string) => Promise<void>;
   deletePlanet: (id: string) => Promise<void>;
   addMoon: (planetId: string, name: string, difficulty: number) => Promise<void>;
   updateMoon: (planetId: string, moonId: string, name: string, difficulty: number) => Promise<void>;
@@ -86,6 +122,8 @@ interface AppState {
   closeKnowledgeComposer: () => void;
   alienEncounterPlanetId: string | null;
   setAlienEncounterPlanetId: (id: string | null) => void;
+  /** Ends any call and closes planet, moon and sidebar views, back to the solar system. */
+  returnToMainScreen: () => void;
   alienEncounterMoonId: string | null;
   setAlienEncounterMoonId: (id: string | null) => void;
   alienEncounterRecordId: string | null;
@@ -98,6 +136,19 @@ interface AppState {
   addLog: (title: string, content: string) => void;
   updateLog: (id: string, title: string, content: string) => void;
   deleteLog: (id: string) => void;
+
+  terms: Term[];
+  fetchTerms: () => Promise<void>;
+  addTerm: (planetId: string, draft: TermDraft) => Promise<void>;
+  updateTerm: (id: string, draft: Partial<TermDraft>) => Promise<void>;
+  deleteTerm: (id: string) => Promise<void>;
+  reviewTerm: (id: string, grade: FlashGrade) => Promise<void>;
+  /** AI suggestions from a record; nothing is saved until addTerm. */
+  extractTerms: (recordId: string) => Promise<TermDraft[]>;
+
+  practiceScope: PracticeScope | null;
+  openPractice: (scope: PracticeScope) => void;
+  closePractice: () => void;
 
   knowledgeRecords: KnowledgeRecord[];
   recordsLoadError: boolean;
@@ -149,7 +200,31 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectProfile: (profile) => {
     localStorage.setItem('cosmos_username', profile.name);
     localStorage.setItem('cosmos_profile_id', profile.id);
-    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
+    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
+  },
+  renameProfile: async (name) => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    await sendMutation(`${API_BASE}/profiles/${profileId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }, '이름을 바꾸지 못했습니다. 다시 시도해 주세요.');
+    localStorage.setItem('cosmos_username', name);
+    set({ username: name });
+  },
+  switchProfile: () => {
+    // Clear the name too, or loadProfiles would pick this profile again automatically.
+    localStorage.removeItem('cosmos_profile_id');
+    localStorage.removeItem('cosmos_username');
+    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
+  },
+  resetUniverse: async () => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    await sendMutation(`${API_BASE}/profiles/${profileId}/universe`, { method: 'DELETE' }, '태양계를 초기화하지 못했습니다. 백엔드 연결을 확인해 주세요.');
+    set({ selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
+    await Promise.all([get().fetchPlanets(), get().fetchRecords(), get().fetchTerms()]);
   },
   setUsername: async (name) => {
     const response = await fetch(`${API_BASE}/profiles/`, {
@@ -182,7 +257,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (get().profileId === profileId) set({ planetsLoadError: true });
     }
   },
-  addPlanet: async (name, difficulty) => {
+  addPlanet: async (name, difficulty, language = DEFAULT_LANGUAGE) => {
     const profileId = get().profileId;
     if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
     const { planets, fetchPlanets } = get();
@@ -190,6 +265,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const planetData = {
       name,
       difficulty,
+      language,
       color: getDifficultyColor(difficulty),
       orbitRadius: radius,
       orbitSpeed: 0.02 + Math.random() * 0.03,
@@ -257,7 +333,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
 
   selectedPlanetId: null,
-  setSelectedPlanetId: (id) => set({ selectedPlanetId: id }),
+  setSelectedPlanetId: (id) => set(id ? { selectedPlanetId: id, isSidebarOpen: false } : { selectedPlanetId: id }),
   selectedMoonId: null,
   setSelectedMoonId: (id) => set({ selectedMoonId: id }),
   knowledgeComposerMoonId: null,
@@ -268,6 +344,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   closeKnowledgeComposer: () => set({ knowledgeComposerMoonId: null }),
   alienEncounterPlanetId: null,
   setAlienEncounterPlanetId: (id) => set({ alienEncounterPlanetId: id }),
+  returnToMainScreen: () => set({
+    alienEncounterPlanetId: null,
+    alienEncounterMoonId: null,
+    alienEncounterRecordId: null,
+    selectedPlanetId: null,
+    selectedMoonId: null,
+    knowledgeComposerMoonId: null,
+    isSidebarOpen: false,
+  }),
   alienEncounterMoonId: null,
   setAlienEncounterMoonId: (id) => set({ alienEncounterMoonId: id }),
   alienEncounterRecordId: null,
@@ -312,6 +397,72 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (get().profileId === profileId) set({ recordsLoadError: true });
     }
   },
+  terms: [],
+  fetchTerms: async () => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/terms/`, { headers: { 'X-Profile-Id': profileId } });
+      const data = await readApiResponse<unknown>(res, '용어장을 불러오지 못했습니다.');
+      if (Array.isArray(data) && get().profileId === profileId) set({ terms: data as Term[] });
+    } catch (error) {
+      console.error(error);
+    }
+  },
+  addTerm: async (planetId, draft) => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    await sendMutation(`${API_BASE}/terms/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
+      body: JSON.stringify({ planetId, ...draft }),
+    }, '용어를 저장하지 못했습니다. 다시 시도해 주세요.');
+    await get().fetchTerms();
+  },
+  updateTerm: async (id, draft) => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    await sendMutation(`${API_BASE}/terms/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
+      body: JSON.stringify(draft),
+    }, '용어를 수정하지 못했습니다. 다시 시도해 주세요.');
+    await get().fetchTerms();
+  },
+  deleteTerm: async (id) => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    await sendMutation(`${API_BASE}/terms/${id}`, { method: 'DELETE', headers: { 'X-Profile-Id': profileId } }, '용어를 지우지 못했습니다. 다시 시도해 주세요.');
+    set({ terms: get().terms.filter(term => term.id !== id) });
+  },
+  reviewTerm: async (id, grade) => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    const res = await fetch(`${API_BASE}/terms/${id}/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
+      body: JSON.stringify({ grade }),
+    });
+    const updated = await readApiResponse<Term>(res, '카드 결과를 저장하지 못했습니다.');
+    set({ terms: get().terms.map(term => (term.id === id ? updated : term)) });
+  },
+  extractTerms: async (recordId) => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    const res = await fetch(`${API_BASE}/terms/extract`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
+      body: JSON.stringify({ recordId }),
+    });
+    const data = await readApiResponse<unknown>(res, '용어를 뽑지 못했습니다. LM Studio 서버를 확인해 주세요.');
+    if (!Array.isArray(data)) throw new ApiRequestError('AI가 용어 목록을 올바르게 보내지 않았습니다.');
+    return data as TermDraft[];
+  },
+
+  practiceScope: null,
+  openPractice: (scope) => set({ practiceScope: scope, isSidebarOpen: false }),
+  closePractice: () => set({ practiceScope: null }),
+
   addKnowledgeRecord: async (record) => {
     const profileId = get().profileId;
     if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
@@ -327,13 +478,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { fetchRecords } = get();
       await fetchRecords();
   },
-  updatePlanet: async (id, name, difficulty) => {
+  updatePlanet: async (id, name, difficulty, language) => {
     const profileId = get().profileId;
     if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
       await sendMutation(`${API_BASE}/planets/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
-        body: JSON.stringify({ name, difficulty })
+        body: JSON.stringify(language ? { name, difficulty, language } : { name, difficulty })
       }, '행성을 수정하지 못했습니다. 다시 시도해 주세요.');
       await get().fetchPlanets();
   },

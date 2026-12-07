@@ -7,6 +7,7 @@ import { useAppStore } from './store/appStore';
 const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ CosmicScene }) => ({ default: CosmicScene })));
 const DailyTaskPanel = lazy(() => import('./components/dashboard/DailyTaskPanel').then(({ DailyTaskPanel }) => ({ default: DailyTaskPanel })));
 const KnowledgeRecordModal = lazy(() => import('./components/KnowledgeRecordModal').then(({ KnowledgeRecordModal }) => ({ default: KnowledgeRecordModal })));
+const PracticeModal = lazy(() => import('./components/PracticeModal').then(({ PracticeModal }) => ({ default: PracticeModal })));
 const AlienEncounterModal = lazy(() => import('./components/AlienEncounterModal').then(({ AlienEncounterModal }) => ({ default: AlienEncounterModal })));
 
 function App() {
@@ -16,9 +17,11 @@ function App() {
   const selectedMoonId = useAppStore((state) => state.selectedMoonId);
   const alienEncounterPlanetId = useAppStore((state) => state.alienEncounterPlanetId);
   const alienEncounterMoonId = useAppStore((state) => state.alienEncounterMoonId);
-  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId);
+  const practiceScope = useAppStore((state) => state.practiceScope);
+  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope);
   const fetchPlanets = useAppStore((state) => state.fetchPlanets);
   const fetchRecords = useAppStore((state) => state.fetchRecords);
+  const fetchTerms = useAppStore((state) => state.fetchTerms);
   const planetsLoadError = useAppStore((state) => state.planetsLoadError);
   const recordsLoadError = useAppStore((state) => state.recordsLoadError);
   const [retryingLoad, setRetryingLoad] = useState(false);
@@ -36,26 +39,27 @@ function App() {
     if (profileId) {
       void fetchPlanets();
       void fetchRecords();
+      void fetchTerms();
     }
-  }, [profileId, fetchPlanets, fetchRecords]);
+  }, [profileId, fetchPlanets, fetchRecords, fetchTerms]);
 
   if (!profileId) return <Onboarding />;
 
   return (
     <HUD>
-      <Suspense fallback={<div className="absolute inset-0 bg-[#030508]" />}>
+      <Suspense fallback={<div className="absolute inset-0 bg-base" />}>
         <CosmicScene paused={isSceneCovered} />
         <DailyTaskPanel />
         {(planetsLoadError || recordsLoadError) && (
-          <div role="alert" className="absolute top-24 left-1/2 z-[100] w-[min(92vw,38rem)] -translate-x-1/2 rounded-2xl border border-red-400/40 bg-[#180d14]/95 p-5 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
+          <div role="alert" className="absolute top-24 left-1/2 z-[100] w-[min(92vw,38rem)] -translate-x-1/2 rounded-2xl border border-danger/40 bg-[#180d14]/95 p-5 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
             <p className="text-sm font-semibold">학습 데이터를 불러오지 못했습니다.</p>
             <p className="mt-1 text-xs text-white/70">백엔드 연결을 확인한 뒤 다시 시도해 주세요. 기존 데이터는 삭제되지 않았습니다.</p>
-            <button onClick={() => void retryDataLoad()} disabled={retryingLoad} className="mt-4 rounded-full border border-red-300/50 px-5 py-2 text-xs font-bold text-red-100 transition hover:bg-red-400/20 disabled:cursor-wait disabled:opacity-50">
+            <button onClick={() => void retryDataLoad()} disabled={retryingLoad} className="mt-4 rounded-full border border-danger/50 px-5 py-2 text-xs font-bold text-danger transition hover:bg-danger/20 disabled:cursor-wait disabled:opacity-50">
               {retryingLoad ? '다시 불러오는 중...' : '다시 시도'}
             </button>
           </div>
         )}
-        {selectedPlanetId && !selectedMoonId && !alienEncounterPlanetId && !alienEncounterMoonId && (
+        {selectedPlanetId && !selectedMoonId && !alienEncounterPlanetId && !alienEncounterMoonId && !practiceScope && (
           <>
             <MainPlanetDashboard />
             <button
@@ -64,13 +68,15 @@ function App() {
                 setSelectedPlanetId(null);
               }}
               onPointerDown={(event) => event.stopPropagation()}
-              className="absolute top-8 left-10 z-[9999] flex cursor-pointer items-center gap-2 text-sm font-light tracking-[0.16em] text-transparent transition-all hover:-translate-x-2 after:content-['←_행성_화면_나가기'] after:text-white/50 hover:after:text-[#00e5ff]"
+              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+              className="absolute top-3 left-4 z-[9999] flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
-              <span className="text-xl">←</span> ESCAPE ORBIT
+              <span aria-hidden="true">←</span> 행성 화면 나가기
             </button>
           </>
         )}
         <KnowledgeRecordModal />
+        <PracticeModal />
         <AlienEncounterModal />
       </Suspense>
     </HUD>

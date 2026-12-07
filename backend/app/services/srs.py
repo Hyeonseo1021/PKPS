@@ -1,0 +1,28 @@
+"""SM-2 style spaced repetition shared by records, terms and practice results."""
+
+from datetime import datetime, timedelta, timezone
+
+
+def next_review(stage: int, interval: int, ease: float, score: int) -> dict:
+    """Next schedule after a review scored 1 (forgot) to 5 (perfect)."""
+    stage = int(stage or 0)
+    interval = int(interval or 1)
+    ease = float(ease or 2.5)
+    if score < 3:
+        new_stage, new_interval = 0, 1
+    else:
+        new_stage = min(stage + 1, 100)
+        new_interval = 1 if stage == 0 else 6 if stage == 1 else min(round(interval * ease), 3650)
+    new_ease = max(1.3, min(3.0, ease + 0.1 - (5 - score) * (0.08 + (5 - score) * 0.02)))
+    reviewed_at = datetime.now(timezone.utc)
+    return {
+        "reviewStage": new_stage,
+        "interval": new_interval,
+        "easeFactor": new_ease,
+        "reviewedAt": reviewed_at.isoformat(),
+        "nextReviewDate": (reviewed_at + timedelta(days=new_interval)).date().isoformat(),
+    }
+
+
+# Flashcard buttons map onto the same 1-5 scale.
+GRADE_SCORES = {"again": 1, "hard": 3, "good": 4, "easy": 5}

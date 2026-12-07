@@ -3,6 +3,7 @@ from typing import Dict
 
 from fastapi import APIRouter, Header, HTTPException, Query
 
+from app.core.languages import normalize_language
 from app.models.schemas import BlankSheetEvaluationRequest, EncounterLog, MissionEvaluationRequest
 from app.services.ai_service import evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question
 from app.services.neo4j_service import neo4j_service
@@ -19,8 +20,9 @@ def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), record_
 
     topic_name = record.get("title", "Unknown Topic")
     content = record.get("content") or record.get("summary") or topic_name
-    question = generate_feynman_question(topic_name, content)
-    return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question}
+    language = normalize_language(record.get("planetLanguage"))
+    question = generate_feynman_question(topic_name, content, language)
+    return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question, "language": language}
 
 
 @router.post("/evaluate", response_model=EncounterLog)
@@ -32,7 +34,8 @@ def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Head
 
     topic_name = record.get("title", "Unknown Topic")
     content = record.get("content") or record.get("summary") or topic_name
-    evaluation = evaluate_feynman_answer(topic_name, content, payload.question, payload.userAnswer)
+    evaluation = evaluate_feynman_answer(topic_name, content, payload.question, payload.userAnswer,
+                                         normalize_language(record.get("planetLanguage")))
     log = neo4j_service.create_encounter_log_and_update_srs(
         record_id=record["id"], moon_id=payload.moonId, question=payload.question,
         user_answer=payload.userAnswer, feedback=evaluation["feedback"], score=evaluation["score"],
@@ -47,12 +50,14 @@ def get_moon_blank_sheet(moon_id: str, x_profile_id: str = Header(alias="X-Profi
     record = neo4j_service.get_random_record_by_moon_id(x_profile_id, moon_id)
     if not record:
         raise HTTPException(status_code=404, detail="No knowledge record found for this moon.")
-    return {"moon_id": record["moonId"], "topic_name": record.get("title", "Unknown Topic")}
+    return {"moon_id": record["moonId"], "record_id": record["id"], "topic_name": record.get("title", "Unknown Topic")}
 
 
 @router.post("/blank-sheet/evaluate")
 def evaluate_blank_sheet_mission(payload: BlankSheetEvaluationRequest, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
-    record = neo4j_service.get_record_by_moon_id(x_profile_id, payload.moonId)
+    # Grade against the card that was shown, not whichever card in the moon is newest.
+    record = (neo4j_service.get_record_for_moon(x_profile_id, payload.moonId, payload.recordId)
+              if payload.recordId else neo4j_service.get_record_by_moon_id(x_profile_id, payload.moonId))
     if not record:
         raise HTTPException(status_code=404, detail="Record not found for this moon.")
 

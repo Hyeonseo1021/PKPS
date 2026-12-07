@@ -2,6 +2,7 @@ type ReviewRecord = {
   createdAt?: string;
   nextReviewDate?: string | null;
   reviewStage?: number;
+  sourceType?: string | null;
 };
 
 export type ReviewDueType = 'scheduled' | 'legacy' | null;
@@ -9,7 +10,8 @@ export type ReviewDueType = 'scheduled' | 'legacy' | null;
 const legacyIntervals = [10 * 60 * 1000, 24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000, 30 * 24 * 60 * 60 * 1000];
 
 export function getReviewDueType(record: ReviewRecord, now: number): ReviewDueType {
-  if (!record.createdAt) return null;
+  // Memos are not reviewed until they are turned into a proper record.
+  if (!record.createdAt || record.sourceType === 'Memo') return null;
 
   if (record.nextReviewDate) {
     // The API stores a calendar date, so compare it in the user's local day.

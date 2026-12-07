@@ -1,0 +1,119 @@
+"""Glossary terms (per planet), cached quiz questions (per record) and practice results."""
+
+import json
+import uuid
+from datetime import datetime, timezone
+
+from app.core.languages import normalize_language
+from app.db.neo4j_client import neo4j_client
+from app.services.srs import next_review
+
+OWNED_PLANET = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planetId})"
+OWNED_TERM = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet)-[:HAS_TERM]->(t:Term {id: $id})"
+OWNED_RECORD = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet)-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(r:KnowledgeRecord {id: $recordId})"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class PracticeService:
+    # --- terms ---
+    def list_terms(self, profile_id: str, planet_id: str | None = None):
+        where = "{id: $planetId}" if planet_id else ""
+        query = f"""
+        MATCH (:Profile {{id: $profileId}})-[:OWNS]->(p:Planet {where})-[:HAS_TERM]->(t:Term)
+        RETURN t, p.id AS planetId ORDER BY toLower(t.term)
+        """
+        with neo4j_client.get_session() as session:
+            return [{**dict(row["t"]), "planetId": row["planetId"]} for row in session.run(query, profileId=profile_id, planetId=planet_id)]
+
+    def create_term(self, profile_id: str, planet_id: str, data: dict):
+        now = _now()
+        props = {
+            "id": str(uuid.uuid4()), "term": data["term"], "definition": data["definition"],
+            "example": data.get("example") or "", "moonId": data.get("moonId"), "sourceRecordId": data.get("sourceRecordId"),
+            "reviewStage": 0, "interval": 1, "easeFactor": 2.5, "nextReviewDate": None,
+            "createdAt": now, "updatedAt": now,
+        }
+        query = f"MATCH {OWNED_PLANET} CREATE (p)-[:HAS_TERM]->(t:Term) SET t = $props RETURN t, p.id AS planetId"
+        with neo4j_client.get_session() as session:
+            row = session.run(query, profileId=profile_id, planetId=planet_id, props=props).single()
+            return {**dict(row["t"]), "planetId": row["planetId"]} if row else None
+
+    def update_term(self, profile_id: str, term_id: str, data: dict):
+        query = f"MATCH {OWNED_TERM} SET t += $data, t.updatedAt = $now RETURN t, p.id AS planetId"
+        with neo4j_client.get_session() as session:
+            row = session.run(query, profileId=profile_id, id=term_id, data=data, now=_now()).single()
+            return {**dict(row["t"]), "planetId": row["planetId"]} if row else None
+
+    def delete_term(self, profile_id: str, term_id: str) -> bool:
+        query = f"MATCH {OWNED_TERM} DETACH DELETE t RETURN count(t) AS deleted"
+        with neo4j_client.get_session() as session:
+            return session.run(query, profileId=profile_id, id=term_id).single()["deleted"] > 0
+
+    def review_term(self, profile_id: str, term_id: str, score: int):
+        with neo4j_client.get_session() as session:
+            row = session.run(f"MATCH {OWNED_TERM} RETURN t", profileId=profile_id, id=term_id).single()
+            if not row:
+                return None
+            term = dict(row["t"])
+            schedule = next_review(term.get("reviewStage"), term.get("interval"), term.get("easeFactor"), score)
+            data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate")}
+            data["lastReviewedAt"] = schedule["reviewedAt"]
+            row = session.run(f"MATCH {OWNED_TERM} SET t += $data RETURN t, p.id AS planetId", profileId=profile_id, id=term_id, data=data).single()
+            return {**dict(row["t"]), "planetId": row["planetId"]}
+
+    # --- records used by practice ---
+    def get_record(self, profile_id: str, record_id: str):
+        query = f"MATCH {OWNED_RECORD} RETURN r, p.language AS language, p.id AS planetId"
+        with neo4j_client.get_session() as session:
+            row = session.run(query, profileId=profile_id, recordId=record_id).single()
+            if not row:
+                return None
+            return {**dict(row["r"]), "planetLanguage": normalize_language(row["language"]), "planetId": row["planetId"]}
+
+    def apply_record_result(self, profile_id: str, record_id: str, score: int):
+        """Feeds a practice score (1-5) into the record's review schedule."""
+        record = self.get_record(profile_id, record_id)
+        if not record:
+            return None
+        schedule = next_review(record.get("reviewStage"), record.get("interval"), record.get("easeFactor"), score)
+        data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate")}
+        query = f"MATCH {OWNED_RECORD} SET r += $data, r.updatedAt = $now RETURN r"
+        with neo4j_client.get_session() as session:
+            row = session.run(query, profileId=profile_id, recordId=record_id, data=data, now=schedule["reviewedAt"]).single()
+            return dict(row["r"]) if row else None
+
+    # --- cached quiz questions ---
+    @staticmethod
+    def _question(row) -> dict:
+        q = dict(row["q"])
+        q["choices"] = json.loads(q.get("choices") or "[]")
+        q["recordId"] = row["recordId"]
+        return q
+
+    def get_questions(self, profile_id: str, record_id: str) -> list[dict]:
+        query = f"MATCH {OWNED_RECORD}-[:HAS_QUESTION]->(q:Question) RETURN q, r.id AS recordId ORDER BY q.order"
+        with neo4j_client.get_session() as session:
+            return [self._question(row) for row in session.run(query, profileId=profile_id, recordId=record_id)]
+
+    def save_questions(self, profile_id: str, record_id: str, questions: list[dict]) -> list[dict]:
+        items = [
+            {"id": str(uuid.uuid4()), "order": i, "type": q["type"], "question": q["question"],
+             "choices": json.dumps(q.get("choices") or [], ensure_ascii=False), "answer": q["answer"],
+             "explanation": q.get("explanation") or "", "createdAt": _now()}
+            for i, q in enumerate(questions)
+        ]
+        query = f"""
+        MATCH {OWNED_RECORD}
+        UNWIND $items AS item
+        CREATE (r)-[:HAS_QUESTION]->(q:Question)
+        SET q = item
+        RETURN q, r.id AS recordId ORDER BY q.order
+        """
+        with neo4j_client.get_session() as session:
+            return [self._question(row) for row in session.run(query, profileId=profile_id, recordId=record_id, items=items)]
+
+
+practice_service = PracticeService()

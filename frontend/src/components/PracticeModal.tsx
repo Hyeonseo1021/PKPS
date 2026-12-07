@@ -1,0 +1,433 @@
+import { useMemo, useRef, useState } from 'react';
+import { useAppStore, type FlashGrade, type KnowledgeRecord, type PracticeScope, type Term } from '../store/appStore';
+import { readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { boldPhrases, buildCloze, isClozeCorrect, type ClozeItem } from '../utils/cloze';
+import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../utils/practice';
+
+const API_BASE = 'http://localhost:8001/api';
+
+type Mode = 'mixed' | 'flash' | 'cloze' | 'quiz';
+interface QuizQuestion { id: string; recordId: string; type: 'choice' | 'short'; question: string; choices: string[]; answer: string; explanation?: string }
+type Item =
+  | { key: string; kind: 'term'; term: Term }
+  | { key: string; kind: 'recall'; record: KnowledgeRecord }
+  | { key: string; kind: 'cloze'; cloze: ClozeItem; title: string }
+  | { key: string; kind: 'quiz'; question: QuizQuestion; title: string };
+interface Result { item: Item; correct: boolean }
+
+const shuffle = <T,>(list: T[]) => {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+};
+const recordIdOf = (item: Item) =>
+  item.kind === 'recall' ? item.record.id : item.kind === 'cloze' ? item.cloze.recordId : item.kind === 'quiz' ? item.question.recordId : null;
+
+/** Practice: one place for flashcards, fill-in-the-blank, quizzes and a mix, over any scope. */
+export const PracticeModal = () => {
+  const scope = useAppStore(s => s.practiceScope);
+  return scope ? <PracticeContent key={JSON.stringify(scope)} scope={scope} /> : null;
+};
+
+const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
+  const closePractice = useAppStore(s => s.closePractice);
+  const planets = useAppStore(s => s.planets);
+  const records = useAppStore(s => s.knowledgeRecords);
+  const terms = useAppStore(s => s.terms);
+  const profileId = useAppStore(s => s.profileId);
+  const reviewTerm = useAppStore(s => s.reviewTerm);
+  const fetchRecords = useAppStore(s => s.fetchRecords);
+  const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
+  const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
+  const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
+  const setAlienEncounterRecordId = useAppStore(s => s.setAlienEncounterRecordId);
+
+  const [now] = useState(Date.now);
+  const scopeRecords = useMemo(() => recordsInScope(scope, records, planets, now), [scope, records, planets, now]);
+  const scopeTerms = useMemo(() => termsInScope(scope, terms, records, now), [scope, terms, records, now]);
+
+  const [phase, setPhase] = useState<'setup' | 'loading' | 'running' | 'done'>('setup');
+  const [loadingText, setLoadingText] = useState('');
+  const [items, setItems] = useState<Item[]>([]);
+  const [index, setIndex] = useState(0);
+  const [results, setResults] = useState<Result[]>([]);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const savingResults = useRef(false);
+
+  const title = (() => {
+    switch (scope.kind) {
+      case 'today': return '오늘의 복습';
+      case 'planet': return `${planets.find(p => p.id === scope.planetId)?.name ?? '과목'} 연습`;
+      case 'moon': return `${planets.flatMap(p => p.moons).find(m => m.id === scope.moonId)?.name ?? '위성'} 연습`;
+      case 'record': return `${records.find(r => r.id === scope.recordId)?.title ?? '기록'} 연습`;
+    }
+  })();
+  const planetIdOfRecord = (record: KnowledgeRecord) => planets.find(p => p.moons.some(m => m.id === record.moonId))?.id;
+
+  const buildClozes = (list: KnowledgeRecord[], perRecord: number) => list.flatMap(record => {
+    const planetId = planetIdOfRecord(record);
+    const keywords = [
+      ...terms.filter(t => t.sourceRecordId === record.id).map(t => t.term),
+      ...terms.filter(t => t.planetId === planetId).map(t => t.term),
+      ...boldPhrases(record.content),
+      ...record.tags,
+    ];
+    return buildCloze(record.id, record.content, keywords, perRecord)
+      .map((cloze, i): Item => ({ key: `cloze-${record.id}-${i}`, kind: 'cloze', cloze, title: record.title }));
+  });
+
+  const loadQuiz = async (list: KnowledgeRecord[], perRecord: number) => {
+    const found: Item[] = [];
+    let failed = 0;
+    for (const [i, record] of list.entries()) {
+      setLoadingText(`퀴즈 준비 중 ${i + 1}/${list.length} · 처음 푸는 기록은 AI가 문제를 만드느라 조금 걸려요`);
+      try {
+        const res = await fetch(`${API_BASE}/practice/questions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
+          body: JSON.stringify({ recordIds: [record.id] }),
+        });
+        const data = await readApiResponse<{ questions?: QuizQuestion[] }>(res, '퀴즈를 만들지 못했습니다.');
+        shuffle(data.questions ?? []).slice(0, perRecord).forEach(question => found.push({
+          key: `quiz-${question.id}`, kind: 'quiz', title: record.title,
+          question: { ...question, choices: question.type === 'choice' ? shuffle(question.choices) : [] },
+        }));
+      } catch {
+        failed += 1;
+      }
+    }
+    return { found, failed };
+  };
+
+  const start = async (mode: Mode) => {
+    setError('');
+    setNotice('');
+    setPhase('loading');
+    setLoadingText('문제를 고르는 중');
+    const termCards = scopeTerms.slice(0, mode === 'flash' ? 30 : 10).map((term): Item => ({ key: `term-${term.id}`, kind: 'term', term }));
+    let built: Item[] = [];
+    let failedQuiz = 0;
+    if (mode === 'flash') {
+      const recallCards = scopeRecords.filter(r => r.summary.trim()).slice(0, 10).map((record): Item => ({ key: `recall-${record.id}`, kind: 'recall', record }));
+      built = interleave(shuffle(termCards), recallCards);
+    } else if (mode === 'cloze') {
+      built = shuffle(buildClozes(scopeRecords.slice(0, 12), 3));
+    } else if (mode === 'quiz') {
+      const { found, failed } = await loadQuiz(scopeRecords.slice(0, 6), 4);
+      built = found;
+      failedQuiz = failed;
+    } else {
+      const clozes = shuffle(buildClozes(scopeRecords.slice(0, 8), 1));
+      const { found, failed } = await loadQuiz(scopeRecords.slice(0, 4), 2);
+      built = interleave(shuffle(termCards), clozes, found);
+      failedQuiz = failed;
+    }
+    if (failedQuiz > 0) setNotice(`기록 ${failedQuiz}개는 퀴즈를 만들지 못해 빠졌어요. LM Studio가 켜져 있는지 확인해 보세요.`);
+    if (built.length === 0) {
+      setPhase('setup');
+      setError(emptyReason(mode));
+      return;
+    }
+    setItems(built);
+    setIndex(0);
+    setResults([]);
+    setPhase('running');
+  };
+
+  const emptyReason = (mode: Mode) => {
+    if (mode === 'flash') return '카드로 만들 용어나 요약이 없어요. 행성의 용어장에 용어를 넣거나, 기록에 한 줄 요약을 적어 보세요.';
+    if (mode === 'cloze') return '빈칸으로 만들 단어가 없어요. 기록에서 핵심어를 굵게 쓰거나, 태그나 용어장에 넣으면 그 단어가 빈칸이 돼요.';
+    if (mode === 'quiz') return '퀴즈를 만들지 못했어요. 기록이 있는지, LM Studio 서버가 켜져 있는지 확인해 보세요.';
+    return scope.kind === 'today' ? '오늘 복습할 것이 없어요. 행성이나 위성에서 골라서 연습해 보세요.' : '연습할 재료가 없어요. 기록을 정리하거나 용어장을 채워 보세요.';
+  };
+
+  const answer = (correct: boolean) => {
+    const item = items[index];
+    setResults(prev => [...prev, { item, correct }]);
+    if (index + 1 < items.length) setIndex(index + 1);
+    else void finish([...results, { item, correct }]);
+  };
+
+  const gradeTerm = (grade: FlashGrade) => {
+    const item = items[index];
+    if (item.kind === 'term') void reviewTerm(item.term.id, grade).catch(cause => setNotice(requestErrorMessage(cause, '카드 결과 일부를 저장하지 못했습니다.')));
+    answer(grade !== 'again');
+  };
+
+  const finish = async (all: Result[]) => {
+    setPhase('done');
+    if (savingResults.current) return;
+    savingResults.current = true;
+    const byRecord = new Map<string, { correct: number; total: number }>();
+    for (const { item, correct } of all) {
+      const recordId = recordIdOf(item);
+      if (!recordId) continue;
+      const entry = byRecord.get(recordId) ?? { correct: 0, total: 0 };
+      entry.total += 1;
+      if (correct) entry.correct += 1;
+      byRecord.set(recordId, entry);
+    }
+    try {
+      for (const [recordId, { correct, total }] of byRecord) {
+        const score = scoreFromResults(correct, total);
+        if (score === null) continue;
+        const res = await fetch(`${API_BASE}/practice/record-result`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
+          body: JSON.stringify({ recordId, score }),
+        });
+        await readApiResponse(res, '복습 일정을 저장하지 못했습니다.');
+      }
+      await fetchRecords();
+    } catch (cause) {
+      setNotice(requestErrorMessage(cause, '복습 일정 일부를 저장하지 못했습니다.'));
+    } finally {
+      savingResults.current = false;
+    }
+  };
+
+  const retryWrong = () => {
+    const wrong = results.filter(r => !r.correct).map(r => r.item);
+    setItems(shuffle(wrong));
+    setIndex(0);
+    setResults([]);
+    setPhase('running');
+  };
+
+  const openRecall = () => {
+    closePractice();
+    setDiaryOpen(true);
+  };
+  const openCall = () => {
+    const record = scopeRecords[0];
+    if (!record) return;
+    closePractice();
+    const planetId = planetIdOfRecord(record);
+    if (planetId) setAlienEncounterPlanetId(planetId);
+    setAlienEncounterRecordId(record.id);
+    setAlienEncounterMoonId(record.moonId);
+  };
+
+  const dueTerms = scopeTerms.length;
+  const current = items[index];
+
+  return (
+    <div className="fixed inset-0 z-[650] flex flex-col bg-base text-white pointer-events-auto">
+      <header className="flex items-center justify-between px-10 pt-8 pb-4">
+        <div>
+          <h1 className="text-2xl text-white">{title}</h1>
+          {phase === 'running' && <p className="mt-1 text-sm text-white/45">{index + 1} / {items.length}</p>}
+        </div>
+        <button onClick={closePractice} className="rounded-lg px-4 py-2 text-sm text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white">닫기</button>
+      </header>
+      {phase === 'running' && (
+        <div className="mx-10 h-1 rounded-full bg-white/[0.06]">
+          <div className="h-full rounded-full bg-hologram-cyan transition-all" style={{ width: `${(index / items.length) * 100}%` }} />
+        </div>
+      )}
+
+      <main className="custom-scrollbar flex-1 overflow-y-auto">
+        {phase === 'setup' && (
+          <div className="mx-auto w-full max-w-[64rem] px-10 pt-10 pb-20">
+            <p className="text-lg text-white/60">
+              {scope.kind === 'today' ? '복습할 때가 된' : '이번에 쓸'} 기록 <span className="text-white">{scopeRecords.length}개</span>, 용어 카드 <span className="text-white">{dueTerms}장</span>
+            </p>
+            {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/75">{error}</p>}
+
+            <div className="mt-10 grid gap-3 md:grid-cols-2">
+              <ModeButton featured title="섞어서 풀기" description="용어 카드, 빈칸, 퀴즈를 번갈아 내요. 매일 하기 좋아요." onClick={() => void start('mixed')} />
+              <ModeButton title="플래시카드" description="용어장의 용어와 기록 요약을 카드로 넘겨요." onClick={() => void start('flash')} />
+              <ModeButton title="빈칸 채우기" description="기록 속 핵심어(용어, 굵은 글씨, 태그)를 가리고 맞혀요." onClick={() => void start('cloze')} />
+              <ModeButton title="복습 퀴즈" description="AI가 기록으로 객관식과 단답형 문제를 내요. 문제는 저장돼서 다음엔 바로 나와요." onClick={() => void start('quiz')} />
+              <ModeButton title="백지 회상" description="주제만 보고 3분 동안 기억나는 대로 써요." onClick={openRecall} />
+              <ModeButton title="말로 설명하기" description="외계인에게 전화로 설명해요." onClick={openCall} disabled={scopeRecords.length === 0} />
+            </div>
+          </div>
+        )}
+
+        {phase === 'loading' && (
+          <div className="flex h-full items-center justify-center px-10 text-center text-white/60">{loadingText}</div>
+        )}
+
+        {phase === 'running' && current && (
+          <div className="mx-auto w-full max-w-[56rem] px-10 pt-14 pb-20">
+            {notice && <p className="mb-6 text-sm text-white/50">{notice}</p>}
+            {current.kind === 'term' && <TermCard key={current.key} term={current.term} onGrade={gradeTerm} />}
+            {current.kind === 'recall' && <RecallCard key={current.key} record={current.record} onAnswer={answer} />}
+            {current.kind === 'cloze' && <ClozeCard key={current.key} cloze={current.cloze} title={current.title} onAnswer={answer} />}
+            {current.kind === 'quiz' && <QuizCard key={current.key} question={current.question} title={current.title} onAnswer={answer} />}
+          </div>
+        )}
+
+        {phase === 'done' && (
+          <div className="mx-auto w-full max-w-[48rem] px-10 pt-20 pb-20 text-center">
+            <p className="text-white/50">끝났어요</p>
+            <p className="note-serif mt-3 text-6xl text-white">{results.filter(r => r.correct).length} / {results.length}</p>
+            <p className="mt-4 text-white/60">결과에 맞춰 기록과 카드의 다음 복습 날짜를 옮겼어요.</p>
+            {notice && <p className="mt-4 text-sm text-white/50">{notice}</p>}
+            <div className="mt-10 flex justify-center gap-3">
+              {results.some(r => !r.correct) && (
+                <button onClick={retryWrong} className="rounded-xl border border-white/15 px-6 py-3 text-sm text-white/80 transition-colors hover:bg-white/[0.06]">틀린 것만 다시</button>
+              )}
+              <button onClick={() => { setPhase('setup'); setResults([]); }} className="rounded-xl border border-white/15 px-6 py-3 text-sm text-white/80 transition-colors hover:bg-white/[0.06]">다른 방식으로</button>
+              <button onClick={closePractice} className="rounded-xl bg-hologram-cyan px-6 py-3 text-sm font-medium text-black transition-colors hover:bg-white">닫기</button>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
+
+const ModeButton = ({ title, description, onClick, featured = false, disabled = false }: { title: string; description: string; onClick: () => void; featured?: boolean; disabled?: boolean }) => (
+  <button
+    onClick={onClick}
+    disabled={disabled}
+    className={`rounded-2xl border p-6 text-left transition-colors disabled:opacity-35 ${featured ? 'border-white/25 bg-white/[0.06] hover:bg-white/[0.09] md:col-span-2' : 'border-white/[0.08] bg-panel hover:border-white/20'}`}
+  >
+    <span className="block text-lg text-white">{title}</span>
+    <span className="mt-1.5 block text-white/55">{description}</span>
+  </button>
+);
+
+const Prompt = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <>
+    <p className="text-sm text-white/45">{label}</p>
+    <div className="note-serif mt-4 text-3xl leading-snug text-white">{children}</div>
+  </>
+);
+
+const primary = 'rounded-xl bg-hologram-cyan px-6 py-3 text-sm font-medium text-black transition-colors hover:bg-white';
+const secondary = 'rounded-xl border border-white/15 px-5 py-3 text-sm text-white/80 transition-colors hover:bg-white/[0.06]';
+
+const TermCard = ({ term, onGrade }: { term: Term; onGrade: (grade: FlashGrade) => void }) => {
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <div>
+      <Prompt label="용어 카드">{term.term}</Prompt>
+      {!flipped ? (
+        <button autoFocus onClick={() => setFlipped(true)} className={`${primary} mt-12`}>뜻 보기</button>
+      ) : (
+        <>
+          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
+            <p className="text-xl leading-9 text-white/90">{term.definition}</p>
+            {term.example && <p className="mt-3 leading-7 text-white/55">{term.example}</p>}
+          </div>
+          <p className="mt-8 text-sm text-white/45">얼마나 잘 떠올렸나요?</p>
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            <button onClick={() => onGrade('again')} className={secondary}>몰랐음</button>
+            <button onClick={() => onGrade('hard')} className={secondary}>겨우</button>
+            <button onClick={() => onGrade('good')} className={secondary}>알았음</button>
+            <button onClick={() => onGrade('easy')} className={secondary}>쉬웠음</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+const RecallCard = ({ record, onAnswer }: { record: KnowledgeRecord; onAnswer: (correct: boolean) => void }) => {
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <div>
+      <Prompt label="이 기록의 핵심은?">{record.title}</Prompt>
+      {!flipped ? (
+        <button autoFocus onClick={() => setFlipped(true)} className={`${primary} mt-12`}>요약 보기</button>
+      ) : (
+        <>
+          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6 text-xl leading-9 text-white/90">{record.summary}</div>
+          <div className="mt-8 flex gap-2">
+            <button onClick={() => onAnswer(false)} className={secondary}>떠올리지 못했음</button>
+            <button onClick={() => onAnswer(true)} className={primary}>떠올렸음</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+const ClozeCard = ({ cloze, title, onAnswer }: { cloze: ClozeItem; title: string; onAnswer: (correct: boolean) => void }) => {
+  const [input, setInput] = useState('');
+  const [checked, setChecked] = useState<boolean | null>(null);
+  const check = () => { if (input.trim()) setChecked(isClozeCorrect(input, cloze.answer)); };
+  return (
+    <div>
+      <p className="text-sm text-white/45">빈칸 채우기 · {title}</p>
+      <p className="note-serif mt-4 text-3xl leading-[1.7] text-white">
+        {cloze.parts.map((part, i) => typeof part === 'string'
+          ? <span key={i}>{part}</span>
+          : <span key={i} className={`mx-1 inline-block min-w-24 border-b-2 px-1 text-center ${checked === null ? 'border-white/40 text-white/30' : checked ? 'border-success text-success' : 'border-danger text-danger'}`}>{checked === null ? ' ' : cloze.answer}</span>)}
+      </p>
+      {checked === null ? (
+        <div className="mt-10 flex gap-2">
+          <input
+            autoFocus
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') check(); }}
+            placeholder="빈칸에 들어갈 말"
+            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/30 focus:border-white/35"
+          />
+          <button onClick={check} className={primary}>확인</button>
+          <button onClick={() => setChecked(false)} className={secondary}>모르겠어요</button>
+        </div>
+      ) : (
+        <div className="mt-10">
+          <p className={checked ? 'text-success' : 'text-white/70'}>{checked ? '맞았어요.' : input.trim() ? `"${input.trim()}"이 아니라 "${cloze.answer}"예요.` : `정답은 "${cloze.answer}"예요.`}</p>
+          <button autoFocus onClick={() => onAnswer(checked)} className={`${primary} mt-6`}>다음</button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title: string; onAnswer: (correct: boolean) => void }) => {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [draft, setDraft] = useState('');
+  const isChoice = question.type === 'choice';
+  const correct = isChoice ? picked === question.answer : null;
+  return (
+    <div>
+      <p className="text-sm text-white/45">{isChoice ? '객관식' : '단답형'} · {title}</p>
+      <p className="note-serif mt-4 text-3xl leading-snug text-white">{question.question}</p>
+      {isChoice ? (
+        <div className="mt-10 flex flex-col gap-2">
+          {question.choices.map(choice => {
+            const state = picked === null ? '' : choice === question.answer ? 'border-success/60 bg-success/10 text-white' : choice === picked ? 'border-danger/60 bg-danger/10 text-white' : 'opacity-50';
+            return (
+              <button key={choice} disabled={picked !== null} onClick={() => setPicked(choice)} className={`rounded-xl border border-white/[0.1] px-5 py-4 text-left text-lg text-white/85 transition-colors enabled:hover:bg-white/[0.05] ${state}`}>
+                {choice}
+              </button>
+            );
+          })}
+        </div>
+      ) : !revealed ? (
+        <div className="mt-10">
+          <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={3} placeholder="답을 적어 보세요 (안 적어도 돼요)" className="w-full resize-none rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/30 focus:border-white/35" />
+          <button onClick={() => setRevealed(true)} className={`${primary} mt-3`}>정답 보기</button>
+        </div>
+      ) : null}
+
+      {(picked !== null || revealed) && (
+        <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
+          {isChoice
+            ? <p className={correct ? 'text-success' : 'text-danger'}>{correct ? '맞았어요.' : `정답은 "${question.answer}"예요.`}</p>
+            : <p className="text-lg text-white">모범 답: {question.answer}</p>}
+          {question.explanation && <p className="mt-2 leading-7 text-white/60">{question.explanation}</p>}
+        </div>
+      )}
+      {picked !== null && <button autoFocus onClick={() => onAnswer(Boolean(correct))} className={`${primary} mt-6`}>다음</button>}
+      {revealed && (
+        <div className="mt-6 flex gap-2">
+          <button onClick={() => onAnswer(false)} className={secondary}>틀렸어요</button>
+          <button onClick={() => onAnswer(true)} className={primary}>맞았어요</button>
+        </div>
+      )}
+    </div>
+  );
+};

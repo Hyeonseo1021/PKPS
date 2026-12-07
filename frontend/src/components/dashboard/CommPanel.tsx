@@ -10,7 +10,7 @@ export const CommPanel = ({ color }: Props) => {
 
       <div className="relative w-32 h-32 rounded-full border border-white/10 flex items-center justify-center">
         <div className="absolute inset-0 rounded-full animate-ping opacity-20" style={{ backgroundColor: color }} />
-        <span className="text-3xl text-white/80">🎤</span>
+        <span className="h-3 w-3 rounded-full bg-white/80" aria-hidden="true" />
       </div>
 
       <div className="mt-10 text-center">

@@ -20,3 +20,8 @@ test('records without a scheduled date use the legacy interval', () => {
   assert.equal(getReviewDueType({ createdAt, reviewStage: 0 }, now - 2 * 60 * 1000), null);
   assert.equal(getReviewDueType({ ...oldRecord, reviewStage: 4 }, now), null);
 });
+
+test('memos are never due for review', () => {
+  assert.equal(getReviewDueType({ ...oldRecord, sourceType: 'Memo' }, now), null);
+  assert.equal(getReviewDueType({ ...oldRecord, sourceType: 'Memo', nextReviewDate: '2026-11-01' }, now), null);
+});

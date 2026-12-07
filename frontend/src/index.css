@@ -1,9 +1,37 @@
 @import "tailwindcss";
 @config "../tailwind.config.js";
 
+/*
+ * Starlight palette. Every colour in the app comes from these variables
+ * (Tailwind: hologram-cyan = accent, hologram-blue = accent-2, base, panel, success, warning, danger).
+ * The *-rgb triples are for rgba(var(--x-rgb), alpha) in glows and gradients.
+ * Difficulty colours live in getDifficultyColor (appStore.ts), the 3D background in CosmicScene.tsx.
+ */
+:root {
+  --bg: #0a0b0d;
+  --bg-rgb: 10, 11, 13;
+  --panel: #16181c;
+  --line: #2a2d33;
+  --text: #f2f3f5;
+  --text-sub: #9a9ea8;
+  --accent: #e7eaf0;
+  --accent-rgb: 231, 234, 240;
+  --accent-2: #8fa8ff;
+  --accent-2-rgb: 143, 168, 255;
+  --success: #a9c7b4;
+  --warning: #d9a27f;
+  --danger: #ef8a8a;
+  --danger-rgb: 239, 138, 138;
+}
+
+/* Base size for every rem-based size in the app (Tailwind text-*, spacing). 19px instead of 16px. */
+html {
+  font-size: 118.75%;
+}
+
 body {
-  background-color: #000000;
-  color: white;
+  background-color: var(--bg);
+  color: var(--text);
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -14,9 +42,9 @@ body {
   appearance: none;
   width: 15px;
   height: 15px;
-  background: #00e5ff;
+  background: var(--accent);
   cursor: pointer;
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.5);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb),0.5);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -24,21 +52,21 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(0, 229, 255, 0.05);
+  background: rgba(var(--accent-rgb),0.05);
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(0, 229, 255, 0.3);
+  background: rgba(var(--accent-rgb),0.3);
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 229, 255, 0.5);
+  background: rgba(var(--accent-rgb),0.5);
 }
 
 .alien-hologram {
   background:
-    radial-gradient(ellipse 36% 62% at 50% 47%, rgba(0, 198, 233, 0.22), transparent 90%),
-    #020910;
+    radial-gradient(ellipse 36% 62% at 50% 47%, rgba(var(--accent-2-rgb), 0.16), transparent 90%),
+    var(--bg);
   isolation: isolate;
   overflow: hidden;
 }
@@ -76,21 +104,21 @@ body {
   background: repeating-linear-gradient(
     to bottom,
     transparent 0 3px,
-    rgba(1, 13, 21, 0.3) 4px 5px
+    rgba(var(--bg-rgb), 0.3) 4px 5px
   );
   opacity: 0.18;
 }
 
 .alien-hologram__sweep {
   height: 18%;
-  background: linear-gradient(to bottom, transparent, rgba(91, 245, 255, 0.09) 72%, rgba(91, 245, 255, 0.32) 78%, transparent);
+  background: linear-gradient(to bottom, transparent, rgba(var(--accent-2-rgb),0.09) 72%, rgba(var(--accent-2-rgb),0.32) 78%, transparent);
   animation: alien-sweep 7s linear infinite;
 }
 
 .alien-hologram__vignette {
   background:
-    linear-gradient(to bottom, rgba(2, 9, 16, 0.35), transparent 18%, transparent 62%, #020910 100%),
-    radial-gradient(ellipse at 70% 45%, transparent 42%, rgba(2, 9, 16, 0.48) 100%);
+    linear-gradient(to bottom, rgba(var(--bg-rgb),0.35), transparent 18%, transparent 62%, var(--bg) 100%),
+    radial-gradient(ellipse at 70% 45%, transparent 42%, rgba(var(--bg-rgb),0.48) 100%);
 }
 
 @keyframes alien-signal {
@@ -128,3 +156,57 @@ body {
   filter: blur(8px);
   pointer-events: none;
 }
+
+/* --- Knowledge notebook --------------------------------------------------- */
+/* Notes are set in a Korean serif (Windows ships Batang) so writing reads like a notebook,
+   while the app chrome stays sans. */
+.note-serif {
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", "바탕", serif;
+}
+
+.note-body {
+  position: relative;
+  color: rgba(242, 243, 245, 0.92);
+  font-size: 1.2rem;
+  line-height: 1.9;
+  max-width: 58rem;
+}
+.note-body > * + * { margin-top: 0.9em; }
+.note-body h1, .note-body h2 { font-size: 1.6rem; line-height: 1.35; color: var(--text); margin-top: 1.8em; }
+.note-body h3 { font-size: 1.25rem; line-height: 1.4; color: var(--text); margin-top: 1.5em; }
+.note-body ul { list-style: disc; padding-left: 1.4em; }
+.note-body ol { list-style: decimal; padding-left: 1.4em; }
+.note-body li + li { margin-top: 0.3em; }
+.note-body blockquote {
+  border-left: 2px solid rgba(var(--accent-rgb), 0.35);
+  padding-left: 1.1em;
+  color: rgba(242, 243, 245, 0.62);
+}
+.note-body b, .note-body strong { color: var(--text); font-weight: 700; }
+.note-body a { color: var(--accent-2); text-decoration: underline; text-underline-offset: 3px; }
+.note-body code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; background: rgba(255, 255, 255, 0.06); padding: 0.1em 0.35em; border-radius: 4px; }
+.note-body img { max-width: 100%; border-radius: 12px; }
+.note-body[contenteditable="true"]:empty::before,
+.note-body[contenteditable="true"]:has(> p:only-child > br:only-child)::before {
+  content: attr(data-placeholder);
+  color: rgba(242, 243, 245, 0.25);
+  position: absolute;
+  pointer-events: none;
+}
+
+.note-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+.note-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.note-range:focus-visible { outline: 2px solid rgba(var(--accent-rgb), 0.5); outline-offset: 4px; }

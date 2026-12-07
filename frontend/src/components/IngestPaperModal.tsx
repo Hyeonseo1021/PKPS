@@ -52,19 +52,19 @@ export const IngestPaperModal = ({ moonId, onClose }: Props) => {
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center pointer-events-auto bg-black/80 backdrop-blur-sm" onMouseDown={onClose}>
-      <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(0,229,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(0,229,255,0.02)_1px,transparent_1px)] bg-[length:40px_40px]" />
+      <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(var(--accent-rgb),0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(var(--accent-rgb),0.02)_1px,transparent_1px)] bg-[length:40px_40px]" />
 
       <form
         onSubmit={handleSubmit}
         onMouseDown={e => e.stopPropagation()}
-        className="w-[800px] max-w-[90vw] bg-space-panel/90 border border-blue-500/30 shadow-[0_0_50px_rgba(59,130,246,0.1)] p-8 relative overflow-hidden backdrop-blur-xl rounded-3xl"
+        className="w-[800px] max-w-[90vw] bg-space-panel/90 border border-hologram-blue/30 shadow-[0_0_50px_rgba(var(--accent-2-rgb),0.1)] p-8 relative overflow-hidden backdrop-blur-xl rounded-3xl"
       >
-        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-purple-500 shadow-[0_0_15px_rgba(59,130,246,0.5)]" />
+        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-hologram-blue to-hologram-blue shadow-[0_0_15px_rgba(var(--accent-2-rgb),0.5)]" />
 
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center gap-4">
-            <span className="w-3 h-3 rounded-full animate-pulse bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,1)]" />
-            <h2 className="text-xl tracking-[0.2em] uppercase text-blue-400 font-light">
+            <span className="w-3 h-3 rounded-full animate-pulse bg-hologram-blue shadow-[0_0_10px_rgba(var(--accent-2-rgb),1)]" />
+            <h2 className="text-xl tracking-[0.2em] uppercase text-hologram-blue font-light">
               INGEST PAPER SOURCE
             </h2>
           </div>
@@ -84,7 +84,7 @@ export const IngestPaperModal = ({ moonId, onClose }: Props) => {
         <p className="text-white/40 text-xs mb-4">PDF 파일만 지원하며 최대 크기는 10MB입니다.</p>
 
         <div
-          className="w-full h-[250px] border-2 border-dashed border-white/20 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all mb-8"
+          className="w-full h-[250px] border-2 border-dashed border-white/20 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-hologram-blue/50 hover:bg-hologram-blue/5 transition-all mb-8"
           onClick={() => fileInputRef.current?.click()}
         >
           <input
@@ -109,18 +109,17 @@ export const IngestPaperModal = ({ moonId, onClose }: Props) => {
           />
           {file ? (
             <div className="text-center">
-              <p className="text-blue-400 text-lg mb-2 font-bold">{file.name}</p>
+              <p className="text-hologram-blue text-lg mb-2 font-bold">{file.name}</p>
               <p className="text-white/40 text-sm">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
             </div>
           ) : (
             <div className="text-center">
-              <span className="text-4xl block mb-4 opacity-50">📁</span>
               <p className="text-white/60 text-lg font-light tracking-widest">CLICK TO UPLOAD PDF</p>
             </div>
           )}
         </div>
 
-        {error && <p role="alert" className="mb-5 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</p>}
+        {error && <p role="alert" className="mb-5 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
 
         <div className="flex justify-end">
           <button
@@ -128,8 +127,8 @@ export const IngestPaperModal = ({ moonId, onClose }: Props) => {
             disabled={isProcessing || !file}
             className={`px-8 py-3 text-xs tracking-widest font-bold transition-all border relative z-50 pointer-events-auto rounded-xl
               ${isProcessing || !file
-                ? 'bg-blue-500/5 border-blue-500/20 text-blue-500/50 cursor-not-allowed'
-                : 'bg-gradient-to-r from-blue-500/20 to-purple-500/20 border-blue-500/50 text-blue-300 hover:from-blue-500 hover:to-purple-500 hover:text-white shadow-[0_0_20px_rgba(59,130,246,0.3)] hover:shadow-[0_0_30px_rgba(59,130,246,0.6)]'
+                ? 'bg-hologram-blue/5 border-hologram-blue/20 text-hologram-blue/50 cursor-not-allowed'
+                : 'bg-gradient-to-r from-hologram-blue/20 to-hologram-blue/20 border-hologram-blue/50 text-hologram-blue hover:from-hologram-blue hover:to-hologram-blue hover:text-white shadow-[0_0_20px_rgba(var(--accent-2-rgb),0.3)] hover:shadow-[0_0_30px_rgba(var(--accent-2-rgb),0.6)]'
               }`}
           >
             {isProcessing ? 'ANALYZING PDF...' : 'BEGIN INGESTION'}

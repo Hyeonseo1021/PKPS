@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     LM_MODEL_NAME: str = "local-model"
     LM_MAX_TOKENS: int = Field(default=2048, ge=256, le=8192)
 
+    # Speech-to-text (faster-whisper). "small" balances accuracy and speed on CPU;
+    # use "medium" or "large-v3" with a GPU (WHISPER_DEVICE=cuda) for better accuracy.
+    WHISPER_MODEL: str = "small"
+    WHISPER_DEVICE: str = "auto"
+    WHISPER_COMPUTE_TYPE: str = "int8"
+    MAX_AUDIO_BYTES: int = 25 * 1024 * 1024
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @cached_property

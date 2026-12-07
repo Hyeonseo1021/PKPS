@@ -1,4 +1,4 @@
-import { useAppStore } from '../../store/appStore';
+import { getDifficultyColor, useAppStore } from '../../store/appStore';
 
 export const OrbitMapPanel = () => {
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
@@ -16,9 +16,9 @@ export const OrbitMapPanel = () => {
       <div className="flex space-x-4 overflow-x-auto pb-4 custom-scrollbar">
         {planet.moons.map(sat => (
           <div key={sat.id} onClick={() => setSelectedMoonId(sat.id)} className="flex flex-col items-center justify-center min-w-[140px] p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors cursor-pointer group relative overflow-hidden">
-            <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity" style={{ backgroundColor: sat.color }} />
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity" style={{ backgroundColor: getDifficultyColor(sat.difficulty) }} />
             <span className="text-white/90 font-light tracking-wider text-sm mb-2">{sat.name}</span>
-            <span className="text-xs tracking-widest " style={{ color: sat.color }}>
+            <span className="text-xs tracking-widest " style={{ color: getDifficultyColor(sat.difficulty) }}>
               Lvl.{sat.difficulty}
             </span>
           </div>

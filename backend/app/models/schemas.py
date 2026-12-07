@@ -1,6 +1,8 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import List, Optional
 
+from app.core.languages import DEFAULT_LANGUAGE, LANGUAGE_PATTERN
+
 # MOON SCHEMAS
 class MoonBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -38,6 +40,8 @@ class PlanetBase(BaseModel):
     orbitSpeed: float = Field(ge=0, le=10)
     initialAngle: float = Field(ge=0, le=6.284)
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    # Planets created before languages existed have no value and read as Korean.
+    language: str = Field(default=DEFAULT_LANGUAGE, pattern=LANGUAGE_PATTERN)
 
 class PlanetCreate(PlanetBase):
     pass
@@ -46,6 +50,7 @@ class PlanetUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=120)
     difficulty: int = Field(ge=1, le=5)
+    language: Optional[str] = Field(default=None, pattern=LANGUAGE_PATTERN)
 
 class Planet(PlanetBase):
     id: str
@@ -136,4 +141,5 @@ class MissionEvaluationRequest(BaseModel):
 class BlankSheetEvaluationRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     moonId: str = Field(min_length=1, max_length=64)
+    recordId: Optional[str] = Field(default=None, min_length=1, max_length=64)
     userAnswer: str = Field(min_length=1, max_length=20_000)

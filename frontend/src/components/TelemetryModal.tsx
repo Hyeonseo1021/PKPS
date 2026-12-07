@@ -55,39 +55,39 @@ export const TelemetryModal = ({ onClose }: Props) => {
   ];
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#030508]/85 p-4 backdrop-blur-xl pointer-events-auto" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="telemetry-title" className="w-[min(94vw,72rem)] max-h-[90vh] overflow-y-auto rounded-3xl border border-[#00e5ff]/25 bg-[#081119]/95 p-6 text-white shadow-[0_0_80px_rgba(0,229,255,0.12)] custom-scrollbar sm:p-10">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-base/85 p-4 backdrop-blur-xl pointer-events-auto" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="telemetry-title" className="w-[min(94vw,72rem)] max-h-[90vh] overflow-y-auto rounded-3xl border border-hologram-cyan/25 bg-[#081119]/95 p-6 text-white shadow-[0_0_80px_rgba(var(--accent-rgb),0.12)] custom-scrollbar sm:p-10">
         <header className="mb-8 flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-6">
           <div>
-            <p className="mb-2 text-[10px] font-bold tracking-[0.28em] text-[#00e5ff]/70">GALACTIC TELEMETRY</p>
+            <p className="mb-2 text-xs font-bold tracking-[0.28em] text-hologram-cyan/70">GALACTIC TELEMETRY</p>
             <h2 id="telemetry-title" className="text-2xl font-light tracking-[0.12em]">학습 현황</h2>
             <p className="mt-2 text-sm text-white/45">{username ?? '현재 프로필'}의 행성계</p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void refresh()} disabled={refreshing} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/70 hover:border-[#00e5ff]/50 hover:text-white disabled:opacity-40">{refreshing ? '불러오는 중...' : '새로고침'}</button>
-            <button ref={closeButton} type="button" onClick={onClose} aria-label="텔레메트리 닫기" className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/70 hover:border-red-400/40 hover:text-white">닫기</button>
+            <button type="button" onClick={() => void refresh()} disabled={refreshing} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/70 hover:border-hologram-cyan/50 hover:text-white disabled:opacity-40">{refreshing ? '불러오는 중...' : '새로고침'}</button>
+            <button ref={closeButton} type="button" onClick={onClose} aria-label="텔레메트리 닫기" className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/70 hover:border-danger/40 hover:text-white">닫기</button>
           </div>
         </header>
 
-        {dataLoadError && <p role="alert" className="mb-6 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">학습 데이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요. 아래 값은 마지막으로 불러온 데이터입니다.</p>}
+        {dataLoadError && <p role="alert" className="mb-6 rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">학습 데이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요. 아래 값은 마지막으로 불러온 데이터입니다.</p>}
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {cards.map(card => (
             <div key={card.label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
-              <p className="text-[11px] tracking-[0.12em] text-white/45">{card.label}</p>
-              <p className="mt-3 text-3xl font-light text-[#00e5ff]">{card.value}<span className="ml-1 text-sm text-white/40">{card.unit}</span></p>
+              <p className="text-sm tracking-[0.12em] text-white/45">{card.label}</p>
+              <p className="mt-3 text-3xl font-light text-hologram-cyan">{card.value}<span className="ml-1 text-sm text-white/40">{card.unit}</span></p>
             </div>
           ))}
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
-            <div className="mb-3 flex justify-between gap-3 text-sm"><span className="text-white/70">기록이 있는 위성</span><span className="text-[#00e5ff]">{summary.activeMoonCount} / {summary.moonCount}</span></div>
-            <div role="progressbar" aria-label="기록이 있는 위성 비율" aria-valuenow={coverage} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#00e5ff]" style={{ width: `${coverage}%` }} /></div>
+            <div className="mb-3 flex justify-between gap-3 text-sm"><span className="text-white/70">기록이 있는 위성</span><span className="text-hologram-cyan">{summary.activeMoonCount} / {summary.moonCount}</span></div>
+            <div role="progressbar" aria-label="기록이 있는 위성 비율" aria-valuenow={coverage} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-hologram-cyan" style={{ width: `${coverage}%` }} /></div>
           </div>
           <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
             <p className="text-sm text-white/70">숙련 단계 4 이상</p>
-            <p className="mt-3 text-2xl font-light text-[#00e5ff]">{summary.masteryCount}<span className="ml-2 text-sm text-white/40">/ {summary.recordCount}개 기록</span></p>
+            <p className="mt-3 text-2xl font-light text-hologram-cyan">{summary.masteryCount}<span className="ml-2 text-sm text-white/40">/ {summary.recordCount}개 기록</span></p>
           </div>
         </div>
 
@@ -102,8 +102,8 @@ export const TelemetryModal = ({ onClose }: Props) => {
                   <span className="truncate text-sm font-medium text-white/85">{planet.name}</span>
                   <span className="text-right text-xs text-white/50">위성 {planet.moonCount}</span>
                   <span className="text-right text-xs text-white/50">기록 {planet.recordCount}</span>
-                  <span className="text-right text-xs text-orange-300/80">복습 {planet.dueCount}</span>
-                  <span className="text-right text-xs text-[#00e5ff]">이해도 {formatAverage(planet.averageUnderstanding)}</span>
+                  <span className="text-right text-xs text-warning/80">복습 {planet.dueCount}</span>
+                  <span className="text-right text-xs text-hologram-cyan">이해도 {formatAverage(planet.averageUnderstanding)}</span>
                 </div>
               ))}
             </div>

@@ -1,0 +1,60 @@
+﻿# PKPS dev launcher: databases -> backend deps & tests -> frontend checks -> backend + Electron.
+# Logs go to .\logs so each step can be checked afterwards.
+$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$logs = Join-Path $root 'logs'
+New-Item -ItemType Directory -Force $logs | Out-Null
+Start-Transcript -Path (Join-Path $logs 'start-dev.log') -Force | Out-Null
+
+Write-Host '== 1/5 Docker (Neo4j, ChromaDB)'
+$dockerReady = $false
+for ($i = 0; $i -lt 60; $i++) {
+    docker info *> $null
+    if ($LASTEXITCODE -eq 0) { $dockerReady = $true; break }
+    Start-Sleep -Seconds 3
+}
+if (-not $dockerReady) { Write-Host 'Docker Desktop is not running. Start it and run this again.' }
+Set-Location $root
+docker compose up -d 2>&1 | Out-String | Write-Host
+
+Write-Host '== 2/5 Backend packages'
+Set-Location (Join-Path $root 'backend')
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt 2>&1 | Out-String | Write-Host
+
+Write-Host '== 3/5 Backend tests'
+$env:PYTHONIOENCODING = 'utf-8'
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' 2>&1 | Out-String | Write-Host
+Write-Host "BACKEND_TESTS_EXIT=$LASTEXITCODE"
+
+Write-Host '== 4/5 Frontend tests and build'
+Set-Location (Join-Path $root 'frontend')
+node --test tests/*.test.mjs 2>&1 | Out-String | Write-Host
+Write-Host "FRONTEND_TESTS_EXIT=$LASTEXITCODE"
+npm run build 2>&1 | Out-String | Write-Host
+Write-Host "FRONTEND_BUILD_EXIT=$LASTEXITCODE"
+npm run lint 2>&1 | Out-String | Write-Host
+Write-Host "FRONTEND_LINT_EXIT=$LASTEXITCODE"
+
+Write-Host '== 5/5 Starting backend and app'
+# Stop an older PKPS backend / Vite server / app window still running, so the new code is what runs.
+foreach ($port in 8001, 5173) {
+    Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
+        $proc = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+        if ($proc -and $proc.ProcessName -in 'python', 'node') {
+            Write-Host "Stopping old $($proc.ProcessName) (PID $($proc.Id)) on port $port"
+            Stop-Process -Id $proc.Id -Force
+        }
+    }
+}
+Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\frontend\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 2
+$backendCmd = "Set-Location '$root\backend'; `$env:PYTHONIOENCODING='utf-8'; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001 *>&1 | Tee-Object -FilePath '$logs\backend.log'"
+Start-Process powershell -ArgumentList '-NoExit', '-NoProfile', '-Command', $backendCmd
+for ($i = 0; $i -lt 30; $i++) {
+    try { Invoke-RestMethod http://127.0.0.1:8001/health -TimeoutSec 2 | Out-Null; Write-Host 'BACKEND_HEALTH=ok'; break } catch { Start-Sleep -Seconds 2 }
+}
+$frontendCmd = "Set-Location '$root\frontend'; npm run dev -- --host 127.0.0.1 *>&1 | Tee-Object -FilePath '$logs\frontend.log'"
+Start-Process powershell -ArgumentList '-NoExit', '-NoProfile', '-Command', $frontendCmd
+
+Write-Host 'DONE'
+Stop-Transcript | Out-Null

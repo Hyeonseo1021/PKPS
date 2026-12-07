@@ -2,6 +2,7 @@ import requests
 import re
 import json
 from app.core.config import settings
+from app.core.languages import DEFAULT_LANGUAGE, language_name, normalize_language
 
 class AIServiceError(Exception):
     def __init__(self, message: str, status_code: int = 502):
@@ -37,26 +38,46 @@ def _call_lm_studio(messages: list) -> str:
         raise AIServiceError("로컬 AI 서버가 빈 응답을 보냈습니다. 다시 시도해 주세요.")
     return content.strip()
 
-def generate_feynman_question(topic_name: str, content: str) -> str:
+def generate_feynman_question(topic_name: str, content: str, language: str = DEFAULT_LANGUAGE) -> str:
     """
-    Generates a Feynman technique question based on the user's actual record content.
+    Generates a Feynman technique question based on the user's actual record content,
+    asked in the planet's study language.
     """
+    language = normalize_language(language)
+    if language == DEFAULT_LANGUAGE:
+        system = "너는 지구인의 지식을 테스트하는 외계인 학자이다. 반드시 한국어 존댓말로 질문 한 문장만 작성하라. 자기소개, 서론, 해설, 인사말은 쓰지 말고 물음표(?)로 끝내라."
+        instruction = "이 내용 중에서 가장 핵심이 되는 한 가지 개념을 골라, 그걸 전혀 모르는 사람에게 어떻게 설명할지 묻는 한국어 질문을 한 문장으로 작성해 주세요. 반드시 완결된 문장으로 끝내고 마지막에 물음표(?)를 붙여 주세요."
+    else:
+        name = language_name(language)
+        system = f"너는 지구인의 지식을 테스트하는 외계인 학자이다. 지구인은 지금 {name}로 말하기를 연습하고 있다. 반드시 {name}로만 질문 한 문장을 작성하라. 한국어나 번역, 자기소개, 해설은 쓰지 말고 물음표로 끝내라."
+        instruction = f"이 내용 중에서 가장 핵심이 되는 한 가지 개념을 골라, 그걸 전혀 모르는 사람에게 어떻게 설명할지 묻는 질문을 {name}로 한 문장만 작성해 주세요. 말로 대답하기 좋은 자연스러운 구어체로, 마지막에 물음표를 붙여 주세요."
     messages = [
-        {"role": "system", "content": "너는 지구인의 지식을 테스트하는 외계인 학자이다. 반드시 한국어 존댓말로 질문 한 문장만 작성하라. 자기소개, 서론, 해설, 인사말은 쓰지 말고 물음표(?)로 끝내라."},
-        {"role": "user", "content": f"다음은 지구인이 작성한 지식입니다:\n\n[주제: {topic_name}]\n{content}\n\n이 내용 중에서 가장 핵심이 되는 한 가지 개념을 골라, 그걸 전혀 모르는 사람에게 어떻게 설명할지 묻는 한국어 질문을 한 문장으로 작성해 주세요. 반드시 완결된 문장으로 끝내고 마지막에 물음표(?)를 붙여 주세요."}
+        {"role": "system", "content": system},
+        {"role": "user", "content": f"다음은 지구인이 작성한 지식입니다:\n\n[주제: {topic_name}]\n{content}\n\n{instruction}"}
     ]
     question = _call_lm_studio(messages).strip()
     if not question.endswith(("?", "？")):
         raise AIServiceError("AI 질문이 문장 중간에서 끊겼습니다. 다시 시도해 주세요.")
     return question
 
-def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer: str) -> dict:
+def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer: str, language: str = DEFAULT_LANGUAGE) -> dict:
     """
-    Evaluates the user's answer based on the original content.
+    Evaluates the user's answer based on the original content. For non-Korean planets
+    the feedback also corrects grammar and expression in the study language.
     """
+    language = normalize_language(language)
+    instruction = "이 답변이 정답 기준 지식을 논리적이고 정확하게 잘 설명했는지 1~5점 척도로 평가하고, 그 이유를 피드백해라."
+    if language != DEFAULT_LANGUAGE:
+        name = language_name(language)
+        instruction += (
+            f" 지구인은 {name} 말하기를 연습 중이며 답변은 음성 인식으로 받아쓴 것일 수 있다."
+            " 점수는 내용만으로 매겨라. 피드백은 한국어로 쓰되, 내용 평가 뒤에 '표현 교정:' 줄을 두고"
+            f" 어색하거나 틀린 {name} 표현을 최대 3개까지 '원래 표현 → 자연스러운 표현' 형식으로 고쳐 주고,"
+            " 고칠 것이 없으면 잘한 표현을 하나 칭찬하라. 피드백 안에는 대괄호를 쓰지 마라."
+        )
     messages = [
         {"role": "system", "content": "너는 지식을 평가하는 외계인이다. 결과를 오직 다음 포맷으로만 반환하라. 다른 말은 절대 덧붙이지 마라.\n[SCORE: (1부터 5까지 숫자)]\n[FEEDBACK: (피드백 내용)]"},
-        {"role": "user", "content": f"정답 기준 지식:\n{content}\n\n외계인(너)의 질문:\n{question}\n\n지구인의 답변:\n{answer}\n\n이 답변이 정답 기준 지식을 논리적이고 정확하게 잘 설명했는지 1~5점 척도로 평가하고, 그 이유를 피드백해라."}
+        {"role": "user", "content": f"정답 기준 지식:\n{content}\n\n외계인(너)의 질문:\n{question}\n\n지구인의 답변:\n{answer}\n\n{instruction}"}
     ]
 
     raw_response = _call_lm_studio(messages)
@@ -136,3 +157,96 @@ def ingest_paper_text(text: str) -> list:
         ):
             raise AIServiceError("AI가 논문 카드 내용을 올바르게 만들지 못했습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.")
     return records
+
+
+def _extract_json(raw: str):
+    """Parse JSON from a model reply, tolerating code fences or a sentence around it."""
+    text = raw.strip()
+    fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(1).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        starts = [i for i in (text.find("["), text.find("{")) if i != -1]
+        if not starts:
+            raise
+        start = min(starts)
+        end = max(text.rfind("]"), text.rfind("}"))
+        return json.loads(text[start:end + 1])
+
+
+def _plain_text(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip()
+
+
+def extract_terms(title: str, content: str, language: str = DEFAULT_LANGUAGE, existing: list[str] | None = None) -> list[dict]:
+    """Suggests glossary terms (term, definition, example) found in a record. Nothing is saved here."""
+    language = normalize_language(language)
+    name = language_name(language)
+    skip = ", ".join(existing or [])[:2000]
+    vocab_rule = (
+        f" 이 과목은 {name} 학습용이므로 용어는 {name} 단어나 표현으로 뽑고, 뜻은 한국어로, 예문은 {name}로 써라."
+        if language != DEFAULT_LANGUAGE else " 뜻과 예시는 한국어로 써라."
+    )
+    messages = [
+        {"role": "system", "content": "너는 학습 노트에서 용어장을 만드는 도우미이다. 반드시 JSON 배열로만 답하라. 각 항목은 {\"term\": 용어, \"definition\": 한두 문장 뜻, \"example\": 짧은 예시나 예문} 형식이다. 마크다운이나 설명은 쓰지 마라." + vocab_rule},
+        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이미 용어장에 있는 용어(제외): {skip or '없음'}\n\n이 노트에서 복습할 가치가 있는 핵심 용어를 최대 8개 뽑아라. 노트에 실제로 나오는 용어만 고르라."},
+    ]
+    try:
+        data = _extract_json(_call_lm_studio(messages))
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise AIServiceError("AI가 용어 목록을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.") from exc
+    if not isinstance(data, list):
+        raise AIServiceError("AI가 용어 목록을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.")
+    terms = []
+    seen = {t.strip().lower() for t in existing or []}
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        term = str(item.get("term", "")).strip()[:200]
+        definition = str(item.get("definition", "")).strip()[:5000]
+        if not term or not definition or term.lower() in seen:
+            continue
+        seen.add(term.lower())
+        terms.append({"term": term, "definition": definition, "example": str(item.get("example", "") or "").strip()[:2000]})
+    if not terms:
+        raise AIServiceError("이 기록에서 새로 뽑을 용어를 찾지 못했습니다.", 422)
+    return terms[:8]
+
+
+def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LANGUAGE) -> list[dict]:
+    """Makes up to 4 review questions for one record: multiple choice and short answer."""
+    language = normalize_language(language)
+    lang_rule = "" if language == DEFAULT_LANGUAGE else f" 문제와 보기와 정답은 {language_name(language)}로, 해설은 한국어로 써라."
+    messages = [
+        {"role": "system", "content": "너는 복습 퀴즈 출제자이다. 반드시 JSON 배열로만 답하라. 각 문제는 다음 둘 중 하나다.\n"
+            "객관식: {\"type\": \"choice\", \"question\": 질문, \"choices\": [보기 4개], \"answer\": 정답 보기와 똑같은 문자열, \"explanation\": 한 문장 해설}\n"
+            "단답형: {\"type\": \"short\", \"question\": 질문, \"answer\": 짧은 모범 답, \"explanation\": 한 문장 해설}\n"
+            "마크다운이나 다른 말은 쓰지 마라. 기본은 한국어다." + lang_rule},
+        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이 노트 내용만으로 풀 수 있는 문제를 객관식 3개, 단답형 1개 만들어라. 단순 암기보다 이해를 확인하는 문제를 우선하라."},
+    ]
+    try:
+        data = _extract_json(_call_lm_studio(messages))
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise AIServiceError("AI가 퀴즈를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.") from exc
+    questions = []
+    for item in data if isinstance(data, list) else []:
+        if not isinstance(item, dict):
+            continue
+        kind = item.get("type")
+        question = str(item.get("question", "")).strip()[:1000]
+        answer = str(item.get("answer", "")).strip()[:500]
+        explanation = str(item.get("explanation", "") or "").strip()[:1000]
+        if not question or not answer:
+            continue
+        if kind == "choice":
+            choices = [str(c).strip()[:300] for c in item.get("choices") or [] if str(c).strip()]
+            if len(choices) < 2 or answer not in choices:
+                continue
+            questions.append({"type": "choice", "question": question, "choices": choices[:5], "answer": answer, "explanation": explanation})
+        elif kind == "short":
+            questions.append({"type": "short", "question": question, "choices": [], "answer": answer, "explanation": explanation})
+    if not questions:
+        raise AIServiceError("AI가 쓸 수 있는 퀴즈를 만들지 못했습니다. 다시 시도해 주세요.")
+    return questions[:4]

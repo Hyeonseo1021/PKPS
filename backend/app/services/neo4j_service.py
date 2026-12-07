@@ -1,5 +1,7 @@
 import uuid
 from datetime import datetime, timedelta, timezone
+from app.core.languages import normalize_language
+from app.services.srs import next_review
 from app.db.neo4j_client import neo4j_client
 from app.models.schemas import PlanetCreate, MoonCreate, KnowledgeRecordCreate, KnowledgeRecordUpdate
 
@@ -27,14 +29,44 @@ class Neo4jService:
         OPTIONAL MATCH (profile)-[:OWNS]->(planet:Planet)
         OPTIONAL MATCH (planet)-[:HAS_MOON]->(moon:Moon)
         OPTIONAL MATCH (moon)-[:HAS_RECORD]->(record:KnowledgeRecord)
+        OPTIONAL MATCH (record)-[:HAS_QUESTION]->(question:Question)
         OPTIONAL MATCH (moon)-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
-        WITH profile, collect(DISTINCT planet) + collect(DISTINCT moon) + collect(DISTINCT record) + collect(DISTINCT log) AS nodes
+        OPTIONAL MATCH (planet)-[:HAS_TERM]->(term:Term)
+        WITH profile, collect(DISTINCT planet) + collect(DISTINCT moon) + collect(DISTINCT record) + collect(DISTINCT log)
+             + collect(DISTINCT question) + collect(DISTINCT term) AS nodes
         FOREACH (node IN nodes | DETACH DELETE node)
         DETACH DELETE profile
         RETURN count(profile) AS deleted
         """
         with neo4j_client.get_session() as session:
             return session.run(query, id=profile_id).single()["deleted"] > 0
+
+    def rename_profile(self, profile_id: str, name: str):
+        query = "MATCH (profile:Profile {id: $id}) SET profile.name = $name RETURN profile"
+        with neo4j_client.get_session() as session:
+            record = session.run(query, id=profile_id, name=name).single()
+            return dict(record["profile"]) if record else None
+
+    def reset_universe(self, profile_id: str):
+        """Deletes every planet, moon, record and review log of a profile, keeping the profile itself."""
+        query = """
+        MATCH (profile:Profile {id: $id})
+        OPTIONAL MATCH (profile)-[:OWNS]->(planet:Planet)
+        OPTIONAL MATCH (planet)-[:HAS_MOON]->(moon:Moon)
+        OPTIONAL MATCH (moon)-[:HAS_RECORD]->(record:KnowledgeRecord)
+        OPTIONAL MATCH (record)-[:HAS_QUESTION]->(question:Question)
+        OPTIONAL MATCH (moon)-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
+        OPTIONAL MATCH (planet)-[:HAS_TERM]->(term:Term)
+        WITH profile,
+             collect(DISTINCT planet) AS planets, collect(DISTINCT moon) AS moons,
+             collect(DISTINCT record) AS records, collect(DISTINCT log) AS logs,
+             collect(DISTINCT question) AS questions, collect(DISTINCT term) AS terms
+        FOREACH (node IN planets + moons + records + logs + questions + terms | DETACH DELETE node)
+        RETURN size(planets) AS planets, size(moons) AS moons, size(records) AS records
+        """
+        with neo4j_client.get_session() as session:
+            record = session.run(query, id=profile_id).single()
+            return dict(record) if record else None
 
     # --- PLANETS ---
     def get_all_planets(self, profile_id: str):
@@ -64,7 +96,8 @@ class Neo4jService:
             orbitRadius: $orbitRadius,
             orbitSpeed: $orbitSpeed,
             initialAngle: $initialAngle,
-            color: $color
+            color: $color,
+            language: $language
         })
         CREATE (profile)-[:OWNS]->(p)
         RETURN p
@@ -83,8 +116,10 @@ class Neo4jService:
         MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $id})
         OPTIONAL MATCH (p)-[:HAS_MOON]->(m:Moon)
         OPTIONAL MATCH (m)-[:HAS_RECORD]->(r:KnowledgeRecord)
+        OPTIONAL MATCH (r)-[:HAS_QUESTION]->(q:Question)
         OPTIONAL MATCH (m)-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
-        WITH p, collect(DISTINCT m) + collect(DISTINCT r) + collect(DISTINCT log) AS children
+        OPTIONAL MATCH (p)-[:HAS_TERM]->(t:Term)
+        WITH p, collect(DISTINCT m) + collect(DISTINCT r) + collect(DISTINCT log) + collect(DISTINCT q) + collect(DISTINCT t) AS children
         FOREACH (child IN children | DETACH DELETE child)
         DETACH DELETE p
         RETURN count(p) AS deleted
@@ -92,15 +127,15 @@ class Neo4jService:
         with neo4j_client.get_session() as session:
             return session.run(query, profileId=profile_id, id=planet_id).single()["deleted"] > 0
 
-    def update_planet(self, profile_id: str, planet_id: str, name: str, difficulty: int):
+    def update_planet(self, profile_id: str, planet_id: str, name: str, difficulty: int, language: str | None = None):
         query = """
         MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $id})
-        SET p.name = $name, p.difficulty = $difficulty
+        SET p.name = $name, p.difficulty = $difficulty, p.language = coalesce($language, p.language)
         OPTIONAL MATCH (p)-[:HAS_MOON]->(m:Moon)
         RETURN p, collect(m) AS moons
         """
         with neo4j_client.get_session() as session:
-            record = session.run(query, profileId=profile_id, id=planet_id, name=name, difficulty=difficulty).single()
+            record = session.run(query, profileId=profile_id, id=planet_id, name=name, difficulty=difficulty, language=language).single()
             if not record:
                 return None
             planet = dict(record["p"])
@@ -144,8 +179,9 @@ class Neo4jService:
         query = """
         MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planet_id})-[:HAS_MOON]->(m:Moon {id: $id})
         OPTIONAL MATCH (m)-[:HAS_RECORD]->(r:KnowledgeRecord)
+        OPTIONAL MATCH (r)-[:HAS_QUESTION]->(q:Question)
         OPTIONAL MATCH (m)-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
-        WITH m, collect(DISTINCT r) + collect(DISTINCT log) AS children
+        WITH m, collect(DISTINCT r) + collect(DISTINCT log) + collect(DISTINCT q) AS children
         FOREACH (child IN children | DETACH DELETE child)
         DETACH DELETE m
         RETURN count(m) AS deleted
@@ -167,20 +203,29 @@ class Neo4jService:
             return [dict(record["r"]) for record in result]
 
     def get_record_by_moon_id(self, profile_id: str, moon_id: str):
-        query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord) RETURN r ORDER BY r.createdAt DESC LIMIT 1"
+        query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord) WHERE coalesce(r.sourceType, '') <> 'Memo' RETURN r, p.language AS language ORDER BY coalesce(r.nextReviewDate, '0000') ASC, r.understandingLevel ASC, r.createdAt DESC LIMIT 1"
         with neo4j_client.get_session() as session:
             result = session.run(query, profileId=profile_id, moonId=moon_id)
             res = result.single()
-            return dict(res["r"]) if res else None
+            return self._record_with_language(res)
 
     def get_record_for_moon(self, profile_id: str, moon_id: str, record_id: str):
-        query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord {id: $recordId}) RETURN r LIMIT 1"
+        query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord {id: $recordId}) RETURN r, p.language AS language LIMIT 1"
         with neo4j_client.get_session() as session:
             record = session.run(query, profileId=profile_id, moonId=moon_id, recordId=record_id).single()
-            return dict(record["r"]) if record else None
+            return self._record_with_language(record)
+
+    @staticmethod
+    def _record_with_language(row):
+        """Record properties plus its planet's study language (absent on older planets)."""
+        if not row:
+            return None
+        record = dict(row["r"])
+        record["planetLanguage"] = normalize_language(row["language"])
+        return record
 
     def get_random_record_by_moon_id(self, profile_id: str, moon_id: str):
-        query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord) RETURN r ORDER BY rand() LIMIT 1"
+        query = "MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord) WHERE coalesce(r.sourceType, '') <> 'Memo' RETURN r ORDER BY rand() LIMIT 1"
         with neo4j_client.get_session() as session:
             record = session.run(query, profileId=profile_id, moonId=moon_id).single()
             return dict(record["r"]) if record else None
@@ -241,11 +286,16 @@ class Neo4jService:
         with neo4j_client.get_session() as session:
             result = session.run(query, profileId=profile_id, id=record_id, **update_data)
             r = result.single()
+            if r and {"title", "summary", "content"} & update_data.keys():
+                session.run("MATCH (:KnowledgeRecord {id: $id})-[:HAS_QUESTION]->(q:Question) DETACH DELETE q", id=record_id)
             return dict(r["r"]) if r else None
 
     def delete_record(self, profile_id: str, record_id: str):
         query = """
         MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(r:KnowledgeRecord {id: $id})
+        OPTIONAL MATCH (r)-[:HAS_QUESTION]->(q:Question)
+        DETACH DELETE q
+        WITH DISTINCT r
         DETACH DELETE r
         RETURN count(r) AS deleted
         """
@@ -259,16 +309,9 @@ class Neo4jService:
         if not record:
             return None
 
-        previous_stage = int(record.get("reviewStage") or 0)
-        previous_interval = int(record.get("interval") or 1)
-        previous_ease = float(record.get("easeFactor") or 2.5)
-        if score < 3:
-            review_stage, interval = 0, 1
-        else:
-            review_stage = min(previous_stage + 1, 100)
-            interval = 1 if previous_stage == 0 else 6 if previous_stage == 1 else min(round(previous_interval * previous_ease), 3650)
-        ease_factor = max(1.3, min(3.0, previous_ease + 0.1 - (5 - score) * (0.08 + (5 - score) * 0.02)))
-        reviewed_at = datetime.now(timezone.utc)
+        schedule = next_review(record.get("reviewStage"), record.get("interval"), record.get("easeFactor"), score)
+        review_stage, interval, ease_factor = schedule["reviewStage"], schedule["interval"], schedule["easeFactor"]
+        reviewed_at = datetime.fromisoformat(schedule["reviewedAt"])
         log_id = str(uuid.uuid4())
         log_data = {
             "id": log_id, "moonId": moon_id, "question": question, "userAnswer": user_answer,

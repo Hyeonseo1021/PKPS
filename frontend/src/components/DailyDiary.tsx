@@ -26,6 +26,7 @@ const DailyDiaryContent = () => {
   const [status, setStatus] = useState<'idle' | 'writing' | 'evaluating' | 'results' | 'error'>('idle');
   const [topic, setTopic] = useState('');
   const [moonId, setMoonId] = useState('');
+  const [recordId, setRecordId] = useState('');
   const [text, setText] = useState('');
   const [feedback, setFeedback] = useState<{ remembered: string[], missed: string[] } | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
@@ -51,11 +52,12 @@ const DailyDiaryContent = () => {
     setStatus('evaluating');
     try {
       const res = await fetch(`http://localhost:8001/api/missions/blank-sheet/moon/${encodeURIComponent(targetMoonId)}`, { headers: { 'X-Profile-Id': profileId ?? '' } });
-      const data = await readApiResponse<{ moon_id?: unknown; topic_name?: unknown }>(res, '훈련 주제를 가져오지 못했습니다. 다시 시도해 주세요.');
-      if (typeof data.moon_id !== 'string' || typeof data.topic_name !== 'string' || !data.topic_name.trim()) {
+      const data = await readApiResponse<{ moon_id?: unknown; record_id?: unknown; topic_name?: unknown }>(res, '훈련 주제를 가져오지 못했습니다. 다시 시도해 주세요.');
+      if (typeof data.moon_id !== 'string' || typeof data.record_id !== 'string' || !data.record_id || typeof data.topic_name !== 'string' || !data.topic_name.trim()) {
         throw new ApiRequestError('훈련 주제 응답이 올바르지 않습니다. 다시 시도해 주세요.');
       }
       setMoonId(data.moon_id);
+      setRecordId(data.record_id);
       setTopic(data.topic_name);
       setStatus('writing');
       setTimeLeft(180);
@@ -76,7 +78,7 @@ const DailyDiaryContent = () => {
       const res = await fetch('http://localhost:8001/api/missions/blank-sheet/evaluate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
-        body: JSON.stringify({ moonId, userAnswer: text })
+        body: JSON.stringify({ moonId, recordId, userAnswer: text })
       });
       const data = await readApiResponse<{ remembered?: unknown; missed?: unknown }>(res, '분석 결과를 가져오지 못했습니다. 다시 시도해 주세요.');
       const remembered = data.remembered;
@@ -93,7 +95,7 @@ const DailyDiaryContent = () => {
       setErrorPhase('evaluate');
       setStatus('error');
     }
-  }, [moonId, profileId, text, setErrorMessage, setStatus, setFeedback, setErrorPhase]);
+  }, [moonId, recordId, profileId, text, setErrorMessage, setStatus, setFeedback, setErrorPhase]);
 
   useEffect(() => {
     if (status !== 'writing') return;
@@ -108,19 +110,19 @@ const DailyDiaryContent = () => {
   }, [status, timeLeft, text, handleSubmit]);
 
   return (
-    <div className="fixed inset-0 z-[600] flex items-center justify-center pointer-events-auto bg-[#0a0a0c]/95 backdrop-blur-2xl w-screen h-screen">
-      <div className="absolute inset-0 pointer-events-none z-40 bg-[linear-gradient(rgba(0,229,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(0,229,255,0.03)_1px,transparent_1px)] bg-[length:40px_4px,40px_100%] opacity-60 mix-blend-screen" />
+    <div className="fixed inset-0 z-[600] flex items-center justify-center pointer-events-auto bg-base/95 backdrop-blur-2xl w-screen h-screen">
+      <div className="absolute inset-0 pointer-events-none z-40 bg-[linear-gradient(rgba(var(--accent-rgb),0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(var(--accent-rgb),0.03)_1px,transparent_1px)] bg-[length:40px_4px,40px_100%] opacity-60 mix-blend-screen" />
 
       <div className="w-screen h-screen flex flex-col relative z-50 overflow-hidden">
 
         {/* Header */}
         <div className="flex justify-between items-center p-8 border-b border-white/5 shrink-0">
           <div className="flex items-center gap-4">
-            <span className="w-3 h-3 bg-hologram-cyan rounded-full animate-pulse shadow-hologram-glow" />
-            <h2 className="text-2xl font-light text-white tracking-[0.3em] uppercase">BLANK SHEET RECALL</h2>
+            <span className="hidden" />
+            <h2 className="text-2xl text-white">백지 회상</h2>
           </div>
-          <button onClick={() => setDiaryOpen(false)} className="text-white/50 hover:text-white transition px-6 py-2 tracking-widest text-sm font-mono">
-            ✕ CLOSE
+          <button onClick={() => setDiaryOpen(false)} className="text-white/55 hover:text-white transition px-4 py-2 text-sm">
+            닫기
           </button>
         </div>
 
@@ -128,19 +130,15 @@ const DailyDiaryContent = () => {
         <div className="flex-1 max-w-5xl w-full mx-auto p-12 flex flex-col overflow-y-auto">
           {status === 'idle' && (
             <div className="flex-1 flex flex-col items-center justify-center text-center">
-              <h3 className="text-5xl text-white font-light tracking-[0.2em] mb-6 uppercase">Recall Training</h3>
-              <p className="text-white/50 max-w-xl mb-12 text-xl font-light leading-relaxed">
-                아무런 단서 없이 머릿속의 지식을 끄집어내는 훈련입니다.<br/>
-                가장 완벽한 인출(Active Recall)을 통해 뇌에 강력한 시냅스를 형성하세요.
-              </p>
+              <h3 className="note-serif text-5xl text-white mb-6">기억나는 만큼 써 보세요</h3>
               <label htmlFor="training-moon" className="mb-3 text-sm tracking-[0.14em] text-white/65">복습할 위성</label>
               <select id="training-moon" value={targetMoonId} onChange={event => setTrainingMoonId(event.target.value)} disabled={trainingMoons.length === 0} className="mb-5 w-full max-w-md rounded-xl border border-hologram-cyan/40 bg-[#101d24] px-5 py-3 text-white outline-none focus:border-hologram-cyan disabled:opacity-50">
                 {trainingMoons.length === 0 && <option value="">선택할 수 있는 위성이 없습니다</option>}
                 {trainingMoons.map(moon => <option key={moon.id} value={moon.id}>{moon.planetName} · {moon.name}</option>)}
               </select>
-              {dataLoadError && <p role="alert" className="mb-5 text-sm text-red-300">학습 데이터를 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.</p>}
+              {dataLoadError && <p role="alert" className="mb-5 text-sm text-danger">학습 데이터를 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.</p>}
               {!dataLoadError && trainingMoons.length === 0 && <p className="mb-5 text-sm text-white/50">위성에 학습 기록을 작성하면 훈련을 시작할 수 있습니다.</p>}
-              <button onClick={() => void startChallenge()} disabled={!targetMoonId || dataLoadError} className="px-12 py-5 bg-hologram-cyan/10 border border-hologram-cyan text-hologram-cyan hover:bg-hologram-cyan hover:text-black tracking-[0.3em] text-lg font-bold transition-all shadow-[0_0_30px_rgba(0,229,255,0.2)] disabled:cursor-not-allowed disabled:opacity-40">
+              <button onClick={() => void startChallenge()} disabled={!targetMoonId || dataLoadError} className="px-12 py-5 bg-hologram-cyan/10 border border-hologram-cyan text-hologram-cyan hover:bg-hologram-cyan hover:text-black tracking-[0.3em] text-lg font-bold transition-all shadow-[0_0_30px_rgba(var(--accent-rgb),0.2)] disabled:cursor-not-allowed disabled:opacity-40">
                 훈련 시작
               </button>
             </div>
@@ -150,10 +148,10 @@ const DailyDiaryContent = () => {
             <div className="flex-1 flex flex-col h-full animate-fade-in">
               <div className="flex justify-between items-end mb-8">
                 <div>
-                  <div className="text-hologram-cyan/50 text-sm tracking-widest mb-2">TARGET CONCEPT</div>
+                  <div className="text-hologram-cyan/50 text-sm tracking-widest mb-2">주제</div>
                   <h3 className="text-5xl text-white font-bold tracking-tight">{topic}</h3>
                 </div>
-                <div className={`text-4xl font-mono tracking-widest ${timeLeft < 30 ? 'text-red-400 animate-pulse' : 'text-hologram-cyan'}`}>
+                <div className={`text-4xl font-mono tracking-widest ${timeLeft < 30 ? 'text-danger animate-pulse' : 'text-hologram-cyan'}`}>
                   {formatTime(timeLeft)}
                 </div>
               </div>
@@ -184,12 +182,12 @@ const DailyDiaryContent = () => {
 
           {status === 'error' && (
             <div className="flex-1 flex flex-col items-center justify-center text-center" role="alert">
-              <h3 className="text-3xl text-red-300 mb-5">분석을 완료하지 못했습니다</h3>
+              <h3 className="text-3xl text-danger mb-5">분석을 완료하지 못했습니다</h3>
               <p className="text-white/70 max-w-xl mb-8">{errorMessage}</p>
               {targetMoonId && (
                 <button
                   onClick={() => errorPhase === 'start' ? void startChallenge() : void handleSubmit()}
-                  className="px-10 py-4 border border-red-400/50 text-red-200 hover:bg-red-500/20 tracking-[0.2em]"
+                  className="px-10 py-4 border border-danger/50 text-danger hover:bg-danger/20 tracking-[0.2em]"
                 >
                   다시 시도
                 </button>
@@ -202,36 +200,36 @@ const DailyDiaryContent = () => {
             <div className="flex-1 flex flex-col animate-fade-in">
               <div className="text-center mb-12">
                 <h3 className="text-4xl text-white font-bold tracking-[0.2em] mb-4">분석 완료</h3>
-                <p className="text-hologram-cyan/70 tracking-widest text-xl">TARGET: {topic}</p>
+                <p className="text-hologram-cyan/70 tracking-widest text-xl">주제: {topic}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-10 flex-1">
                 {/* Remembered */}
-                <div className="bg-[#0f1a15] border border-green-500/30 p-8 rounded-xl flex flex-col">
-                  <h4 className="text-green-400 font-light tracking-[0.2em] mb-6 flex items-center gap-3 text-xl uppercase">
-                    <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse shadow-[0_0_10px_#4ade80]"></span> 잘 기억한 개념
+                <div className="bg-[#0f1a15] border border-success/30 p-8 rounded-xl flex flex-col">
+                  <h4 className="text-success font-light tracking-[0.2em] mb-6 flex items-center gap-3 text-xl ">
+                    <span className="w-2 h-2 bg-success rounded-full animate-pulse shadow-[0_0_10px_var(--success)]"></span> 잘 기억한 개념
                   </h4>
                   <ul className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-5 pr-2">
                     {feedback.remembered.map((item, i) => (
-                      <li key={i} className="text-green-100/80 text-lg font-light leading-relaxed border-b border-green-500/10 pb-4">{item}</li>
+                      <li key={i} className="text-green-100/80 text-lg font-light leading-relaxed border-b border-success/10 pb-4">{item}</li>
                     ))}
                     {feedback.remembered.length === 0 && (
-                      <li className="text-green-500/40 text-lg italic font-light">기록된 내용이 없습니다.</li>
+                      <li className="text-success/40 text-lg italic font-light">기록된 내용이 없습니다.</li>
                     )}
                   </ul>
                 </div>
 
                 {/* Missed */}
-                <div className="bg-[#1a0f0f] border border-red-500/30 p-8 rounded-xl flex flex-col">
-                  <h4 className="text-red-400 font-light tracking-[0.2em] mb-6 flex items-center gap-3 text-xl uppercase">
-                    <span className="w-2 h-2 bg-red-400 rounded-full shadow-[0_0_10px_#f87171]"></span> 놓치거나 틀린 개념
+                <div className="bg-[#1a0f0f] border border-danger/30 p-8 rounded-xl flex flex-col">
+                  <h4 className="text-danger font-light tracking-[0.2em] mb-6 flex items-center gap-3 text-xl ">
+                    <span className="w-2 h-2 bg-danger rounded-full shadow-[0_0_10px_#f87171]"></span> 놓치거나 틀린 개념
                   </h4>
                   <ul className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-5 pr-2">
                     {feedback.missed.map((item, i) => (
-                      <li key={i} className="text-red-100/80 text-lg font-light leading-relaxed border-b border-red-500/10 pb-4">{item}</li>
+                      <li key={i} className="text-danger/80 text-lg font-light leading-relaxed border-b border-danger/10 pb-4">{item}</li>
                     ))}
                     {feedback.missed.length === 0 && (
-                      <li className="text-red-500/40 text-lg italic font-light">놓친 개념이 없습니다! 완벽합니다!</li>
+                      <li className="text-danger/40 text-lg italic font-light">놓친 개념이 없습니다! 완벽합니다!</li>
                     )}
                   </ul>
                 </div>
