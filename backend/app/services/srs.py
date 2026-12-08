@@ -29,3 +29,19 @@ def next_review(stage: int, interval: int, ease: float, score: int, now: datetim
 
 # Flashcard buttons map onto the same 1-5 scale.
 GRADE_SCORES = {"again": 1, "hard": 3, "good": 4, "easy": 5}
+
+
+def blend_understanding(current: int | None, score: int) -> int:
+    """Moves a record's understanding (0-100) toward what a review scored (1-5 -> 0-100).
+
+    Weighted 70/30 so one bad or lucky round nudges the number instead of overwriting
+    what the learner set themselves.
+    """
+    current = 50 if current is None else int(current)
+    target = (max(1, min(5, score)) - 1) * 25
+    return max(0, min(100, round(current * 0.7 + target * 0.3)))
+
+
+def local_today(tz=None) -> str:
+    """Today's date on the learner's computer, as YYYY-MM-DD."""
+    return datetime.now(timezone.utc).astimezone(tz).date().isoformat()

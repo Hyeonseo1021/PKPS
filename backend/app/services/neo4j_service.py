@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 from app.core.languages import normalize_language
-from app.services.srs import next_review
+from app.services.srs import blend_understanding, next_review
 from app.db.neo4j_client import neo4j_client
 from app.models.schemas import PlanetCreate, MoonCreate, KnowledgeRecordCreate, KnowledgeRecordUpdate
 
@@ -32,8 +32,9 @@ class Neo4jService:
         OPTIONAL MATCH (record)-[:HAS_QUESTION]->(question:Question)
         OPTIONAL MATCH (moon)-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
         OPTIONAL MATCH (planet)-[:HAS_TERM]->(term:Term)
+        OPTIONAL MATCH (profile)-[:HAS_DAY]->(day:StudyDay)
         WITH profile, collect(DISTINCT planet) + collect(DISTINCT moon) + collect(DISTINCT record) + collect(DISTINCT log)
-             + collect(DISTINCT question) + collect(DISTINCT term) AS nodes
+             + collect(DISTINCT question) + collect(DISTINCT term) + collect(DISTINCT day) AS nodes
         FOREACH (node IN nodes | DETACH DELETE node)
         DETACH DELETE profile
         RETURN count(profile) AS deleted
@@ -317,12 +318,13 @@ class Neo4jService:
             "id": log_id, "moonId": moon_id, "question": question, "userAnswer": user_answer,
             "aiFeedback": feedback, "masteryScore": score, "date": reviewed_at.isoformat(),
             "reviewStage": review_stage, "interval": interval, "easeFactor": ease_factor,
-            "nextReviewDate": (reviewed_at + timedelta(days=interval)).date().isoformat(),
+            "nextReviewDate": schedule["nextReviewDate"],
+            "understandingLevel": blend_understanding(record.get("understandingLevel"), score),
         }
         query = """
         MATCH (m:Moon {id: $moonId})-[:HAS_RECORD]->(r:KnowledgeRecord {id: $recordId})
         SET r.reviewStage = $reviewStage, r.interval = $interval, r.easeFactor = $easeFactor,
-            r.nextReviewDate = $nextReviewDate, r.updatedAt = $date
+            r.nextReviewDate = $nextReviewDate, r.understandingLevel = $understandingLevel, r.updatedAt = $date
         CREATE (log:EncounterLog {
             id: $id, moonId: $moonId, question: $question, userAnswer: $userAnswer,
             aiFeedback: $aiFeedback, masteryScore: $masteryScore, date: $date

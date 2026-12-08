@@ -84,8 +84,10 @@ class AIErrorTests(unittest.TestCase):
         payload = missions.MissionEvaluationRequest(recordId='target', moonId='moon', question='question', userAnswer='answer')
         with patch.object(missions.neo4j_service, 'get_record_for_moon', return_value={'id': 'target', 'title': 'topic', 'content': 'source'}) as lookup, \
              patch.object(missions, 'evaluate_feynman_answer', return_value={'score': 4, 'feedback': 'good'}), \
-             patch.object(missions.neo4j_service, 'create_encounter_log_and_update_srs', return_value={'id': 'log'}) as create_log:
+             patch.object(missions.neo4j_service, 'create_encounter_log_and_update_srs', return_value={'id': 'log'}) as create_log, \
+             patch.object(missions.practice_service, 'log_study') as log_study:
             missions.evaluate_mission(payload, x_profile_id='profile')
+            log_study.assert_called_once_with('profile', items=1, correct=1)
             lookup.assert_called_once_with('profile', 'moon', 'target')
             self.assertEqual(create_log.call_args.kwargs['record_id'], 'target')
 

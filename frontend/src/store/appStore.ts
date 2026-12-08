@@ -73,6 +73,10 @@ export interface Term {
 export type TermDraft = { term: string; definition: string; example?: string; moonId?: string | null; sourceRecordId?: string | null };
 export type FlashGrade = 'again' | 'hard' | 'good' | 'easy';
 
+/** One local calendar day of study (practice items, calls, recalls). */
+export interface StudyDay { date: string; items: number; correct: number; sessions: number; seconds: number }
+export interface StudyStats { today: string; days: StudyDay[]; streak: number; todayItems: number }
+
 /** What a practice session draws from. */
 export type PracticeScope =
   | { kind: 'today' }
@@ -135,6 +139,9 @@ interface AppState {
   /** AI suggestions from a record; nothing is saved until addTerm. */
   extractTerms: (recordId: string) => Promise<TermDraft[]>;
 
+  studyStats: StudyStats | null;
+  fetchStudyStats: () => Promise<void>;
+
   practiceScope: PracticeScope | null;
   openPractice: (scope: PracticeScope) => void;
   closePractice: () => void;
@@ -175,7 +182,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectProfile: (profile) => {
     localStorage.setItem('cosmos_username', profile.name);
     localStorage.setItem('cosmos_profile_id', profile.id);
-    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
+    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], studyStats: null, practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
   },
   renameProfile: async (name) => {
     const profileId = get().profileId;
@@ -192,7 +199,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Clear the name too, or loadProfiles would pick this profile again automatically.
     localStorage.removeItem('cosmos_profile_id');
     localStorage.removeItem('cosmos_username');
-    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
+    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], studyStats: null, practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
   },
   resetUniverse: async () => {
     const profileId = get().profileId;
@@ -411,6 +418,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     const data = await readApiResponse<unknown>(res, '용어를 뽑지 못했습니다. LM Studio 서버를 확인해 주세요.');
     if (!Array.isArray(data)) throw new ApiRequestError('AI가 용어 목록을 올바르게 보내지 않았습니다.');
     return data as TermDraft[];
+  },
+
+  studyStats: null,
+  fetchStudyStats: async () => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/practice/stats?days=140`, { headers: { 'X-Profile-Id': profileId } });
+      const stats = await readApiResponse<StudyStats>(res, '학습 기록을 불러오지 못했습니다.');
+      if (get().profileId === profileId) set({ studyStats: stats });
+    } catch (error) {
+      console.error(error);
+    }
   },
 
   practiceScope: null,

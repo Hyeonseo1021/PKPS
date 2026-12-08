@@ -3,6 +3,9 @@ import { useAppStore } from '../../store/appStore';
 import { getReviewDueType } from '../../utils/reviewSchedule';
 import { isTermDue } from '../../utils/practice';
 import { isMemo } from '../../utils/records';
+import { buildHeatmap } from '../../utils/studyHeatmap';
+
+const HEAT = ['bg-white/[0.05]', 'bg-hologram-cyan/25', 'bg-hologram-cyan/45', 'bg-hologram-cyan/70', 'bg-hologram-cyan'];
 
 /** Sidebar: today's review at a glance. Practising itself happens in the practice screen. */
 export const DailyTaskPanel = () => {
@@ -12,12 +15,20 @@ export const DailyTaskPanel = () => {
   const openPractice = useAppStore(s => s.openPractice);
   const isSidebarOpen = useAppStore(s => s.isSidebarOpen);
   const dataLoadError = useAppStore(s => s.planetsLoadError || s.recordsLoadError);
+  const studyStats = useAppStore(s => s.studyStats);
+  const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (isSidebarOpen) void fetchStudyStats();
+  }, [isSidebarOpen, fetchStudyStats]);
+
+  const heatmap = studyStats ? buildHeatmap(studyStats.days, studyStats.today, 20) : [];
 
   const notes = knowledgeRecords.filter(record => !isMemo(record));
   const dueRecords = notes.filter(record => getReviewDueType(record, now) !== null)
@@ -50,6 +61,34 @@ export const DailyTaskPanel = () => {
               </button>
               <p className="mt-2 text-center text-xs text-white/35">태양을 눌러도 열려요</p>
             </>
+          )}
+        </section>
+
+        <section>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm text-white/50">학습 기록</h2>
+            {studyStats && (
+              <p className="text-sm text-white/60">
+                {studyStats.streak > 0 ? `${studyStats.streak}일 연속` : '오늘 시작해 보세요'} · 오늘 {studyStats.todayItems}문제
+              </p>
+            )}
+          </div>
+          {studyStats ? (
+            <div className="mt-3 flex gap-[3px]" role="img" aria-label={`최근 20주 학습 기록, ${studyStats.streak}일 연속`}>
+              {heatmap.map(week => (
+                <div key={week[0].date} className="flex flex-col gap-[3px]">
+                  {week.map(cell => (
+                    <span
+                      key={cell.date}
+                      title={`${cell.date} · ${cell.items}문제`}
+                      className={`h-[15px] w-[15px] rounded-[3px] ${cell.future ? 'opacity-0' : HEAT[cell.level]}`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-white/40">학습 기록을 불러오는 중…</p>
           )}
         </section>
 

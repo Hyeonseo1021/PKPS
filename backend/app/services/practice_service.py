@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from app.core.languages import normalize_language
 from app.db.neo4j_client import neo4j_client
-from app.services.srs import next_review
+from app.services.srs import blend_understanding, local_today, next_review
 
 OWNED_PLANET = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planetId})"
 OWNED_TERM = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet)-[:HAS_TERM]->(t:Term {id: $id})"
@@ -80,6 +80,7 @@ class PracticeService:
             return None
         schedule = next_review(record.get("reviewStage"), record.get("interval"), record.get("easeFactor"), score)
         data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate")}
+        data["understandingLevel"] = blend_understanding(record.get("understandingLevel"), score)
         query = f"MATCH {OWNED_RECORD} SET r += $data, r.updatedAt = $now RETURN r"
         with neo4j_client.get_session() as session:
             row = session.run(query, profileId=profile_id, recordId=record_id, data=data, now=schedule["reviewedAt"]).single()
@@ -114,6 +115,43 @@ class PracticeService:
         """
         with neo4j_client.get_session() as session:
             return [self._question(row) for row in session.run(query, profileId=profile_id, recordId=record_id, items=items)]
+
+    # --- study history: one StudyDay per local calendar day ---
+    def log_study(self, profile_id: str, items: int, correct: int, seconds: int = 0, sessions: int = 1, day: str | None = None):
+        query = """
+        MATCH (profile:Profile {id: $profileId})
+        MERGE (profile)-[:HAS_DAY]->(d:StudyDay {date: $date})
+        ON CREATE SET d.items = 0, d.correct = 0, d.sessions = 0, d.seconds = 0
+        SET d.items = d.items + $items, d.correct = d.correct + $correct,
+            d.sessions = d.sessions + $sessions, d.seconds = d.seconds + $seconds
+        RETURN d
+        """
+        with neo4j_client.get_session() as session:
+            row = session.run(query, profileId=profile_id, date=day or local_today(), items=max(0, items),
+                              correct=max(0, min(correct, items)), sessions=max(0, sessions), seconds=max(0, seconds)).single()
+            return dict(row["d"]) if row else None
+
+    def study_days(self, profile_id: str, since: str) -> list[dict]:
+        query = """
+        MATCH (:Profile {id: $profileId})-[:HAS_DAY]->(d:StudyDay)
+        WHERE d.date >= $since
+        RETURN d ORDER BY d.date
+        """
+        with neo4j_client.get_session() as session:
+            return [dict(row["d"]) for row in session.run(query, profileId=profile_id, since=since)]
+
+
+def study_streak(dates: set[str], today: str) -> int:
+    """Consecutive study days ending today (or yesterday, if today hasn't started yet)."""
+    from datetime import date, timedelta
+    day = date.fromisoformat(today)
+    if today not in dates:
+        day -= timedelta(days=1)
+    streak = 0
+    while day.isoformat() in dates:
+        streak += 1
+        day -= timedelta(days=1)
+    return streak
 
 
 practice_service = PracticeService()

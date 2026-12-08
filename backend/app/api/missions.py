@@ -7,6 +7,7 @@ from app.core.languages import normalize_language
 from app.models.schemas import BlankSheetEvaluationRequest, EncounterLog, MissionEvaluationRequest
 from app.services.ai_service import evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question
 from app.services.neo4j_service import neo4j_service
+from app.services.practice_service import practice_service
 
 router = APIRouter()
 
@@ -42,6 +43,7 @@ def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Head
     )
     if not log:
         raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
+    practice_service.log_study(x_profile_id, items=1, correct=int(evaluation["score"] >= 3))
     return log
 
 
@@ -63,4 +65,11 @@ def evaluate_blank_sheet_mission(payload: BlankSheetEvaluationRequest, x_profile
 
     topic_name = record.get("title", "Unknown Topic")
     content = record.get("content") or record.get("summary") or topic_name
-    return evaluate_blank_sheet(topic_name, content, payload.userAnswer)
+    result = evaluate_blank_sheet(topic_name, content, payload.userAnswer)
+    # Recall counts like a review: share of key ideas remembered -> score 1-5.
+    remembered, missed = len(result["remembered"]), len(result["missed"])
+    if remembered + missed:
+        score = 1 + round(4 * remembered / (remembered + missed))
+        practice_service.apply_record_result(x_profile_id, record["id"], score)
+        practice_service.log_study(x_profile_id, items=1, correct=int(score >= 3))
+    return result

@@ -22,6 +22,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
   const returnToMainScreen = useAppStore(s => s.returnToMainScreen);
   const profileId = useAppStore(s => s.profileId);
   const fetchRecords = useAppStore(s => s.fetchRecords);
+  const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
 
   const [status, setStatus] = useState<'connecting' | 'questioning' | 'answering' | 'evaluating' | 'finished' | 'error'>(activeMoonId ? 'connecting' : 'error');
   const [question, setQuestion] = useState('');
@@ -115,7 +116,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
       }
       setFeedback(data.aiFeedback);
       setScore(data.masteryScore);
-      await fetchRecords();
+      await Promise.all([fetchRecords(), fetchStudyStats()]);
       setStatus('finished');
     } catch (e) {
       console.error(e);

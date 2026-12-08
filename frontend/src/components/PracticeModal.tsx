@@ -40,6 +40,8 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const profileId = useAppStore(s => s.profileId);
   const reviewTerm = useAppStore(s => s.reviewTerm);
   const fetchRecords = useAppStore(s => s.fetchRecords);
+  const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
+  const startedAt = useRef(0);
   const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
   const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
   const setAlienEncounterMoonId = useAppStore(s => s.setAlienEncounterMoonId);
@@ -135,6 +137,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     setItems(built);
     setIndex(0);
     setResults([]);
+    startedAt.current = Date.now();
     setPhase('running');
   };
 
@@ -182,7 +185,17 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
         });
         await readApiResponse(res, '복습 일정을 저장하지 못했습니다.');
       }
-      await fetchRecords();
+      const sessionRes = await fetch(`${API_BASE}/practice/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
+        body: JSON.stringify({
+          total: all.length,
+          correct: all.filter(r => r.correct).length,
+          seconds: Math.min(86_400, Math.round((Date.now() - startedAt.current) / 1000)),
+        }),
+      });
+      await readApiResponse(sessionRes, '학습 기록을 저장하지 못했습니다.');
+      await Promise.all([fetchRecords(), fetchStudyStats()]);
     } catch (cause) {
       setNotice(requestErrorMessage(cause, '복습 일정 일부를 저장하지 못했습니다.'));
     } finally {
@@ -195,6 +208,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     setItems(shuffle(wrong));
     setIndex(0);
     setResults([]);
+    startedAt.current = Date.now();
     setPhase('running');
   };
 
@@ -267,7 +281,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
           <div className="mx-auto w-full max-w-[48rem] px-10 pt-20 pb-20 text-center">
             <p className="text-white/50">끝났어요</p>
             <p className="note-serif mt-3 text-6xl text-white">{results.filter(r => r.correct).length} / {results.length}</p>
-            <p className="mt-4 text-white/60">결과에 맞춰 기록과 카드의 다음 복습 날짜를 옮겼어요.</p>
+            <p className="mt-4 text-white/60">결과에 맞춰 기록의 이해도와 다음 복습 날짜를 바꾸고, 오늘 학습 기록에 더했어요.</p>
             {notice && <p className="mt-4 text-sm text-white/50">{notice}</p>}
             <div className="mt-10 flex justify-center gap-3">
               {results.some(r => !r.correct) && (

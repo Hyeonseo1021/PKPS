@@ -541,6 +541,7 @@ export const KnowledgeRecordModal = () => {
                   className="note-range mt-4 w-full"
                 />
                 <p className="mt-3 text-sm text-white/50">{understandingLabel(understandingLevel)}</p>
+                <p className="mt-2 text-xs leading-5 text-white/35">연습하거나 외계인과 통화하면 결과에 따라 저절로 조금씩 바뀌어요.</p>
               </section>
             </aside>
           </div>

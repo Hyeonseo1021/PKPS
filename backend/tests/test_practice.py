@@ -106,3 +106,39 @@ class PracticeApiTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class StudyHistoryTests(unittest.TestCase):
+    def test_understanding_moves_toward_the_score(self):
+        from app.services.srs import blend_understanding
+        self.assertEqual(blend_understanding(50, 5), 65)
+        self.assertEqual(blend_understanding(50, 1), 35)
+        self.assertEqual(blend_understanding(None, 3), 50)
+        self.assertEqual(blend_understanding(100, 5), 100)
+
+    def test_streak_counts_back_from_today_or_yesterday(self):
+        from app.services.practice_service import study_streak
+        days = {'2026-12-06', '2026-12-07', '2026-12-08'}
+        self.assertEqual(study_streak(days, '2026-12-08'), 3)
+        self.assertEqual(study_streak(days, '2026-12-09'), 3)
+        self.assertEqual(study_streak(days, '2026-12-10'), 0)
+        self.assertEqual(study_streak(set(), '2026-12-08'), 0)
+
+    def test_blank_sheet_recall_updates_the_record_and_history(self):
+        from app.api import missions
+        payload = missions.BlankSheetEvaluationRequest(moonId='m', recordId='r', userAnswer='a')
+        with patch.object(missions.neo4j_service, 'get_record_for_moon', return_value={'id': 'r', 'title': 't', 'content': 'c'}), \
+             patch.object(missions, 'evaluate_blank_sheet', return_value={'remembered': ['a', 'b', 'c'], 'missed': ['d']}), \
+             patch.object(missions.practice_service, 'apply_record_result') as apply, \
+             patch.object(missions.practice_service, 'log_study') as log:
+            missions.evaluate_blank_sheet_mission(payload, x_profile_id='p')
+        apply.assert_called_once_with('p', 'r', 4)
+        log.assert_called_once_with('p', items=1, correct=1)
+
+    def test_stats_report_streak_and_today(self):
+        rows = [{'date': '2026-12-07', 'items': 5}, {'date': '2026-12-08', 'items': 3}]
+        with patch.object(practice, 'local_today', return_value='2026-12-08'), \
+             patch.object(practice.practice_service, 'study_days', return_value=rows) as days:
+            stats = practice.get_stats(days=7, x_profile_id='p')
+        days.assert_called_once_with('p', '2026-12-02')
+        self.assertEqual((stats['streak'], stats['todayItems']), (2, 3))

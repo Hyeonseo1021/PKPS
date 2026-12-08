@@ -11,6 +11,8 @@ const DailyDiaryContent = () => {
   const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
   const selectedMoonId = useAppStore(s => s.selectedMoonId);
   const profileId = useAppStore(s => s.profileId);
+  const fetchRecords = useAppStore(s => s.fetchRecords);
+  const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
   const planets = useAppStore(s => s.planets);
   const records = useAppStore(s => s.knowledgeRecords);
   const dataLoadError = useAppStore(s => s.planetsLoadError || s.recordsLoadError);
@@ -89,6 +91,8 @@ const DailyDiaryContent = () => {
         throw new ApiRequestError('AI 분석 결과가 올바르지 않습니다. 다시 시도해 주세요.');
       }
       setFeedback({ remembered, missed });
+      // The backend counted this recall toward the record's understanding and today's history.
+      void Promise.all([fetchRecords(), fetchStudyStats()]);
       setStatus('results');
     } catch (e) {
       console.error(e);
@@ -96,7 +100,7 @@ const DailyDiaryContent = () => {
       setErrorPhase('evaluate');
       setStatus('error');
     }
-  }, [moonId, recordId, profileId, text, setErrorMessage, setStatus, setFeedback, setErrorPhase]);
+  }, [moonId, recordId, profileId, text, setErrorMessage, setStatus, setFeedback, setErrorPhase, fetchRecords, fetchStudyStats]);
 
   useEffect(() => {
     if (status !== 'writing') return;
