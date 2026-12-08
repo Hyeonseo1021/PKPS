@@ -1,8 +1,9 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { AddSubjectModal } from './AddSubjectModal';
 import { DailyDiary } from './DailyDiary';
 import { SettingsModal } from './SettingsModal';
+import { SearchPalette } from './SearchPalette';
 
 export const HUD = ({ children }: { children: ReactNode }) => {
   const addPlanet = useAppStore(s => s.addPlanet);
@@ -17,6 +18,20 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const [showSettings, setShowSettings] = useState(false);
 
   const practiceScope = useAppStore(s => s.practiceScope);
+  const setSearchOpen = useAppStore(s => s.setSearchOpen);
+  const inCall = Boolean(alienEncounterPlanetId || alienEncounterMoonId);
+
+  // Ctrl+K (Cmd+K on Mac) opens search from anywhere except during an alien call.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !inCall) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inCall, setSearchOpen]);
   const isOverlayOpen = Boolean(selectedPlanetId || selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope);
   const hudOpacity = isOverlayOpen ? 'opacity-0 pointer-events-none' : 'opacity-100';
 
@@ -58,6 +73,13 @@ export const HUD = ({ children }: { children: ReactNode }) => {
         {/* 2. TOP RIGHT: 설정 (창 최소화·닫기는 맨 위 오른쪽의 기본 창 버튼) */}
         <div className={`absolute top-14 right-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`} style={{ WebkitAppRegion: 'no-drag' } as any}>
           <button
+            onClick={() => setSearchOpen(true)}
+            className="h-12 px-5 flex items-center gap-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/70 hover:text-white hover:border-white/25 transition-all duration-300"
+          >
+            검색
+            <kbd className="rounded-md border border-white/10 px-1.5 text-xs text-white/40">Ctrl K</kbd>
+          </button>
+          <button
             onClick={() => setShowSettings(true)}
             className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/70 hover:text-white hover:border-white/25 transition-all duration-300"
           >
@@ -92,6 +114,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
       )}
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      <SearchPalette />
 
       <DailyDiary />
     </div>

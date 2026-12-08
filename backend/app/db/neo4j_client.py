@@ -44,6 +44,12 @@ class Neo4jClient:
             "CREATE CONSTRAINT question_id_unique IF NOT EXISTS FOR (q:Question) REQUIRE q.id IS UNIQUE",
             "CREATE INDEX record_moon_id IF NOT EXISTS FOR (r:KnowledgeRecord) ON (r.moonId)",
             "CREATE INDEX encounter_log_moon_id IF NOT EXISTS FOR (e:EncounterLog) ON (e.moonId)",
+            "CREATE CONSTRAINT record_embedding_unique IF NOT EXISTS FOR (e:RecordEmbedding) REQUIRE e.recordId IS UNIQUE",
+            # The CJK analyzer splits Korean/Japanese/Chinese into bigrams, so part of a word still matches.
+            "CREATE FULLTEXT INDEX record_text IF NOT EXISTS FOR (r:KnowledgeRecord) ON EACH [r.title, r.summary, r.content]"
+            " OPTIONS {indexConfig: {`fulltext.analyzer`: 'cjk'}}",
+            "CREATE FULLTEXT INDEX term_text IF NOT EXISTS FOR (t:Term) ON EACH [t.term, t.definition, t.example]"
+            " OPTIONS {indexConfig: {`fulltext.analyzer`: 'cjk'}}",
         )
         with driver.session() as session:
             for statement in statements:

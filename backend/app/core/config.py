@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     LM_STUDIO_URL: str = "http://localhost:1234/v1/chat/completions"
     LM_MODEL_NAME: str = "local-model"
     LM_MAX_TOKENS: int = Field(default=2048, ge=256, le=8192)
+    # Embedding model for "related records" and meaning search. Empty: the first multilingual
+    # embedding model found in LM Studio (English-only ones such as nomic do not understand Korean).
+    # With none, search and related records match words only.
+    LM_EMBEDDING_MODEL: str = ""
 
     # Speech-to-text (faster-whisper). "small" balances accuracy and speed on CPU;
     # use "medium" or "large-v3" with a GPU (WHISPER_DEVICE=cuda) for better accuracy.

@@ -146,6 +146,12 @@ interface AppState {
   openPractice: (scope: PracticeScope) => void;
   closePractice: () => void;
 
+  /** A record opened from search or "related records"; the notebook shows it once per request. */
+  recordRequest: { id: string; nonce: number } | null;
+  openRecord: (target: { id: string; moonId: string; planetId: string }) => void;
+  isSearchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
+
   knowledgeRecords: KnowledgeRecord[];
   recordsLoadError: boolean;
   fetchRecords: () => Promise<void>;
@@ -436,6 +442,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   practiceScope: null,
   openPractice: (scope) => set({ practiceScope: scope, isSidebarOpen: false }),
   closePractice: () => set({ practiceScope: null }),
+
+  recordRequest: null,
+  openRecord: ({ id, moonId, planetId }) => set(state => ({
+    selectedPlanetId: planetId,
+    selectedMoonId: moonId,
+    recordRequest: { id, nonce: (state.recordRequest?.nonce ?? 0) + 1 },
+    isSidebarOpen: false,
+    isDiaryOpen: false,
+    practiceScope: null,
+    isSearchOpen: false,
+  })),
+  isSearchOpen: false,
+  setSearchOpen: (open) => set({ isSearchOpen: open }),
 
   addKnowledgeRecord: async (record) => {
     const profileId = get().profileId;

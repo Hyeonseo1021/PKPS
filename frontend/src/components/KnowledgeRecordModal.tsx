@@ -8,6 +8,7 @@ import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { getReviewDueType } from '../utils/reviewSchedule';
 import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { RelatedRecords } from './RelatedRecords';
 
 // --- 드로잉 패드 모달 컴포넌트 ---
 const DrawingPadModal = ({ onInsert, onCancel }: { onInsert: (dataUrl: string) => void, onCancel: () => void }) => {
@@ -117,6 +118,15 @@ export const KnowledgeRecordModal = () => {
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  // Opening a record from search or "related records" selects it here once.
+  const recordRequest = useAppStore(s => s.recordRequest);
+  const [handledRequest, setHandledRequest] = useState(0);
+  if (recordRequest && recordRequest.nonce !== handledRequest) {
+    setHandledRequest(recordRequest.nonce);
+    setSelectedRecordId(recordRequest.id);
+    setIsAddingNew(false);
+    setIsEditing(false);
+  }
 
   const [showEditMoon, setShowEditMoon] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -606,6 +616,7 @@ export const KnowledgeRecordModal = () => {
                     : <span className="text-white/35">없음</span>}
                 </div>
               </section>
+              <RelatedRecords key={`${selectedRecord.id}:${selectedRecord.updatedAt ?? ''}`} recordId={selectedRecord.id} />
             </aside>
           </div>
         ) : (
