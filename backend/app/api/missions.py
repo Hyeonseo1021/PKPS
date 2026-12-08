@@ -5,7 +5,7 @@ from fastapi import APIRouter, Header, HTTPException, Query
 
 from app.core.languages import normalize_language
 from app.models.schemas import BlankSheetEvaluationRequest, EncounterLog, MissionEvaluationRequest
-from app.services.ai_service import evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question
+from app.services.ai_service import evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question, generate_follow_up
 from app.services.neo4j_service import neo4j_service
 from app.services.practice_service import practice_service
 
@@ -26,6 +26,26 @@ def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), record_
     return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question, "language": language}
 
 
+MAX_FOLLOW_UPS = 2
+
+
+@router.post("/followup")
+def follow_up(payload: MissionEvaluationRequest, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    """The alien's next question about a gap in the answer, or null when it is satisfied (at most 2)."""
+    if len(payload.followUps) >= MAX_FOLLOW_UPS:
+        return {"followUp": None}
+    record = (neo4j_service.get_record_for_moon(x_profile_id, payload.moonId, payload.recordId)
+              if payload.recordId else neo4j_service.get_record_by_moon_id(x_profile_id, payload.moonId))
+    if not record:
+        raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
+    question = generate_follow_up(
+        record.get("title", ""), record.get("content") or record.get("summary") or "",
+        payload.question, payload.userAnswer, [t.model_dump() for t in payload.followUps],
+        normalize_language(record.get("planetLanguage")),
+    )
+    return {"followUp": question}
+
+
 @router.post("/evaluate", response_model=EncounterLog)
 def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
     record = (neo4j_service.get_record_for_moon(x_profile_id, payload.moonId, payload.recordId)
@@ -35,11 +55,14 @@ def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Head
 
     topic_name = record.get("title", "Unknown Topic")
     content = record.get("content") or record.get("summary") or topic_name
+    follow_ups = [turn.model_dump() for turn in payload.followUps]
     evaluation = evaluate_feynman_answer(topic_name, content, payload.question, payload.userAnswer,
-                                         normalize_language(record.get("planetLanguage")))
+                                         normalize_language(record.get("planetLanguage")), follow_ups)
+    # The log keeps the whole call so it can be reread later.
+    full_answer = payload.userAnswer + "".join(f"\n\n[꼬리 질문] {t['question']}\n{t['answer']}" for t in follow_ups)
     log = neo4j_service.create_encounter_log_and_update_srs(
         record_id=record["id"], moon_id=payload.moonId, question=payload.question,
-        user_answer=payload.userAnswer, feedback=evaluation["feedback"], score=evaluation["score"],
+        user_answer=full_answer, feedback=evaluation["feedback"], score=evaluation["score"],
     )
     if not log:
         raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")

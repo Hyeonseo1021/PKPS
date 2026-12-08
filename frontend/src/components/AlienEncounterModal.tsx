@@ -4,6 +4,10 @@ import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/
 import { HologramAlien } from './HologramAlien';
 import { getStudyLanguage } from '../utils/languages';
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
+import { speakingFeedback, type SpeakingFeedback } from '../utils/speakingFeedback';
+
+interface CallTurn { question: string; answer: string }
+const MAX_FOLLOW_UPS = 2;
 
 export const AlienEncounterModal = () => {
   const alienEncounterPlanetId = useAppStore(s => s.alienEncounterPlanetId);
@@ -34,12 +38,19 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
   const [errorPhase, setErrorPhase] = useState<'question' | 'evaluation'>('question');
   const [retryCount, setRetryCount] = useState(0);
   const evaluationInFlight = useRef(false);
+  // The whole call: the first question and answer, then each follow-up exchange.
+  const firstTurn = useRef<CallTurn | null>(null);
+  const [followUps, setFollowUps] = useState<CallTurn[]>([]);
+  const [inFollowUp, setInFollowUp] = useState(false);
+  const spokenAnswers = useRef<Transcription[]>([]);
+  const [speech, setSpeech] = useState<SpeakingFeedback | null>(null);
 
   // The planet's language decides what the alien speaks and what Whisper listens for.
   const studyLanguage = getStudyLanguage(planet.language);
   const { speak, stop: stopSpeaking, speaking } = useAlienVoice(studyLanguage.speechTag);
   const spokenQuestion = useRef('');
   const handleTranscribed = useCallback((result: Transcription) => {
+    spokenAnswers.current.push(result);
     setUserAnswer(previous => (previous.trim() ? `${previous.trimEnd()} ${result.text}` : result.text));
     setStatus(current => (current === 'questioning' ? 'answering' : current));
   }, []);
@@ -100,22 +111,26 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
     }
   }, [activeMoonId, requestedRecordId, profileId, retryCount]);
 
-  const handleSubmit = async () => {
-    if (!userAnswer.trim() || !activeMoonId || !recordId || evaluationInFlight.current || recorder.state !== 'idle') return;
-    evaluationInFlight.current = true;
+  const post = async <T,>(path: string, turns: CallTurn[], fallback: string) => {
+    const first = firstTurn.current!;
+    const res = await fetch(`http://localhost:8001/api/missions/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
+      body: JSON.stringify({ moonId: activeMoonId, recordId, question: first.question, userAnswer: first.answer, followUps: turns }),
+    });
+    return readApiResponse<T>(res, fallback);
+  };
+
+  const evaluateCall = async (turns: CallTurn[]) => {
     setStatus('evaluating');
     try {
-      const res = await fetch('http://localhost:8001/api/missions/evaluate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
-        body: JSON.stringify({ moonId: activeMoonId, recordId, question, userAnswer })
-      });
-      const data = await readApiResponse<{ aiFeedback?: unknown; masteryScore?: unknown }>(res, '평가 결과를 가져오지 못했습니다. 다시 시도해 주세요.');
+      const data = await post<{ aiFeedback?: unknown; masteryScore?: unknown }>('evaluate', turns, '평가 결과를 가져오지 못했습니다. 다시 시도해 주세요.');
       if (typeof data.aiFeedback !== 'string' || !data.aiFeedback.trim() || typeof data.masteryScore !== 'number' || data.masteryScore < 1 || data.masteryScore > 5) {
         throw new ApiRequestError('AI 평가 결과가 올바르지 않습니다. 다시 시도해 주세요.');
       }
       setFeedback(data.aiFeedback);
       setScore(data.masteryScore);
+      setSpeech(speakingFeedback(spokenAnswers.current, studyLanguage.code));
       await Promise.all([fetchRecords(), fetchStudyStats()]);
       setStatus('finished');
     } catch (e) {
@@ -123,6 +138,48 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
       setErrorMessage(requestErrorMessage(e, '평가 중 오류가 발생했습니다. 백엔드와 AI 서버 연결을 확인해 주세요.'));
       setErrorPhase('evaluation');
       setStatus('error');
+    }
+  };
+
+  const handleSubmit = async () => {
+    const answer = userAnswer.trim();
+    if (!answer || !activeMoonId || !recordId || evaluationInFlight.current || recorder.state !== 'idle') return;
+    evaluationInFlight.current = true;
+    stopSpeaking();
+    let turns = followUps;
+    if (!firstTurn.current) firstTurn.current = { question, answer };
+    else turns = [...followUps, { question, answer }];
+    setFollowUps(turns);
+    setStatus('evaluating');
+    try {
+      // The alien may ask about a gap in the explanation before grading. A failed follow-up just skips to grading.
+      let next: string | null = null;
+      if (turns.length < MAX_FOLLOW_UPS) {
+        try {
+          const data = await post<{ followUp?: unknown }>('followup', turns, '꼬리 질문을 만들지 못했습니다.');
+          if (typeof data.followUp === 'string' && data.followUp.trim()) next = data.followUp.trim();
+        } catch (e) {
+          console.warn('follow-up skipped', e);
+        }
+      }
+      if (next) {
+        setInFollowUp(true);
+        setQuestion(next);
+        setUserAnswer('');
+        setStatus('questioning');
+      } else {
+        await evaluateCall(turns);
+      }
+    } finally {
+      evaluationInFlight.current = false;
+    }
+  };
+
+  const retryEvaluation = async () => {
+    if (evaluationInFlight.current) return;
+    evaluationInFlight.current = true;
+    try {
+      await evaluateCall(followUps);
     } finally {
       evaluationInFlight.current = false;
     }
@@ -195,12 +252,17 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
               <div className="flex items-center gap-3 mb-5">
                 <div className="w-2 h-2 rounded-full bg-hologram-cyan shadow-[0_0_8px_var(--accent)] animate-pulse" />
                 <p className="text-white/40 text-xs tracking-[0.2em] font-medium uppercase">NATIVE TRANSMISSION</p>
+                {inFollowUp && (status === 'questioning' || status === 'answering') && (
+                  <span className="ml-auto rounded-full border border-hologram-blue/30 bg-hologram-blue/10 px-4 py-1 text-xs font-medium text-hologram-blue">
+                    꼬리 질문 {followUps.length + 1} / {MAX_FOLLOW_UPS}
+                  </span>
+                )}
               </div>
 
               <p role={status === 'error' ? 'alert' : undefined} className="text-white/90 text-2xl font-light tracking-wide leading-relaxed">
                 {status === 'connecting' && "AI가 학습 기록을 읽고 질문을 만들고 있습니다..."}
                 {(status === 'questioning' || status === 'answering') && question}
-                {status === 'evaluating' && "답변을 분석 중입니다..."}
+                {status === 'evaluating' && "답변을 듣고 생각하는 중입니다..."}
                 {status === 'finished' && feedback}
                 {status === 'error' && errorMessage}
               </p>
@@ -223,8 +285,11 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                     <span className="text-white/30">|</span>
                     <span className="text-lg text-white">{score} <span className="text-hologram-cyan/50 text-sm">/ 5</span></span>
                   </div>
+                  {followUps.length > 0 && <span className="ml-4 text-sm text-white/40">꼬리 질문 {followUps.length}개까지 함께 평가했습니다</span>}
                 </div>
               )}
+
+              {status === 'finished' && speech && <SpeakingPanel feedback={speech} />}
             </div>
           </div>
 
@@ -276,7 +341,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
           {status === 'error' && activeMoonId && (
             <div className="pointer-events-auto mt-4">
               <button
-                onClick={() => errorPhase === 'question' ? retryQuestion() : void handleSubmit()}
+                onClick={() => errorPhase === 'question' ? retryQuestion() : void retryEvaluation()}
                 className="px-12 py-4 rounded-full border border-danger/50 bg-danger/10 text-danger hover:bg-danger/20 tracking-[0.2em] text-sm font-bold"
               >
                 다시 시도
@@ -298,5 +363,30 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
         </div>
       </div>
     </div>
+  );
+};
+
+const PACE_LABEL = { slow: '조금 느림', good: '적당함', fast: '조금 빠름' } as const;
+
+const SpeakingPanel = ({ feedback }: { feedback: SpeakingFeedback }) => {
+  const fillerText = feedback.fillers.slice(0, 4).map(f => `${f.word} ${f.count}`).join(', ');
+  const items = [
+    { label: '말하기 속도', value: `${feedback.rate} ${feedback.rateUnit}`, note: PACE_LABEL[feedback.pace], warn: feedback.pace !== 'good' },
+    { label: '군말', value: `${feedback.fillerCount}회`, note: fillerText || '거의 없음', warn: feedback.fillerCount >= 4 },
+    { label: '긴 침묵', value: `${feedback.pauses}회`, note: `녹음 중 ${Math.round(feedback.silenceRatio * 100)}%가 침묵`, warn: feedback.pauses >= 3 || feedback.silenceRatio > 0.4 },
+  ];
+  return (
+    <section aria-label="말하기 피드백" className="mt-6 rounded-3xl border border-white/10 bg-black/30 p-6">
+      <p className="mb-4 text-sm font-medium text-white/50">말하기 피드백 · 실제로 말한 시간 {feedback.speakingSeconds}초</p>
+      <div className="grid grid-cols-3 gap-4">
+        {items.map(item => (
+          <div key={item.label} className="flex flex-col gap-1">
+            <span className="text-xs text-white/40">{item.label}</span>
+            <span className="text-xl text-white">{item.value}</span>
+            <span className={`text-sm ${item.warn ? 'text-warning' : 'text-success'}`}>{item.note}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 };

@@ -78,6 +78,12 @@ class SpeechServiceTests(unittest.TestCase):
         self.assertEqual(result['text'], 'Hello world.')
         self.assertEqual(result['speechDuration'], 5.0)
         self.assertEqual(model.kwargs['language'], 'en')
+        self.assertIn('Um', model.kwargs['initial_prompt'])
+        self.assertEqual(result['pauses'], 0)
+
+    def test_long_silences_between_segments_are_counted(self):
+        parts = [(0.0, 2.0, 'a'), (2.5, 4.0, 'b'), (6.0, 7.0, 'c'), (9.1, 9.5, 'd')]
+        self.assertEqual(speech_service.count_pauses(parts), 2)
 
 
     def test_gpu_load_failure_falls_back_to_cpu(self):

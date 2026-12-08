@@ -83,6 +83,25 @@ def _decode_audio(audio: bytes, sampling_rate: int = 16000):
     return np.concatenate(chunks, axis=1).reshape(-1).astype(np.float32) / 32768.0
 
 
+# Whisper tends to clean up hesitations. A prompt written with fillers makes it keep them,
+# which the speaking feedback needs to count them.
+FILLER_PROMPTS = {
+    "ko": "음, 어, 그, 그러니까, 이제, 뭐, 약간 이런 식으로 말하자면.",
+    "en": "Um, uh, like, you know, I mean, so, basically.",
+    "ja": "えーと、あの、まあ、なんか、その。",
+    "zh": "嗯，那个，就是，然后，这个。",
+    "es": "Eh, este, o sea, pues, bueno.",
+    "fr": "Euh, ben, genre, en fait, bon.",
+    "de": "Äh, ähm, also, halt, sozusagen.",
+}
+PAUSE_SECONDS = 1.5
+
+
+def count_pauses(parts: list[tuple[float, float, str]], threshold: float = PAUSE_SECONDS) -> int:
+    """Silences of at least `threshold` seconds between spoken segments."""
+    return sum(1 for (_, end, _), (start, _, _) in zip(parts, parts[1:]) if start - end >= threshold)
+
+
 def transcribe(audio: bytes, language: str | None) -> dict:
     """Transcribe recorded audio (webm/ogg/wav/mp3...) in the planet's language."""
     model = _get_model()
@@ -94,6 +113,7 @@ def transcribe(audio: bytes, language: str | None) -> dict:
             language=language,
             vad_filter=True,
             beam_size=5,
+            initial_prompt=FILLER_PROMPTS.get(language),
         )
         # segments is a lazy generator: decoding happens while iterating.
         parts = [(segment.start, segment.end, segment.text.strip()) for segment in segments]
@@ -108,4 +128,5 @@ def transcribe(audio: bytes, language: str | None) -> dict:
         # Recording length and the time actually spent speaking, for speaking feedback.
         "duration": round(float(info.duration), 2),
         "speechDuration": round(sum(end - start for start, end, _ in parts), 2),
+        "pauses": count_pauses(parts),
     }

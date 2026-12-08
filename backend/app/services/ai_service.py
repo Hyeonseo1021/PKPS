@@ -63,7 +63,39 @@ def generate_feynman_question(topic_name: str, content: str, language: str = DEF
         raise AIServiceError("AI 질문이 문장 중간에서 끊겼습니다. 다시 시도해 주세요.")
     return question
 
-def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer: str, language: str = DEFAULT_LANGUAGE) -> dict:
+def _conversation(question: str, answer: str, follow_ups: list[dict] | None) -> str:
+    lines = [f"외계인: {question}", f"지구인: {answer}"]
+    for turn in follow_ups or []:
+        lines += [f"외계인(꼬리 질문): {turn['question']}", f"지구인: {turn['answer']}"]
+    return "\n".join(lines)
+
+
+def generate_follow_up(topic_name: str, content: str, question: str, answer: str,
+                       follow_ups: list[dict] | None = None, language: str = DEFAULT_LANGUAGE) -> str | None:
+    """Asks about the weakest point of the learner's explanation, or returns None when it is complete."""
+    language = normalize_language(language)
+    name = language_name(language)
+    content = _plain_text(content)[:settings.MAX_AI_INPUT_CHARS]
+    style = "한국어 존댓말로" if language == DEFAULT_LANGUAGE else f"{name}로만, 말로 답하기 좋은 구어체로"
+    messages = [
+        {"role": "system", "content": (
+            "너는 지구인의 설명을 듣고 있는 호기심 많은 외계인 학자이다. 정답 기준 지식과 대화를 비교해, "
+            "지구인 설명에서 빠졌거나 모호하거나 틀린 핵심 하나만 골라 짧게 되물어라. "
+            f"질문은 {style} 한 문장으로 쓰고 물음표로 끝내라. 이미 물어본 것은 다시 묻지 마라. "
+            "설명이 이미 충분히 정확하고 빠진 핵심이 없으면 다른 말 없이 [DONE] 만 답하라."
+        )},
+        {"role": "user", "content": f"정답 기준 지식:\n[주제: {topic_name}]\n{content}\n\n지금까지의 대화:\n{_conversation(question, answer, follow_ups)}"},
+    ]
+    reply = _call_lm_studio(messages).strip()
+    if "[DONE]" in reply.upper() or not reply.endswith(("?", "？")):
+        return None
+    # Keep only the last sentence if the model added a preamble.
+    sentences = re.split(r"(?<=[.!。])\s+", reply)
+    return sentences[-1].strip()[:500]
+
+
+def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer: str, language: str = DEFAULT_LANGUAGE,
+                            follow_ups: list[dict] | None = None) -> dict:
     """
     Evaluates the user's answer based on the original content. For non-Korean planets
     the feedback also corrects grammar and expression in the study language.
@@ -71,6 +103,9 @@ def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer
     language = normalize_language(language)
     content = _plain_text(content)[:settings.MAX_AI_INPUT_CHARS]
     instruction = "이 답변이 정답 기준 지식을 논리적이고 정확하게 잘 설명했는지 1~5점 척도로 평가하고, 그 이유를 피드백해라."
+    if follow_ups:
+        instruction = ("꼬리 질문에 대한 답까지 대화 전체를 보고, 지구인이 정답 기준 지식을 논리적이고 정확하게 설명했는지 "
+                       "1~5점 척도로 평가하고, 잘한 점과 부족한 점을 피드백해라.")
     if language != DEFAULT_LANGUAGE:
         name = language_name(language)
         instruction += (
@@ -81,7 +116,11 @@ def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer
         )
     messages = [
         {"role": "system", "content": "너는 지식을 평가하는 외계인이다. 결과를 오직 다음 포맷으로만 반환하라. 다른 말은 절대 덧붙이지 마라.\n[SCORE: (1부터 5까지 숫자)]\n[FEEDBACK: (피드백 내용)]"},
-        {"role": "user", "content": f"정답 기준 지식:\n{content}\n\n외계인(너)의 질문:\n{question}\n\n지구인의 답변:\n{answer}\n\n{instruction}"}
+        {"role": "user", "content": (
+            f"정답 기준 지식:\n{content}\n\n대화:\n{_conversation(question, answer, follow_ups)}\n\n{instruction}"
+            if follow_ups else
+            f"정답 기준 지식:\n{content}\n\n외계인(너)의 질문:\n{question}\n\n지구인의 답변:\n{answer}\n\n{instruction}"
+        )}
     ]
 
     raw_response = _call_lm_studio(messages)

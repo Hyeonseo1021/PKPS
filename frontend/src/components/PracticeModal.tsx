@@ -27,6 +27,10 @@ const recordIdOf = (item: Item) =>
   item.kind === 'recall' ? item.record.id : item.kind === 'cloze' ? item.cloze.recordId : item.kind === 'quiz' ? item.question.recordId : null;
 
 /** Practice: one place for flashcards, fill-in-the-blank, quizzes and a mix, over any scope. */
+
+// Wall-clock time for session length, read only from event handlers.
+const clockNow = () => Date.now();
+
 export const PracticeModal = () => {
   const scope = useAppStore(s => s.practiceScope);
   return scope ? <PracticeContent key={JSON.stringify(scope)} scope={scope} /> : null;
@@ -137,7 +141,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     setItems(built);
     setIndex(0);
     setResults([]);
-    startedAt.current = Date.now();
+    startedAt.current = clockNow();
     setPhase('running');
   };
 
@@ -208,7 +212,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     setItems(shuffle(wrong));
     setIndex(0);
     setResults([]);
-    startedAt.current = Date.now();
+    startedAt.current = clockNow();
     setPhase('running');
   };
 

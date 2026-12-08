@@ -66,6 +66,8 @@ export interface Transcription {
   language: string;
   duration: number;
   speechDuration: number;
+  /** Silences of 1.5 s or more between phrases. */
+  pauses: number;
 }
 
 type RecorderState = 'idle' | 'recording' | 'transcribing';
@@ -114,6 +116,7 @@ export function useVoiceRecorder(language: string, onTranscribed: (result: Trans
         language: typeof data.language === 'string' ? data.language : language,
         duration: typeof data.duration === 'number' ? data.duration : 0,
         speechDuration: typeof data.speechDuration === 'number' ? data.speechDuration : 0,
+        pauses: typeof data.pauses === 'number' ? data.pauses : 0,
       });
     } catch (cause) {
       setError(cause instanceof ApiRequestError ? cause.message : '음성 인식 서버에 연결하지 못했습니다. 백엔드를 확인해 주세요.');
