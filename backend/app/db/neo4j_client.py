@@ -1,3 +1,5 @@
+import threading
+
 from neo4j import GraphDatabase
 from app.core.config import settings
 
@@ -11,6 +13,9 @@ class Neo4jClient:
         self.user = settings.NEO4J_USER
         self.password = settings.NEO4J_PASSWORD
         self.driver = None
+        # The app's first screen fires several requests at once; without this they all
+        # connected and created the schema in parallel, which Neo4j aborts as a deadlock.
+        self._connect_lock = threading.Lock()
 
     def connect(self):
         driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
@@ -22,11 +27,12 @@ class Neo4jClient:
             raise DatabaseUnavailable(
                 "데이터베이스(Neo4j)에 연결할 수 없습니다. Docker Desktop이 켜져 있는지 확인한 뒤 다시 시도해 주세요."
             ) from exc
-        self.driver = driver
-        self._ensure_schema()
+        self._ensure_schema(driver)
+        self.driver = driver  # published only once the schema is in place
         print("Connected to Neo4j successfully!")
 
-    def _ensure_schema(self):
+    @staticmethod
+    def _ensure_schema(driver):
         """Create the lookup constraints and indexes used by the API exactly once."""
         statements = (
             "CREATE CONSTRAINT planet_id_unique IF NOT EXISTS FOR (p:Planet) REQUIRE p.id IS UNIQUE",
@@ -39,7 +45,7 @@ class Neo4jClient:
             "CREATE INDEX record_moon_id IF NOT EXISTS FOR (r:KnowledgeRecord) ON (r.moonId)",
             "CREATE INDEX encounter_log_moon_id IF NOT EXISTS FOR (e:EncounterLog) ON (e.moonId)",
         )
-        with self.driver.session() as session:
+        with driver.session() as session:
             for statement in statements:
                 session.run(statement).consume()
 
@@ -51,7 +57,9 @@ class Neo4jClient:
         # Connect lazily and retry on every request until Neo4j is up; the driver
         # itself reconnects if Neo4j restarts later.
         if not self.driver:
-            self.connect()
+            with self._connect_lock:
+                if not self.driver:
+                    self.connect()
         return self.driver.session()
 
 # Singleton instance
