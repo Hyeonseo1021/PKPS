@@ -38,6 +38,7 @@ export const PracticeModal = () => {
 
 const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const closePractice = useAppStore(s => s.closePractice);
+  const openTalk = useAppStore(s => s.openTalk);
   const planets = useAppStore(s => s.planets);
   const records = useAppStore(s => s.knowledgeRecords);
   const terms = useAppStore(s => s.terms);
@@ -230,6 +231,14 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     setAlienEncounterMoonId(record.moonId);
   };
 
+  // Presentation practice works on one moon's notes: the moon of this scope, or of its first record.
+  const talkMoonId = scope.kind === 'moon' ? scope.moonId : scope.kind === 'record' ? scopeRecords[0]?.moonId : undefined;
+  const startTalk = () => {
+    if (!talkMoonId) return;
+    closePractice();
+    openTalk({ moonId: talkMoonId, recordId: scope.kind === 'record' ? scope.recordId : undefined });
+  };
+
   const dueTerms = scopeTerms.length;
   const current = items[index];
 
@@ -263,6 +272,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
               <ModeButton title="복습 퀴즈" description="AI가 기록으로 객관식과 단답형 문제를 내요. 문제는 저장돼서 다음엔 바로 나와요." onClick={() => void start('quiz')} />
               <ModeButton title="백지 회상" description="주제만 보고 3분 동안 기억나는 대로 써요." onClick={openRecall} />
               <ModeButton title="말로 설명하기" description="외계인에게 전화로 설명해요." onClick={openCall} disabled={scopeRecords.length === 0} />
+              {talkMoonId && <ModeButton title="발표 연습" description="정한 시간 동안 혼자 발표하고, 청중 질문에 답한 뒤 평가받아요." onClick={startTalk} />}
             </div>
           </div>
         )}

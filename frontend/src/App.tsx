@@ -7,6 +7,7 @@ import { useAppStore } from './store/appStore';
 const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ CosmicScene }) => ({ default: CosmicScene })));
 const DailyTaskPanel = lazy(() => import('./components/dashboard/DailyTaskPanel').then(({ DailyTaskPanel }) => ({ default: DailyTaskPanel })));
 const KnowledgeRecordModal = lazy(() => import('./components/KnowledgeRecordModal').then(({ KnowledgeRecordModal }) => ({ default: KnowledgeRecordModal })));
+const TalkModal = lazy(() => import('./components/TalkModal').then(({ TalkModal }) => ({ default: TalkModal })));
 const PracticeModal = lazy(() => import('./components/PracticeModal').then(({ PracticeModal }) => ({ default: PracticeModal })));
 const AlienEncounterModal = lazy(() => import('./components/AlienEncounterModal').then(({ AlienEncounterModal }) => ({ default: AlienEncounterModal })));
 
@@ -18,7 +19,8 @@ function App() {
   const alienEncounterPlanetId = useAppStore((state) => state.alienEncounterPlanetId);
   const alienEncounterMoonId = useAppStore((state) => state.alienEncounterMoonId);
   const practiceScope = useAppStore((state) => state.practiceScope);
-  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope);
+  const talkScope = useAppStore((state) => state.talkScope);
+  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope);
   const fetchPlanets = useAppStore((state) => state.fetchPlanets);
   const fetchRecords = useAppStore((state) => state.fetchRecords);
   const fetchTerms = useAppStore((state) => state.fetchTerms);
@@ -59,7 +61,7 @@ function App() {
             </button>
           </div>
         )}
-        {selectedPlanetId && !selectedMoonId && !alienEncounterPlanetId && !alienEncounterMoonId && !practiceScope && (
+        {selectedPlanetId && !selectedMoonId && !alienEncounterPlanetId && !alienEncounterMoonId && !practiceScope && !talkScope && (
           <>
             <MainPlanetDashboard />
             <button
@@ -77,6 +79,7 @@ function App() {
         )}
         <KnowledgeRecordModal />
         <PracticeModal />
+        <TalkModal />
         <AlienEncounterModal />
       </Suspense>
     </HUD>

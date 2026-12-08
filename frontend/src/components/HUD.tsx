@@ -18,10 +18,12 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const [showSettings, setShowSettings] = useState(false);
 
   const practiceScope = useAppStore(s => s.practiceScope);
+  const talkScope = useAppStore(s => s.talkScope);
   const setSearchOpen = useAppStore(s => s.setSearchOpen);
-  const inCall = Boolean(alienEncounterPlanetId || alienEncounterMoonId);
+  // No search while speaking into the microphone (alien call or presentation).
+  const inCall = Boolean(alienEncounterPlanetId || alienEncounterMoonId || talkScope);
 
-  // Ctrl+K (Cmd+K on Mac) opens search from anywhere except during an alien call.
+  // Ctrl+K (Cmd+K on Mac) opens search from anywhere except while speaking.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !inCall) {
@@ -32,7 +34,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [inCall, setSearchOpen]);
-  const isOverlayOpen = Boolean(selectedPlanetId || selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope);
+  const isOverlayOpen = Boolean(selectedPlanetId || selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope);
   const hudOpacity = isOverlayOpen ? 'opacity-0 pointer-events-none' : 'opacity-100';
 
   return (

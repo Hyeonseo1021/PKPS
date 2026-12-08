@@ -146,6 +146,11 @@ interface AppState {
   openPractice: (scope: PracticeScope) => void;
   closePractice: () => void;
 
+  /** Presentation practice on a moon's notes, optionally starting from one record. */
+  talkScope: { moonId: string; recordId?: string } | null;
+  openTalk: (scope: { moonId: string; recordId?: string }) => void;
+  closeTalk: () => void;
+
   /** A record opened from search or "related records"; the notebook shows it once per request. */
   recordRequest: { id: string; nonce: number } | null;
   openRecord: (target: { id: string; moonId: string; planetId: string }) => void;
@@ -443,8 +448,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   openPractice: (scope) => set({ practiceScope: scope, isSidebarOpen: false }),
   closePractice: () => set({ practiceScope: null }),
 
+  talkScope: null,
+  openTalk: (scope) => set({ talkScope: scope, isSidebarOpen: false }),
+  closeTalk: () => set({ talkScope: null }),
+
   recordRequest: null,
   openRecord: ({ id, moonId, planetId }) => set(state => ({
+    talkScope: null,
     selectedPlanetId: planetId,
     selectedMoonId: moonId,
     recordRequest: { id, nonce: (state.recordRequest?.nonce ?? 0) + 1 },

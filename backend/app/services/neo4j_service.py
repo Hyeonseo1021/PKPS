@@ -33,8 +33,9 @@ class Neo4jService:
         OPTIONAL MATCH (moon)-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
         OPTIONAL MATCH (planet)-[:HAS_TERM]->(term:Term)
         OPTIONAL MATCH (profile)-[:HAS_DAY]->(day:StudyDay)
+        OPTIONAL MATCH (profile)-[:HAS_TALK]->(talk:TalkLog)
         WITH profile, collect(DISTINCT planet) + collect(DISTINCT moon) + collect(DISTINCT record) + collect(DISTINCT log)
-             + collect(DISTINCT question) + collect(DISTINCT term) + collect(DISTINCT day) AS nodes
+             + collect(DISTINCT question) + collect(DISTINCT term) + collect(DISTINCT day) + collect(DISTINCT talk) AS nodes
         FOREACH (node IN nodes | DETACH DELETE node)
         DETACH DELETE profile
         RETURN count(profile) AS deleted
