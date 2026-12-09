@@ -167,3 +167,34 @@ class AIFormatRetryTests(unittest.TestCase):
         first, second = (c.kwargs['json'] for c in post.call_args_list)
         self.assertEqual(first['response_format']['type'], 'json_schema')
         self.assertNotIn('response_format', second)
+
+
+class ClaudeProviderTests(unittest.TestCase):
+    def setUp(self):
+        from app.services import ai_service
+        self.settings = ai_service.settings
+
+    def test_claude_is_used_when_chosen_and_system_text_moves_to_system(self):
+        reply = unittest.mock.MagicMock(status_code=200)
+        reply.json.return_value = {'content': [{'type': 'text', 'text': '좋아요?'}], 'stop_reason': 'end_turn'}
+        with patch.object(self.settings, 'LLM_PROVIDER', 'claude'), patch.object(self.settings, 'ANTHROPIC_API_KEY', 'k'), \
+             patch('app.services.ai_service.requests.post', return_value=reply) as post:
+            text = _call_lm_studio([{'role': 'system', 'content': 'S'}, {'role': 'user', 'content': 'U'}], 0.7)
+        self.assertEqual(text, '좋아요?')
+        body = post.call_args.kwargs['json']
+        self.assertEqual((body['system'], body['messages']), ('S', [{'role': 'user', 'content': 'U'}]))
+        self.assertEqual(post.call_args.kwargs['headers']['x-api-key'], 'k')
+
+    def test_grading_alone_can_go_to_claude(self):
+        from app.services.ai_service import provider_for
+        with patch.object(self.settings, 'LLM_PROVIDER', 'lmstudio'), patch.object(self.settings, 'LLM_GRADING_PROVIDER', 'claude'):
+            self.assertEqual((provider_for(0.1), provider_for(0.7)), ('claude', 'lmstudio'))
+
+    def test_missing_key_and_bad_key_are_explained(self):
+        with patch.object(self.settings, 'LLM_PROVIDER', 'claude'), patch.object(self.settings, 'ANTHROPIC_API_KEY', ''):
+            with self.assertRaisesRegex(AIServiceError, 'ANTHROPIC_API_KEY'):
+                _call_lm_studio([{'role': 'user', 'content': 'U'}])
+        with patch.object(self.settings, 'LLM_PROVIDER', 'claude'), patch.object(self.settings, 'ANTHROPIC_API_KEY', 'bad'), \
+             patch('app.services.ai_service.requests.post', return_value=unittest.mock.MagicMock(status_code=401)):
+            with self.assertRaisesRegex(AIServiceError, '키가 올바르지'):
+                _call_lm_studio([{'role': 'user', 'content': 'U'}])

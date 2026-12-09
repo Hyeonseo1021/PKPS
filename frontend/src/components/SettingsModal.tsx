@@ -10,6 +10,19 @@ const PREVIEWS: { kind: SpaceEventKind; label: string }[] = [
 
 const RESET_WORD = '초기화';
 
+interface LlmStatus { provider: 'lmstudio' | 'claude'; model: string; ready: boolean; problem: string | null }
+interface ServiceStatus { database: boolean; llm: LlmStatus; grading: LlmStatus | null; embedding: string | null; speech: { model: string; loaded: boolean } }
+
+const PROVIDER_NAME = { lmstudio: 'LM Studio', claude: 'Claude API' } as const;
+
+const StatusRow = ({ label, ok, detail }: { label: string; ok: boolean | null; detail: string }) => (
+  <div className="flex items-baseline gap-3 py-1.5">
+    <span className={`h-2 w-2 shrink-0 translate-y-[-1px] rounded-full ${ok === null ? 'bg-white/25' : ok ? 'bg-success' : 'bg-danger'}`} />
+    <span className="w-20 shrink-0 text-white/55">{label}</span>
+    <span className="min-w-0 break-words text-white/80">{detail}</span>
+  </div>
+);
+
 interface BackupStatus { folder: string; keep: number; latest: string | null; latestAt: string | null }
 
 const formatWhen = (iso: string) => new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -56,6 +69,16 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
   const [backupNote, setBackupNote] = useState('');
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const [services, setServices] = useState<ServiceStatus | null | 'failed'>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE}/status/`, { signal: controller.signal })
+      .then(res => readApiResponse<ServiceStatus>(res, ''))
+      .then(setServices)
+      .catch(() => { if (!controller.signal.aborted) setServices('failed'); });
+    return () => controller.abort();
+  }, []);
 
   const loadBackupStatus = () => fetch(`${API_BASE}/backup/status`)
     .then(res => readApiResponse<BackupStatus>(res, ''))
@@ -206,6 +229,26 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
             {PREVIEWS.map(item => (
               <button key={item.kind} onClick={() => preview(item.kind)} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/[0.06]">{item.label}</button>
             ))}
+          </div>
+        </section>
+
+        <section className="mt-8 border-t border-white/[0.07] pt-8">
+          <h3 className="text-white">연결 상태</h3>
+          <div className="mt-3 text-sm">
+            {services === null && <p className="text-white/40">확인하는 중…</p>}
+            {services === 'failed' && <StatusRow label="백엔드" ok={false} detail="연결할 수 없어요. start-dev.bat으로 다시 켜 보세요." />}
+            {services && services !== 'failed' && (
+              <>
+                <StatusRow label="데이터베이스" ok={services.database} detail={services.database ? 'Neo4j 연결됨' : 'Docker Desktop이 켜져 있는지 확인해 주세요.'} />
+                <StatusRow label="AI" ok={services.llm.ready} detail={`${PROVIDER_NAME[services.llm.provider]} · ${services.llm.model}${services.llm.problem ? ` — ${services.llm.problem}` : ''}`} />
+                {services.grading && (
+                  <StatusRow label="채점 AI" ok={services.grading.ready} detail={`${PROVIDER_NAME[services.grading.provider]} · ${services.grading.model}${services.grading.problem ? ` — ${services.grading.problem}` : ''}`} />
+                )}
+                <StatusRow label="뜻 검색" ok={services.embedding !== null} detail={services.embedding ?? '임베딩 모델이 없어 겹치는 단어로 찾아요.'} />
+                <StatusRow label="받아쓰기" ok={null} detail={`Whisper ${services.speech.model}${services.speech.loaded ? ' · 준비됨' : ' · 처음 말할 때 불러와요'}`} />
+              </>
+            )}
+            <p className="mt-2 text-xs leading-5 text-white/35">AI 공급자는 backend/.env의 LLM_PROVIDER(lmstudio, claude)와 LLM_GRADING_PROVIDER로 바꿔요.</p>
           </div>
         </section>
 

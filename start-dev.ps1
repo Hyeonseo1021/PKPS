@@ -10,6 +10,15 @@ Start-Transcript -Path (Join-Path $logs 'start-dev.log') -Force | Out-Null
 
 Write-Host '== 1/5 Docker (Neo4j)'
 $dockerReady = $false
+# Start Docker Desktop if it is installed but not running, so one double-click is enough.
+docker info *> $null
+if ($LASTEXITCODE -ne 0) {
+    $dockerApp = Join-Path $Env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
+    if (Test-Path $dockerApp) {
+        Write-Host 'Starting Docker Desktop...'
+        Start-Process $dockerApp
+    }
+}
 for ($i = 0; $i -lt 60; $i++) {
     docker info *> $null
     if ($LASTEXITCODE -eq 0) { $dockerReady = $true; break }
@@ -32,6 +41,18 @@ if ($dockerReady -and -not (Select-String -Path $envFile -Pattern '^NEO4J_VERSIO
         Write-Host "Pinned Neo4j to $version in .env"
     } else {
         Write-Host 'Could not read the Neo4j version; still using neo4j:latest.'
+    }
+}
+
+# Start the LM Studio server too when its command-line tool is installed (LM Studio 0.3+ ships "lms").
+try { Invoke-RestMethod http://127.0.0.1:1234/v1/models -TimeoutSec 2 | Out-Null; $lmReady = $true } catch { $lmReady = $false }
+if (-not $lmReady) {
+    $lms = Join-Path $Env:USERPROFILE '.lmstudio\bin\lms.exe'
+    if (Test-Path $lms) {
+        Write-Host 'Starting the LM Studio server...'
+        & $lms server start 2>&1 | Out-String | Write-Host
+    } else {
+        Write-Host 'LM Studio server is not running. Open LM Studio and start the server for AI features.'
     }
 }
 

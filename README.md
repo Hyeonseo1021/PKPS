@@ -4,7 +4,7 @@ PKPS는 행성·위성에 학습 주제를 정리하고 기록, 복습 일정, �
 
 ## 개발 환경 실행 (Windows PowerShell)
 
-평소에는 Docker Desktop과 LM Studio 서버를 켠 뒤 프로젝트 루트의 `run-app.bat`을 더블클릭합니다. 데이터베이스, 백엔드, 앱만 띄워서 빠릅니다. 패키지를 새로 설치하거나 코드를 바꾼 뒤에는 `start-dev.bat`을 쓰세요.
+평소에는 프로젝트 루트의 `run-app.bat`을 더블클릭합니다. Docker Desktop이 꺼져 있으면 켜고, LM Studio의 `lms` 명령이 설치돼 있으면 LM Studio 서버도 켭니다. `create-shortcut.ps1`을 한 번 실행하면(오른쪽 클릭 > PowerShell에서 실행) 바탕화면에 같은 일을 하는 PKPS 바로가기가 생깁니다. 데이터베이스, 백엔드, 앱만 띄워서 빠릅니다. 패키지를 새로 설치하거나 코드를 바꾼 뒤에는 `start-dev.bat`을 쓰세요.
 
 `start-dev.bat`은 데이터베이스 시작, 백엔드 패키지 설치, 테스트·빌드·린트, 백엔드와 앱 실행을 순서대로 하고 결과를 `logs` 폴더에 남깁니다. 이전에 켜둔 백엔드(8001)와 Vite(5173)는 먼저 종료합니다. 아래는 같은 과정을 손으로 하는 방법입니다.
 
@@ -49,6 +49,16 @@ AI 미션과 질문 생성에는 LM Studio의 로컬 API 서버가 필요합니�
 외계인과의 전화에서 마이크로 답하면 백엔드가 로컬 Whisper(faster-whisper)로 받아씁니다. `requirements.txt`를 다시 설치하면 함께 설치되고, 처음 받아쓸 때 모델(기본 `small`, 약 500MB)을 Hugging Face에서 한 번 내려받습니다. `backend/.env`의 `WHISPER_MODEL`(예: `base`, `medium`, `large-v3`), `WHISPER_DEVICE`(`auto`, `cpu`, `cuda`), `WHISPER_COMPUTE_TYPE`으로 바꿀 수 있습니다. 외계인 목소리는 Windows에 설치된 음성을 사용하므로, 외국어 행성은 Windows 설정 > 시간 및 언어 > 음성에서 해당 언어 음성을 추가해야 자연스럽게 들립니다.
 
 행성마다 학습 언어를 정할 수 있습니다. 외계인은 그 언어로 질문하고 받아쓰며, 한국어가 아닌 행성에서는 피드백에 표현 교정이 함께 붙습니다. 언어를 정하지 않은 기존 행성은 한국어로 동작합니다.
+
+### Claude API 쓰기 (선택)
+
+`backend/.env`에 아래를 넣으면 AI 기능이 LM Studio 대신 Claude API를 씁니다. 채점만 Claude로 보내려면 `LLM_PROVIDER`는 그대로 두고 `LLM_GRADING_PROVIDER=claude`만 넣습니다. 뜻 검색용 임베딩은 계속 LM Studio를 씁니다. 지금 무엇이 연결돼 있는지는 설정 화면의 "연결 상태"에서 볼 수 있습니다.
+
+```dotenv
+LLM_PROVIDER=claude
+ANTHROPIC_API_KEY=<Claude Console에서 만든 키>
+CLAUDE_MODEL=claude-sonnet-5-5
+```
 
 ### 백업
 

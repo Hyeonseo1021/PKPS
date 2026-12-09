@@ -1,4 +1,5 @@
 from functools import cached_property
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,6 +21,14 @@ class Settings(BaseSettings):
     LM_STUDIO_URL: str = "http://localhost:1234/v1/chat/completions"
     LM_MODEL_NAME: str = "local-model"
     LM_MAX_TOKENS: int = Field(default=2048, ge=256, le=8192)
+    # Which model answers: "lmstudio" (local, default) or "claude" (Claude API, needs ANTHROPIC_API_KEY).
+    # LLM_GRADING_PROVIDER, when set, is used only for grading (answers, recalls, talks), e.g. "claude"
+    # for steadier scores while questions stay local. Embeddings always come from LM Studio.
+    LLM_PROVIDER: Literal["lmstudio", "claude"] = "lmstudio"
+    LLM_GRADING_PROVIDER: Literal["", "lmstudio", "claude"] = ""
+    ANTHROPIC_API_KEY: str = ""
+    CLAUDE_MODEL: str = "claude-sonnet-5-5"
+
     # Embedding model for "related records" and meaning search. Empty: the first multilingual
     # embedding model found in LM Studio (English-only ones such as nomic do not understand Korean).
     # With none, search and related records match words only.

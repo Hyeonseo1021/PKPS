@@ -54,9 +54,70 @@ def _unwrap(data, key: str):
     return data.get(key) if isinstance(data, dict) else data
 
 
+def provider_for(temperature: float) -> str:
+    """"lmstudio" or "claude". Grading can go to its own provider (LLM_GRADING_PROVIDER)."""
+    if temperature <= GRADING and settings.LLM_GRADING_PROVIDER:
+        return settings.LLM_GRADING_PROVIDER
+    return settings.LLM_PROVIDER
+
+
 def _call_lm_studio(messages: list, temperature: float = CREATIVE, schema: dict | None = None) -> str:
-    """One chat completion. With a JSON schema, LM Studio constrains the reply to it (structured output);
-    a server or model that refuses response_format is asked again without it."""
+    """One chat completion from the configured provider (the name stays from when LM Studio was the only one)."""
+    if provider_for(temperature) == "claude":
+        return _call_claude(messages, temperature)
+    return _call_local(messages, temperature, schema)
+
+
+CLAUDE_URL = "https://api.anthropic.com/v1/messages"
+
+
+def _call_claude(messages: list, temperature: float, retry_without_temperature: bool = True) -> str:
+    """One reply from the Claude API. Replies are checked the same way as local ones; the JSON shape
+    is asked for in the prompt and read with _extract_json."""
+    if not settings.ANTHROPIC_API_KEY:
+        raise AIServiceError("Claude를 쓰도록 설정했지만 ANTHROPIC_API_KEY가 없습니다. backend/.env에 키를 넣어 주세요.", 503)
+    system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+    payload = {
+        "model": settings.CLAUDE_MODEL,
+        "max_tokens": settings.LM_MAX_TOKENS,
+        "messages": [{"role": m["role"], "content": m["content"]} for m in messages if m["role"] in ("user", "assistant")],
+    }
+    if system:
+        payload["system"] = system
+    if retry_without_temperature:
+        payload["temperature"] = temperature
+    headers = {"x-api-key": settings.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    try:
+        response = requests.post(CLAUDE_URL, json=payload, headers=headers, timeout=90)
+        if response.status_code == 400 and retry_without_temperature:
+            # Some models fix their own sampling; ask again without a temperature.
+            return _call_claude(messages, temperature, retry_without_temperature=False)
+        if response.status_code in (401, 403):
+            raise AIServiceError("Claude API 키가 올바르지 않습니다. backend/.env의 ANTHROPIC_API_KEY를 확인해 주세요.", 503)
+        if response.status_code == 429:
+            raise AIServiceError("Claude API 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.", 503)
+        response.raise_for_status()
+    except requests.Timeout as exc:
+        raise AIServiceError("Claude API의 응답이 너무 오래 걸립니다. 다시 시도해 주세요.", 504) from exc
+    except requests.HTTPError as exc:
+        raise AIServiceError("Claude API가 요청을 처리하지 못했습니다. 모델 이름(CLAUDE_MODEL)과 키를 확인해 주세요.") from exc
+    except requests.RequestException as exc:
+        raise AIServiceError("Claude API에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.", 503) from exc
+    try:
+        data = response.json()
+        text = "".join(block.get("text", "") for block in data["content"] if block.get("type") == "text")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise AIServiceError("Claude API의 응답을 읽을 수 없습니다. 다시 시도해 주세요.") from exc
+    if data.get("stop_reason") == "max_tokens":
+        raise AIFormatError("Claude 응답이 중간에서 끊겼습니다. 다시 시도해 주세요.")
+    if not text.strip():
+        raise AIFormatError("Claude가 빈 응답을 보냈습니다. 다시 시도해 주세요.")
+    return text.strip()
+
+
+def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | None = None) -> str:
+    """One chat completion from LM Studio. With a JSON schema, LM Studio constrains the reply to it
+    (structured output); a server or model that refuses response_format is asked again without it."""
     payload = {
         "model": settings.LM_MODEL_NAME,
         "messages": messages,
@@ -68,7 +129,7 @@ def _call_lm_studio(messages: list, temperature: float = CREATIVE, schema: dict 
     try:
         response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=60)
         if schema and response.status_code == 400:
-            return _call_lm_studio(messages, temperature)
+            return _call_local(messages, temperature)
         response.raise_for_status()
     except requests.Timeout as exc:
         raise AIServiceError("로컬 AI 모델의 응답이 너무 오래 걸립니다. 더 가벼운 모델을 선택하거나 LM Studio 상태를 확인한 뒤 다시 시도해 주세요.", 504) from exc
