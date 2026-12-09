@@ -1,0 +1,83 @@
+import io
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from app.services import backup_service
+from app.services.backup_service import BackupError
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+DATA = {
+    "format": "pkps-backup", "version": 1,
+    "Profile": [{"id": "p1", "name": "나", "createdAt": "2026-12-01"}],
+    "Planet": [{"id": "pl1", "name": "물리", "_parent": "p1"}],
+    "Moon": [{"id": "m1", "name": "역학", "_parent": "pl1"}],
+    "KnowledgeRecord": [{"id": "r1", "moonId": "m1", "title": "뉴턴", "tags": ["a", "b"], "_parent": "m1"}],
+    "EncounterLog": [{"id": "e1", "moonId": "m1", "_parent": "m1"}],
+    "StudyDay": [{"date": "2026-12-08", "items": 3, "_parent": "p1"}],
+}
+
+
+def zipped(data, extra: dict[str, bytes] | None = None) -> io.BytesIO:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(backup_service.JSON_NAME, json.dumps(data, ensure_ascii=False))
+        for name, content in (extra or {}).items():
+            archive.writestr(name, content)
+    buffer.seek(0)
+    return buffer
+
+
+class BackupFileTests(unittest.TestCase):
+    def test_zip_holds_data_and_images(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(backup_service.settings, "ASSETS_DIR", folder):
+            (Path(folder) / "abc.png").write_bytes(PNG)
+            (Path(folder) / "notes.txt").write_text("x")
+            content = backup_service.build_zip(DATA)
+            data, assets = backup_service.read_zip(io.BytesIO(content))
+        self.assertEqual(data["KnowledgeRecord"][0]["tags"], ["a", "b"])
+        self.assertEqual(list(assets), ["abc.png"])
+
+    def test_paths_outside_the_assets_folder_are_ignored(self):
+        _, assets = backup_service.read_zip(zipped(DATA, {"assets/../evil.png": PNG, "assets/sub/x.png": PNG, "assets/ok.png": PNG}))
+        self.assertEqual(list(assets), ["ok.png"])
+
+    def test_other_files_are_refused(self):
+        for bad in (io.BytesIO(b"not a zip"), zipped({"format": "other"}), zipped({**DATA, "Planet": [{"id": {"nested": 1}}]})):
+            with self.assertRaises(BackupError):
+                backup_service.read_zip(bad)
+
+    def test_newer_backup_versions_are_refused(self):
+        with self.assertRaises(BackupError):
+            backup_service.read_zip(zipped({**DATA, "version": 99}))
+
+    def test_counts(self):
+        self.assertEqual(backup_service.counts(DATA), {"profiles": 1, "planets": 1, "moons": 1, "records": 1, "terms": 0})
+
+
+class RestoreTests(unittest.TestCase):
+    def test_restore_replaces_profiles_and_links_children_to_parents(self):
+        tx = MagicMock()
+        session = MagicMock()
+        session.begin_transaction.return_value.__enter__.return_value = tx
+        with tempfile.TemporaryDirectory() as folder, patch.object(backup_service.settings, "ASSETS_DIR", folder), \
+             patch.object(backup_service.neo4j_client, "get_session") as get_session:
+            get_session.return_value.__enter__.return_value = session
+            (Path(folder) / "old.png").write_bytes(b"keep")
+            backup_service.restore(DATA, {"new.png": PNG, "old.png": PNG})
+            self.assertEqual((Path(folder) / "old.png").read_bytes(), b"keep")
+            self.assertEqual((Path(folder) / "new.png").read_bytes(), PNG)
+        calls = [(c.args[0], c.kwargs) for c in tx.run.call_args_list]
+        self.assertIn("DETACH DELETE", calls[0][0])
+        self.assertEqual(calls[0][1]["ids"], ["p1"])
+        log = next(kw for q, kw in calls if ":HAS_ENCOUNTER_LOG]" in q)
+        # The parent id stays out of the node, but the log's own moonId is kept.
+        self.assertEqual(log["rows"], [{"parentId": "m1", "props": {"id": "e1", "moonId": "m1"}}])
+        tx.commit.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

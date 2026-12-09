@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
-import { requestErrorMessage } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
+import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { eventsEnabled, loadMemory, previewEvent, setEventsEnabled, type SpaceEventKind } from '../utils/spaceEvents';
 
 const PREVIEWS: { kind: SpaceEventKind; label: string }[] = [
@@ -9,7 +10,11 @@ const PREVIEWS: { kind: SpaceEventKind; label: string }[] = [
 
 const RESET_WORD = '초기화';
 
-/** App settings: the sun's name, switching profile, and starting the solar system over. */
+interface BackupStatus { folder: string; keep: number; latest: string | null; latestAt: string | null }
+
+const formatWhen = (iso: string) => new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** App settings: the sun's name, backups, switching profile, and starting the solar system over. */
 export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
   const username = useAppStore(s => s.username);
   const planets = useAppStore(s => s.planets);
@@ -40,6 +45,70 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
       memory: loadMemory(state.profileId ?? '', now), now, rand: Math.random,
     }));
     onClose();
+  };
+
+  const fetchPlanets = useAppStore(s => s.fetchPlanets);
+  const fetchRecords = useAppStore(s => s.fetchRecords);
+  const fetchTerms = useAppStore(s => s.fetchTerms);
+  const loadProfiles = useAppStore(s => s.loadProfiles);
+  const [backup, setBackup] = useState<BackupStatus | null>(null);
+  const [backupBusy, setBackupBusy] = useState<'' | 'download' | 'restore'>('');
+  const [backupNote, setBackupNote] = useState('');
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const loadBackupStatus = () => fetch(`${API_BASE}/backup/status`)
+    .then(res => readApiResponse<BackupStatus>(res, ''))
+    .then(setBackup)
+    .catch(() => setBackup(null));
+  useEffect(() => { void loadBackupStatus(); }, []);
+
+  const downloadBackup = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setBackupBusy('download');
+    setError('');
+    try {
+      const res = await fetch(`${API_BASE}/backup/export`);
+      if (!res.ok) await readApiResponse(res, '백업 파일을 만들지 못했습니다.');
+      const blob = await res.blob();
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'pkps-backup.zip';
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setBackupNote(`${name}을(를) 내려받았어요.`);
+    } catch (cause) {
+      setError(requestErrorMessage(cause, '백업 파일을 만들지 못했습니다. 백엔드 연결을 확인해 주세요.'));
+    } finally {
+      busy.current = false;
+      setBackupBusy('');
+    }
+  };
+
+  const restoreBackup = async () => {
+    if (!restoreFile || busy.current) return;
+    busy.current = true;
+    setBackupBusy('restore');
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('file', restoreFile);
+      const res = await fetch(`${API_BASE}/backup/import`, { method: 'POST', body: form });
+      const result = await readApiResponse<{ restored: { profiles: number; records: number }; safetyBackup: string }>(res, '백업을 되살리지 못했습니다.');
+      setRestoreFile(null);
+      setBackupNote(`프로필 ${result.restored.profiles}개, 기록 ${result.restored.records}개를 되살렸어요. 되살리기 전 상태는 ${result.safetyBackup}에 남겨 뒀어요.`);
+      await loadProfiles();
+      await Promise.all([fetchPlanets(), fetchRecords(), fetchTerms()]);
+      void loadBackupStatus();
+    } catch (cause) {
+      setError(requestErrorMessage(cause, '백업을 되살리지 못했습니다. 백엔드 연결을 확인해 주세요.'));
+    } finally {
+      busy.current = false;
+      setBackupBusy('');
+    }
   };
 
   const moonCount = planets.reduce((sum, planet) => sum + planet.moons.length, 0);
@@ -141,6 +210,56 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
         </section>
 
         <section className="mt-8 border-t border-white/[0.07] pt-8">
+          <h3 className="text-white">백업</h3>
+          <p className="mt-1 text-sm leading-6 text-white/45">
+            모든 프로필의 행성, 기록, 용어장, 학습 기록과 노트 이미지를 zip 하나로 저장해요.
+            {backup && backup.keep > 0 && <> 하루 한 번 자동으로 저장하고 최근 {backup.keep}개를 남겨요.</>}
+          </p>
+          {backup && (
+            <p className="mt-2 break-all text-xs leading-5 text-white/35">
+              {backup.latestAt ? `마지막 자동 백업 ${formatWhen(backup.latestAt)} · ` : '아직 자동 백업이 없어요 · '}{backup.folder}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              onClick={() => void downloadBackup()}
+              disabled={backupBusy !== ''}
+              className="rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/80 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+            >
+              {backupBusy === 'download' ? '만드는 중…' : '백업 파일 받기'}
+            </button>
+            <button
+              onClick={() => fileInput.current?.click()}
+              disabled={backupBusy !== ''}
+              className="rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/80 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+            >
+              백업에서 되살리기
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".zip,application/zip"
+              className="hidden"
+              onChange={e => { setRestoreFile(e.target.files?.[0] ?? null); setBackupNote(''); e.target.value = ''; }}
+            />
+          </div>
+          {restoreFile && (
+            <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-4">
+              <p className="text-sm leading-6 text-white/70">
+                <span className="text-white">{restoreFile.name}</span>의 프로필로 되돌려요. 같은 프로필은 지금 내용이 백업 내용으로 바뀌고, 백업에 없는 프로필은 그대로 남아요. 되살리기 전 상태도 자동으로 저장해 둬요.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button onClick={() => void restoreBackup()} disabled={backupBusy !== ''} className="rounded-lg bg-hologram-cyan px-4 py-2 text-sm font-medium text-black disabled:opacity-40">
+                  {backupBusy === 'restore' ? '되살리는 중…' : '되살리기'}
+                </button>
+                <button onClick={() => setRestoreFile(null)} disabled={backupBusy !== ''} className="rounded-lg px-4 py-2 text-sm text-white/55 hover:bg-white/[0.06]">취소</button>
+              </div>
+            </div>
+          )}
+          {backupNote && <p className="mt-3 text-sm text-success">{backupNote}</p>}
+        </section>
+
+        <section className="mt-8 border-t border-white/[0.07] pt-8">
           <h3 className="text-white">프로필 바꾸기</h3>
           <p className="mt-1 text-sm text-white/45">다른 프로필로 옮기거나 새 프로필로 처음부터 시작해요. 지금 태양계는 그대로 남아요.</p>
           <button
@@ -158,7 +277,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
           ) : (
             <>
               <p className="mt-1 text-sm leading-6 text-white/60">
-                행성 {planets.length}개, 위성 {moonCount}개, 기록 {records.length}개와 복습 기록이 모두 지워져요. 되돌릴 수 없어요. 태양 이름은 남아요.
+                행성 {planets.length}개, 위성 {moonCount}개, 기록 {records.length}개와 복습 기록이 모두 지워져요. 위의 백업 파일이 없으면 되돌릴 수 없어요. 태양 이름은 남아요.
               </p>
               <label className="mt-4 block text-sm text-white/50" htmlFor="reset-confirm">
                 계속하려면 <span className="text-white">{RESET_WORD}</span>를 입력하세요

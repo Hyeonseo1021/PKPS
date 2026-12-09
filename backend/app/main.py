@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -7,7 +9,17 @@ from app.services.speech_service import SpeechServiceError
 from app.db.neo4j_client import DatabaseUnavailable
 from neo4j.exceptions import ServiceUnavailable, SessionExpired
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from app.services.backup_service import start_auto_backup
+    stop = start_auto_backup()
+    yield
+    stop.set()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.PROJECT_NAME,
     version="1.0.0",
     description="Backend API for PKPS (Orbital Knowledge Base)",
@@ -41,7 +53,7 @@ app.add_middleware(
 
 from fastapi.staticfiles import StaticFiles
 
-from app.api import assets, missions, moons, planets, practice, profiles, records, search, speech, talks, terms
+from app.api import assets, backup, missions, moons, planets, practice, profiles, records, search, speech, talks, terms
 
 app.include_router(planets.router, prefix="/api/planets", tags=["planets"])
 app.include_router(moons.router, prefix="/api/moons", tags=["moons"])
@@ -54,6 +66,7 @@ app.include_router(practice.router, prefix="/api/practice", tags=["practice"])
 app.include_router(assets.router, prefix="/api/assets", tags=["assets"])
 app.include_router(search.router, prefix="/api/search", tags=["search"])
 app.include_router(talks.router, prefix="/api/talks", tags=["talks"])
+app.include_router(backup.router, prefix="/api/backup", tags=["backup"])
 app.mount("/assets", StaticFiles(directory=assets.assets_dir()), name="assets")
 
 @app.get("/")

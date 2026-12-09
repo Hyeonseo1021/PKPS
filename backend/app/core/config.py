@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     MAX_IMAGE_BYTES: int = 5 * 1024 * 1024
     PUBLIC_BASE_URL: str = "http://localhost:8001"
 
+    # Whole-library backups (zip): one automatic backup a day, the newest BACKUP_KEEP kept. 0 turns it off.
+    BACKUP_DIR: str = "data/backups"
+    BACKUP_KEEP: int = 14
+    MAX_BACKUP_BYTES: int = 500 * 1024 * 1024
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @cached_property
