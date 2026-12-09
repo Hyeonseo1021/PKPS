@@ -127,6 +127,7 @@ class EncounterLogCreate(EncounterLogBase):
 class EncounterLog(EncounterLogBase):
     id: str
     date: str
+    recordId: Optional[str] = None
 
     class Config:
         from_attributes = True

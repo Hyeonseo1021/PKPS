@@ -4,6 +4,7 @@ import { getReviewDueType } from '../../utils/reviewSchedule';
 import { isTermDue } from '../../utils/practice';
 import { isMemo } from '../../utils/records';
 import { buildHeatmap } from '../../utils/studyHeatmap';
+import { buildForecast } from '../../utils/reviewForecast';
 
 const HEAT = ['bg-white/[0.05]', 'bg-hologram-cyan/25', 'bg-hologram-cyan/45', 'bg-hologram-cyan/70', 'bg-hologram-cyan'];
 
@@ -38,6 +39,8 @@ export const DailyTaskPanel = () => {
   const mastered = notes.filter(r => (r.reviewStage || 0) >= 4).length;
   const planetName = (moonId: string) => planets.find(p => p.moons.some(m => m.id === moonId))?.name ?? '';
   const nothingDue = dueRecords.length === 0 && dueTerms === 0;
+  const forecast = buildForecast(knowledgeRecords, terms, now);
+  const forecastMax = Math.max(1, ...forecast.map(day => day.records + day.terms));
 
   return (
     <div
@@ -91,6 +94,33 @@ export const DailyTaskPanel = () => {
             <p className="mt-3 text-sm text-white/40">학습 기록을 불러오는 중…</p>
           )}
         </section>
+
+        {!dataLoadError && (
+          <section>
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-sm text-white/50">앞으로 7일</h2>
+              <p className="flex items-center gap-3 text-xs text-white/45">
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-hologram-cyan" />기록</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-hologram-blue/60" />용어 카드</span>
+              </p>
+            </div>
+            <div className="mt-3 grid grid-cols-7 gap-2" role="img" aria-label={`앞으로 7일 복습량: ${forecast.map(day => `${day.weekday} ${day.records + day.terms}개`).join(', ')}`}>
+              {forecast.map(day => {
+                const total = day.records + day.terms;
+                return (
+                  <div key={day.date} className="flex flex-col items-center gap-1.5" title={`${day.date} · 기록 ${day.records}개, 용어 ${day.terms}장`}>
+                    <span className="text-xs text-white/60">{total}</span>
+                    <div className="flex h-16 w-full flex-col justify-end overflow-hidden rounded-md bg-white/[0.04]">
+                      <div className="bg-hologram-blue/60" style={{ height: `${(day.terms / forecastMax) * 100}%` }} />
+                      <div className="bg-hologram-cyan" style={{ height: `${(day.records / forecastMax) * 100}%` }} />
+                    </div>
+                    <span className={`text-xs ${day.weekday === '오늘' ? 'text-white' : 'text-white/45'}`}>{day.weekday}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <section>
           <h2 className="text-sm text-white/50">학습 진도</h2>

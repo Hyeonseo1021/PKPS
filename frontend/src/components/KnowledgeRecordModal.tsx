@@ -10,6 +10,7 @@ import { getReviewDueType } from '../utils/reviewSchedule';
 import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
+import { PastSessions } from './PastSessions';
 
 // --- 드로잉 패드 모달 컴포넌트 ---
 const DrawingPadModal = ({ onInsert, onCancel }: { onInsert: (dataUrl: string) => void, onCancel: () => void }) => {
@@ -571,7 +572,7 @@ export const KnowledgeRecordModal = () => {
               </div>
             </article>
 
-            <aside className="flex flex-col gap-4 self-start lg:sticky lg:top-14">
+            <aside className="custom-scrollbar flex flex-col gap-4 self-start lg:sticky lg:top-14 lg:max-h-[calc(100vh-4.5rem)] lg:overflow-y-auto">
               <div className="flex flex-col gap-2">
                 {isMemo(selectedRecord) ? (
                   <button onClick={startEdit} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">기록으로 정리하기</button>
@@ -622,6 +623,7 @@ export const KnowledgeRecordModal = () => {
                 </div>
               </section>
               <RelatedRecords key={`${selectedRecord.id}:${selectedRecord.updatedAt ?? ''}`} recordId={selectedRecord.id} />
+              <PastSessions key={`past:${selectedRecord.id}:${selectedRecord.updatedAt ?? ''}`} recordId={selectedRecord.id} moonId={selectedRecord.moonId} />
             </aside>
           </div>
         ) : (

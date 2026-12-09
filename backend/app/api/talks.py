@@ -88,3 +88,20 @@ def history(x_profile_id: str = ProfileHeader, limit: int = 10):
              "ORDER BY t.createdAt DESC LIMIT $limit")
     with neo4j_client.get_session() as session:
         return [dict(row) for row in session.run(query, profileId=x_profile_id, limit=max(1, min(limit, 50)))]
+
+
+@router.get("/{talk_id}")
+def talk_detail(talk_id: str, x_profile_id: str = ProfileHeader):
+    """One past talk in full: transcript, audience questions and answers, and the review."""
+    with neo4j_client.get_session() as session:
+        row = session.run("MATCH (:Profile {id: $profileId})-[:HAS_TALK]->(t:TalkLog {id: $id}) RETURN properties(t) AS t",
+                          profileId=x_profile_id, id=talk_id).single()
+    if not row:
+        raise HTTPException(status_code=404, detail="발표 기록을 찾을 수 없습니다.")
+    talk = dict(row["t"])
+    for key, empty in (("qa", []), ("review", {})):
+        try:
+            talk[key] = json.loads(talk.get(key) or "null") or empty
+        except ValueError:
+            talk[key] = empty
+    return talk

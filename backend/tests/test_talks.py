@@ -84,3 +84,21 @@ class TalkApiTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TalkDetailTests(unittest.TestCase):
+    def test_detail_parses_saved_json_and_checks_the_profile(self):
+        from unittest.mock import MagicMock
+        session = MagicMock()
+        session.run.return_value.single.return_value = {"t": {"id": "t1", "qa": '[{"question": "q", "answer": "a"}]', "review": '{"score": 4}'}}
+        with patch.object(talks.neo4j_client, "get_session") as get_session:
+            get_session.return_value.__enter__.return_value = session
+            talk = talks.talk_detail("t1", x_profile_id="p")
+        self.assertEqual(talk["qa"][0]["answer"], "a")
+        self.assertEqual(talk["review"]["score"], 4)
+        self.assertEqual(session.run.call_args.kwargs["profileId"], "p")
+        session.run.return_value.single.return_value = None
+        with patch.object(talks.neo4j_client, "get_session") as get_session:
+            get_session.return_value.__enter__.return_value = session
+            with self.assertRaises(talks.HTTPException):
+                talks.talk_detail("missing", x_profile_id="p")

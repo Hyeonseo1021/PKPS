@@ -329,7 +329,7 @@ class Neo4jService:
         SET r.reviewStage = $reviewStage, r.interval = $interval, r.easeFactor = $easeFactor,
             r.nextReviewDate = $nextReviewDate, r.understandingLevel = $understandingLevel, r.updatedAt = $date
         CREATE (log:EncounterLog {
-            id: $id, moonId: $moonId, question: $question, userAnswer: $userAnswer,
+            id: $id, moonId: $moonId, recordId: $recordId, question: $question, userAnswer: $userAnswer,
             aiFeedback: $aiFeedback, masteryScore: $masteryScore, date: $date
         })
         CREATE (m)-[:HAS_ENCOUNTER_LOG]->(log)
@@ -338,5 +338,14 @@ class Neo4jService:
         with neo4j_client.get_session() as session:
             result = session.run(query, recordId=record_id, **log_data).single()
             return dict(result["log"]) if result else None
+
+    def get_encounter_logs(self, profile_id: str, moon_id: str, limit: int = 30):
+        """Past alien calls on a moon, newest first. Calls made before logs kept their record have no recordId."""
+        query = """
+        MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(m:Moon {id: $moonId})-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
+        RETURN log ORDER BY log.date DESC LIMIT $limit
+        """
+        with neo4j_client.get_session() as session:
+            return [dict(row["log"]) for row in session.run(query, profileId=profile_id, moonId=moon_id, limit=limit)]
 
 neo4j_service = Neo4jService()

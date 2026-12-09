@@ -26,6 +26,12 @@ def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), record_
     return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question, "language": language}
 
 
+@router.get("/logs")
+def get_encounter_logs(moon_id: str = Query(min_length=1, max_length=64), x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    """Past alien calls on a moon, newest first, to reread the answers and feedback."""
+    return neo4j_service.get_encounter_logs(x_profile_id, moon_id)
+
+
 MAX_FOLLOW_UPS = 2
 
 
