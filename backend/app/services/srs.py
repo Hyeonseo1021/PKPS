@@ -27,6 +27,27 @@ def next_review(stage: int, interval: int, ease: float, score: int, now: datetim
     }
 
 
+def schedule_after_review(item: dict, score: int, now: datetime | None = None, tz=None) -> dict:
+    """Schedule fields to save after practising a record (or term) that may not be due yet.
+
+    Only a review on or after the due date moves the schedule forward. Practising early (a
+    planet session, "retry the wrong ones", a talk) would otherwise stretch the interval each
+    time: three early rounds in one day took a new note from 1 to 15 days. Early practice that
+    goes badly still brings the review forward to tomorrow; early practice that goes well
+    leaves the schedule as it was.
+    """
+    schedule = next_review(item.get("reviewStage"), item.get("interval"), item.get("easeFactor"), score, now, tz)
+    due = item.get("nextReviewDate")
+    today = (now or datetime.now(timezone.utc)).astimezone(tz).date().isoformat()
+    if due and str(due)[:10] > today:
+        if score >= 3:
+            return {"reviewedAt": schedule["reviewedAt"]}
+        # Forgot before the date came: start over, but never push the date later than it was.
+        if schedule["nextReviewDate"] > str(due)[:10]:
+            schedule["nextReviewDate"] = str(due)[:10]
+    return schedule
+
+
 # Flashcard buttons map onto the same 1-5 scale.
 GRADE_SCORES = {"again": 1, "hard": 3, "good": 4, "easy": 5}
 

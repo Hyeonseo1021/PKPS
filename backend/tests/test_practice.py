@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from app.api import practice, terms
 from app.services import ai_service
 from app.services.ai_service import AIServiceError, extract_terms, generate_feynman_question, generate_quiz_questions
-from app.services.srs import GRADE_SCORES, next_review
+from app.services.srs import GRADE_SCORES, next_review, schedule_after_review
 
 
 class SrsTests(unittest.TestCase):
@@ -28,6 +28,32 @@ class SrsTests(unittest.TestCase):
         # 08:00 in Seoul on Dec 5 is still Dec 4 in UTC; tomorrow must be Dec 6.
         morning = datetime(2026, 12, 5, 8, 0, tzinfo=seoul).astimezone(timezone.utc)
         self.assertEqual(next_review(0, 1, 2.5, 4, now=morning, tz=seoul)['nextReviewDate'], '2026-12-06')
+
+    def test_early_practice_does_not_stretch_the_schedule(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 9, 3, 0, tzinfo=timezone.utc)
+        record = {"reviewStage": 1, "interval": 6, "easeFactor": 2.5, "nextReviewDate": "2026-12-14"}
+        # Going well before the date: schedule unchanged.
+        self.assertEqual(set(schedule_after_review(record, 5, now, timezone.utc)), {"reviewedAt"})
+        # Forgetting before the date: back to tomorrow.
+        forgot = schedule_after_review(record, 1, now, timezone.utc)
+        self.assertEqual((forgot["reviewStage"], forgot["nextReviewDate"]), (0, "2026-12-10"))
+
+    def test_due_or_new_records_move_forward(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 9, 3, 0, tzinfo=timezone.utc)
+        due = schedule_after_review({"reviewStage": 1, "interval": 6, "easeFactor": 2.5, "nextReviewDate": "2026-12-09"}, 4, now, timezone.utc)
+        self.assertEqual((due["reviewStage"], due["nextReviewDate"]), (2, "2026-12-15"))
+        new = schedule_after_review({}, 4, now, timezone.utc)
+        self.assertEqual(new["nextReviewDate"], "2026-12-10")
+
+    def test_three_early_rounds_in_a_day_stay_on_one_day(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 9, 3, 0, tzinfo=timezone.utc)
+        record = {}
+        for _ in range(3):
+            record.update({k: v for k, v in schedule_after_review(record, 4, now, timezone.utc).items() if k != "reviewedAt"})
+        self.assertEqual((record["interval"], record["nextReviewDate"]), (1, "2026-12-10"))
 
 
 class AiParsingTests(unittest.TestCase):

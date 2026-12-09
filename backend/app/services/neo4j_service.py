@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 from app.core.languages import normalize_language
-from app.services.srs import blend_understanding, next_review
+from app.services.srs import blend_understanding, schedule_after_review
 from app.db.neo4j_client import neo4j_client
 from app.models.schemas import PlanetCreate, MoonCreate, KnowledgeRecordCreate, KnowledgeRecordUpdate
 
@@ -311,7 +311,9 @@ class Neo4jService:
         if not record:
             return None
 
-        schedule = next_review(record.get("reviewStage"), record.get("interval"), record.get("easeFactor"), score)
+        # An early call that goes well keeps the current schedule (see schedule_after_review).
+        schedule = {**{k: record.get(k) for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate")},
+                    **schedule_after_review(record, score)}
         review_stage, interval, ease_factor = schedule["reviewStage"], schedule["interval"], schedule["easeFactor"]
         reviewed_at = datetime.fromisoformat(schedule["reviewedAt"])
         log_id = str(uuid.uuid4())

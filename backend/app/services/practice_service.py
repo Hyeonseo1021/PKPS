@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from app.core.languages import normalize_language
 from app.db.neo4j_client import neo4j_client
-from app.services.srs import blend_understanding, local_today, next_review
+from app.services.srs import blend_understanding, local_today, schedule_after_review
 
 OWNED_PLANET = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planetId})"
 OWNED_TERM = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet)-[:HAS_TERM]->(t:Term {id: $id})"
@@ -58,8 +58,8 @@ class PracticeService:
             if not row:
                 return None
             term = dict(row["t"])
-            schedule = next_review(term.get("reviewStage"), term.get("interval"), term.get("easeFactor"), score)
-            data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate")}
+            schedule = schedule_after_review(term, score)
+            data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate") if k in schedule}
             data["lastReviewedAt"] = schedule["reviewedAt"]
             row = session.run(f"MATCH {OWNED_TERM} SET t += $data RETURN t, p.id AS planetId", profileId=profile_id, id=term_id, data=data).single()
             return {**dict(row["t"]), "planetId": row["planetId"]}
@@ -78,8 +78,8 @@ class PracticeService:
         record = self.get_record(profile_id, record_id)
         if not record:
             return None
-        schedule = next_review(record.get("reviewStage"), record.get("interval"), record.get("easeFactor"), score)
-        data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate")}
+        schedule = schedule_after_review(record, score)
+        data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate") if k in schedule}
         data["understandingLevel"] = blend_understanding(record.get("understandingLevel"), score)
         query = f"MATCH {OWNED_RECORD} SET r += $data, r.updatedAt = $now RETURN r"
         with neo4j_client.get_session() as session:
