@@ -9,7 +9,7 @@ PKPS는 행성·위성에 학습 주제를 정리하고 기록, 복습 일정, �
 `start-dev.bat`은 데이터베이스 시작, 백엔드 패키지 설치, 테스트·빌드·린트, 백엔드와 앱 실행을 순서대로 하고 결과를 `logs` 폴더에 남깁니다. 이전에 켜둔 백엔드(8001)와 Vite(5173)는 먼저 종료합니다. 아래는 같은 과정을 손으로 하는 방법입니다.
 
 1. Docker Desktop, Python 3, Node.js와 npm을 준비합니다.
-2. 프로젝트 루트의 `.env`에 Docker Compose가 사용할 `NEO4J_USER`와 `NEO4J_PASSWORD`를 설정합니다. `backend/.env`에도 같은 값을 넣습니다. 환경 파일은 Git에 포함되지 않습니다.
+2. 프로젝트 루트의 `.env`에 Docker Compose가 사용할 `NEO4J_USER`와 `NEO4J_PASSWORD`를 설정합니다. `start-dev.bat`은 처음 실행할 때 지금 쓰는 Neo4j 버전을 `NEO4J_VERSION`으로 적어 이미지를 고정합니다. `backend/.env`에도 같은 값을 넣습니다. 환경 파일은 Git에 포함되지 않습니다.
 
    ```dotenv
    NEO4J_USER=neo4j

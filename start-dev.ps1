@@ -19,6 +19,22 @@ if (-not $dockerReady) { Write-Host 'Docker Desktop is not running. Start it and
 Set-Location $root
 docker compose up -d --remove-orphans 2>&1 | Out-String | Write-Host
 
+# Pin the Neo4j image to the version that already holds the data, once. Without a pin,
+# "latest" could jump to a new major version that cannot open the existing database.
+$envFile = Join-Path $root '.env'
+if ($dockerReady -and -not (Select-String -Path $envFile -Pattern '^NEO4J_VERSION=' -Quiet)) {
+    $version = (docker exec cosmos_neo4j neo4j --version 2>$null | Select-Object -Last 1)
+    if ($version) { $version = ($version -replace '^neo4j\s+', '').Trim() }
+    if ($version -match '^\d+\.\d+(\.\d+)?$') {
+        $raw = Get-Content -Path $envFile -Raw
+        $lead = if ($raw -and -not $raw.EndsWith("`n")) { "`r`n" } else { '' }
+        Add-Content -Path $envFile -Value "${lead}NEO4J_VERSION=$version"
+        Write-Host "Pinned Neo4j to $version in .env"
+    } else {
+        Write-Host 'Could not read the Neo4j version; still using neo4j:latest.'
+    }
+}
+
 if (-not $Quick) {
     Write-Host '== 2/5 Backend packages'
     Set-Location (Join-Path $root 'backend')

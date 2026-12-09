@@ -1,6 +1,8 @@
 services:
   neo4j:
-    image: neo4j:latest
+    # Pinned so an image update can't open the data with a newer, incompatible Neo4j.
+    # start-dev.ps1 writes the running version into .env the first time (NEO4J_VERSION).
+    image: neo4j:${NEO4J_VERSION:-latest}
     container_name: cosmos_neo4j
     ports:
       - "127.0.0.1:7474:7474" # HTTP
