@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAppStore, type FlashGrade, type KnowledgeRecord, type PracticeScope, type Term } from '../store/appStore';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
 import { boldPhrases, buildCloze, htmlToText, isClozeCorrect, type ClozeItem } from '../utils/cloze';
 import { loadMemory, saveMemory, updateMisses, type SpaceEvent } from '../utils/spaceEvents';
 import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../utils/practice';
 
-const API_BASE = 'http://localhost:8001/api';
 
 // quick: no AI, starts at once (used by space events).
 type Mode = 'mixed' | 'flash' | 'cloze' | 'quiz' | 'quick';

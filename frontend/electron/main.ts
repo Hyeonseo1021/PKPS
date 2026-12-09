@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, shell } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -41,6 +41,22 @@ function createWindow() {
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
+
+  // Links in notes open in the default browser, never as a new PKPS window or in place of the app.
+  const openOutside = (url: string) => {
+    if (/^(https?:|mailto:)/i.test(url)) void shell.openExternal(url);
+  };
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    openOutside(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (details) => {
+    const { url } = details;
+    if (url === mainWindow?.webContents.getURL()) return;
+    if (process.env.VITE_DEV_SERVER_URL && url.startsWith(process.env.VITE_DEV_SERVER_URL)) return;
+    details.preventDefault();
+    openOutside(url);
+  });
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.maximize();

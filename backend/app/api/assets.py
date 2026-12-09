@@ -49,4 +49,5 @@ async def upload_image(image: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=400, detail="PNG, JPEG, GIF, WebP 이미지만 넣을 수 있습니다.")
     name = f"{uuid.uuid4().hex}.{extension}"
     (assets_dir() / name).write_bytes(content)
-    return {"url": f"{settings.PUBLIC_BASE_URL}/assets/{name}"}
+    # A path, not a full address: notes keep working if the backend moves to another port.
+    return {"url": f"/assets/{name}"}

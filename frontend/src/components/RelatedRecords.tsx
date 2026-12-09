@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { readApiResponse } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
 import { isMemo } from '../utils/records';
 import type { RelatedResult } from '../utils/search';
 
@@ -14,7 +15,7 @@ export const RelatedRecords = ({ recordId }: { recordId: string }) => {
   useEffect(() => {
     if (!profileId) return;
     const controller = new AbortController();
-    fetch(`http://localhost:8001/api/search/related/${encodeURIComponent(recordId)}?limit=5`, {
+    fetch(`${API_BASE}/search/related/${encodeURIComponent(recordId)}?limit=5`, {
       headers: { 'X-Profile-Id': profileId }, signal: controller.signal,
     })
       .then(res => readApiResponse<RelatedResult>(res, '관련 기록을 불러오지 못했습니다.'))

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { ApiRequestError, readApiResponse, requireApiSuccess } from '../utils/apiError.ts';
+import { API_BASE } from '../utils/api.ts';
 import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 
@@ -172,7 +173,6 @@ interface AppState {
   deleteKnowledgeRecord: (id: string) => Promise<void>;
 }
 
-const API_BASE = 'http://localhost:8001/api';
 
 const sendMutation = async (url: string, options: RequestInit, fallback: string): Promise<void> => {
   const response = await fetch(url, options);

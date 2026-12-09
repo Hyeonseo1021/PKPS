@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
 import { getStudyLanguage } from '../utils/languages';
 import { isMemo } from '../utils/records';
 import { speakingFeedback } from '../utils/speakingFeedback';
@@ -11,7 +12,7 @@ import {
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
 import { SpeakingFeedbackPanel } from './SpeakingFeedbackPanel';
 
-const API = 'http://localhost:8001/api/talks';
+const API = `${API_BASE}/talks`;
 const MAX_RECORDS = 10;
 
 const appendText = (previous: string, text: string) => (previous.trim() ? `${previous.trimEnd()} ${text}` : text);

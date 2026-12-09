@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     # Images inserted into notes (sketches) are saved here and served under /assets.
     ASSETS_DIR: str = "data/assets"
     MAX_IMAGE_BYTES: int = 5 * 1024 * 1024
-    PUBLIC_BASE_URL: str = "http://localhost:8001"
 
     # Whole-library backups (zip): one automatic backup a day, the newest BACKUP_KEEP kept. 0 turns it off.
     BACKUP_DIR: str = "data/backups"

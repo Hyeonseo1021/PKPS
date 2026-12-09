@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiRequestError, readApiResponse } from './apiError.ts';
+import { API_BASE } from './api.ts';
 
-const SPEECH_API = 'http://localhost:8001/api/speech/transcribe';
+const SPEECH_API = `${API_BASE}/speech/transcribe`;
 
 type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'localService'>;
 

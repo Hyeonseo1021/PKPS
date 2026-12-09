@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore, type Planet } from '../store/appStore';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
 import { HologramAlien } from './HologramAlien';
 import { getStudyLanguage } from '../utils/languages';
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
@@ -81,7 +82,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
       // Fetch mission question using the specific moon/record ID[cite: 5]
       const params = new URLSearchParams({ moon_id: activeMoonId });
       if (requestedRecordId) params.set('record_id', requestedRecordId);
-      fetch(`http://localhost:8001/api/missions/daily?${params}`, {
+      fetch(`${API_BASE}/missions/daily?${params}`, {
         headers: { 'X-Profile-Id': profileId ?? '' }, signal: controller.signal
       })
         .then(res => readApiResponse<{ question?: unknown; record_id?: unknown }>(res, '질문을 가져오지 못했습니다. 다시 시도해 주세요.'))
@@ -114,7 +115,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
 
   const post = async <T,>(path: string, turns: CallTurn[], fallback: string) => {
     const first = firstTurn.current!;
-    const res = await fetch(`http://localhost:8001/api/missions/${path}`, {
+    const res = await fetch(`${API_BASE}/missions/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
       body: JSON.stringify({ moonId: activeMoonId, recordId, question: first.question, userAnswer: first.answer, followUps: turns }),

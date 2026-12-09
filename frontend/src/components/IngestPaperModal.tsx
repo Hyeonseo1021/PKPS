@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { useAppStore } from '../store/appStore';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -30,7 +31,6 @@ export const IngestPaperModal = ({ moonId, onClose }: Props) => {
       const formData = new FormData();
       formData.append('file', file);
 
-      const API_BASE = 'http://localhost:8001/api';
       const res = await fetch(`${API_BASE}/records/ingest_file/${moonId}`, {
         method: 'POST',
         body: formData,

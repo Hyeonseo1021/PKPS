@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
 import { isMemo } from '../utils/records';
 import { highlightParts, resultCount, type RecordHit, type SearchResult, type TermHit } from '../utils/search';
 
@@ -38,7 +39,7 @@ const SearchPaletteContent = () => {
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`http://localhost:8001/api/search/?${new URLSearchParams({ q: trimmed })}`, {
+        const res = await fetch(`${API_BASE}/search/?${new URLSearchParams({ q: trimmed })}`, {
           headers: { 'X-Profile-Id': profileId }, signal: controller.signal,
         });
         const data = await readApiResponse<SearchResult>(res, '검색하지 못했습니다.');

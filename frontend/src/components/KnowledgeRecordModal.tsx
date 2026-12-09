@@ -5,6 +5,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { IngestPaperModal } from './IngestPaperModal';
 import { TermExtractModal } from './TermExtractModal';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+import { API_BASE, API_ORIGIN, assetsForDisplay, assetsForStorage } from '../utils/api';
 import { getReviewDueType } from '../utils/reviewSchedule';
 import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
@@ -211,7 +212,7 @@ export const KnowledgeRecordModal = () => {
       setIsEditing(true);
       setTimeout(() => {
         if (editorRef.current) {
-          editorRef.current.innerHTML = sanitizeHtml(selectedRecord.content);
+          editorRef.current.innerHTML = sanitizeHtml(assetsForDisplay(selectedRecord.content));
           editorRef.current.focus();
         }
       }, 0);
@@ -235,7 +236,7 @@ export const KnowledgeRecordModal = () => {
   };
 
   const handleSave = () => {
-    const content = sanitizeHtml(editorRef.current?.innerHTML || '');
+    const content = assetsForStorage(sanitizeHtml(editorRef.current?.innerHTML || ''));
     if (!title.trim() && !content.trim()) return;
 
     if (isEditing && selectedRecordId) {
@@ -320,7 +321,7 @@ export const KnowledgeRecordModal = () => {
       const blob = await (await fetch(dataUrl)).blob();
       const form = new FormData();
       form.append('image', blob, 'sketch.png');
-      const res = await fetch('http://localhost:8001/api/assets/', { method: 'POST', body: form });
+      const res = await fetch(`${API_BASE}/assets/`, { method: 'POST', body: form });
       const { url } = await readApiResponse<{ url: string }>(res, '스케치를 저장하지 못했습니다.');
       const editor = editorRef.current;
       if (!editor) return;
@@ -337,7 +338,7 @@ export const KnowledgeRecordModal = () => {
           selection.addRange(end);
         }
       }
-      document.execCommand('insertImage', false, url);
+      document.execCommand('insertImage', false, url.startsWith('/') ? `${API_ORIGIN}${url}` : url);
     } catch (cause) {
       setOperationError(requestErrorMessage(cause, '스케치를 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.'));
     }
@@ -565,7 +566,7 @@ export const KnowledgeRecordModal = () => {
                 <div
                   className="note-body note-serif"
                   style={{ wordBreak: 'keep-all', overflowWrap: 'anywhere' }}
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedRecord.content) }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(assetsForDisplay(selectedRecord.content)) }}
                 />
               </div>
             </article>

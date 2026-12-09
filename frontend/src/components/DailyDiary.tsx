@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect } from 'react';
 import { useAppStore } from '../store/appStore';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
+import { API_BASE } from '../utils/api';
 
 export const DailyDiary = () => {
   const isDiaryOpen = useAppStore(s => s.isDiaryOpen);
@@ -54,7 +55,7 @@ const DailyDiaryContent = () => {
     setErrorMessage('');
     setStatus('evaluating');
     try {
-      const res = await fetch(`http://localhost:8001/api/missions/blank-sheet/moon/${encodeURIComponent(targetMoonId)}`, { headers: { 'X-Profile-Id': profileId ?? '' } });
+      const res = await fetch(`${API_BASE}/missions/blank-sheet/moon/${encodeURIComponent(targetMoonId)}`, { headers: { 'X-Profile-Id': profileId ?? '' } });
       const data = await readApiResponse<{ moon_id?: unknown; record_id?: unknown; topic_name?: unknown }>(res, '훈련 주제를 가져오지 못했습니다. 다시 시도해 주세요.');
       if (typeof data.moon_id !== 'string' || typeof data.record_id !== 'string' || !data.record_id || typeof data.topic_name !== 'string' || !data.topic_name.trim()) {
         throw new ApiRequestError('훈련 주제 응답이 올바르지 않습니다. 다시 시도해 주세요.');
@@ -78,7 +79,7 @@ const DailyDiaryContent = () => {
     setErrorMessage('');
     setStatus('evaluating');
     try {
-      const res = await fetch('http://localhost:8001/api/missions/blank-sheet/evaluate', {
+      const res = await fetch(`${API_BASE}/missions/blank-sheet/evaluate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
         body: JSON.stringify({ moonId, recordId, userAnswer: text })
