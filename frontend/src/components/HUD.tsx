@@ -4,6 +4,7 @@ import { AddSubjectModal } from './AddSubjectModal';
 import { DailyDiary } from './DailyDiary';
 import { SettingsModal } from './SettingsModal';
 import { SearchPalette } from './SearchPalette';
+import { SpaceEventLayer } from './SpaceEventLayer';
 
 export const HUD = ({ children }: { children: ReactNode }) => {
   const addPlanet = useAppStore(s => s.addPlanet);
@@ -116,6 +117,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
       )}
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      <SpaceEventLayer hidden={isOverlayOpen} />
       <SearchPalette />
 
       <DailyDiary />

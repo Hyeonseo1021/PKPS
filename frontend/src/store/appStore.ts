@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { ApiRequestError, readApiResponse, requireApiSuccess } from '../utils/apiError.ts';
 import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
+import type { SpaceEvent } from '../utils/spaceEvents';
 
 export interface Moon {
   id: string;
@@ -82,7 +83,8 @@ export type PracticeScope =
   | { kind: 'today' }
   | { kind: 'planet'; planetId: string }
   | { kind: 'moon'; moonId: string }
-  | { kind: 'record'; recordId: string };
+  | { kind: 'record'; recordId: string }
+  | { kind: 'event'; event: SpaceEvent };
 
 interface AppState {
   isSidebarOpen: boolean;
@@ -145,6 +147,11 @@ interface AppState {
   practiceScope: PracticeScope | null;
   openPractice: (scope: PracticeScope) => void;
   closePractice: () => void;
+
+  /** A space event on the main screen (comet, black hole, eclipse, meteor shower). */
+  activeEvent: SpaceEvent | null;
+  setActiveEvent: (event: SpaceEvent | null) => void;
+  acceptEvent: () => void;
 
   /** Presentation practice on a moon's notes, optionally starting from one record. */
   talkScope: { moonId: string; recordId?: string } | null;
@@ -447,6 +454,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   practiceScope: null,
   openPractice: (scope) => set({ practiceScope: scope, isSidebarOpen: false }),
   closePractice: () => set({ practiceScope: null }),
+
+  activeEvent: null,
+  setActiveEvent: (event) => set({ activeEvent: event }),
+  acceptEvent: () => set(state => (state.activeEvent
+    ? { practiceScope: { kind: 'event', event: state.activeEvent }, activeEvent: null, isSidebarOpen: false }
+    : {})),
 
   talkScope: null,
   openTalk: (scope) => set({ talkScope: scope, isSidebarOpen: false }),

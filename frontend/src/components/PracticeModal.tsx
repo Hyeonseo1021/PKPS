@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAppStore, type FlashGrade, type KnowledgeRecord, type PracticeScope, type Term } from '../store/appStore';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { boldPhrases, buildCloze, isClozeCorrect, type ClozeItem } from '../utils/cloze';
+import { boldPhrases, buildCloze, htmlToText, isClozeCorrect, type ClozeItem } from '../utils/cloze';
+import { loadMemory, saveMemory, updateMisses, type SpaceEvent } from '../utils/spaceEvents';
 import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../utils/practice';
 
 const API_BASE = 'http://localhost:8001/api';
 
-type Mode = 'mixed' | 'flash' | 'cloze' | 'quiz';
+// quick: no AI, starts at once (used by space events).
+type Mode = 'mixed' | 'flash' | 'cloze' | 'quiz' | 'quick';
 interface QuizQuestion { id: string; recordId: string; type: 'choice' | 'short'; question: string; choices: string[]; answer: string; explanation?: string }
 type Item =
   | { key: string; kind: 'term'; term: Term }
@@ -64,6 +66,11 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const savingResults = useRef(false);
+  // Solar flare: a burst for every five answers right in a row.
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [flare, setFlare] = useState(0);
+  const event: SpaceEvent | null = scope.kind === 'event' ? scope.event : null;
 
   const title = (() => {
     switch (scope.kind) {
@@ -71,6 +78,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       case 'planet': return `${planets.find(p => p.id === scope.planetId)?.name ?? '과목'} 연습`;
       case 'moon': return `${planets.flatMap(p => p.moons).find(m => m.id === scope.moonId)?.name ?? '위성'} 연습`;
       case 'record': return `${records.find(r => r.id === scope.recordId)?.title ?? '기록'} 연습`;
+      case 'event': return scope.event.title;
     }
   })();
   const planetIdOfRecord = (record: KnowledgeRecord) => planets.find(p => p.moons.some(m => m.id === record.moonId))?.id;
@@ -118,7 +126,15 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     const termCards = scopeTerms.slice(0, mode === 'flash' ? 30 : 10).map((term): Item => ({ key: `term-${term.id}`, kind: 'term', term }));
     let built: Item[] = [];
     let failedQuiz = 0;
-    if (mode === 'flash') {
+    if (mode === 'quick') {
+      // Blanks where a note has keywords, otherwise a recall card; then the event's glossary terms.
+      const perRecord = scope.kind === 'event' && scope.event.kind === 'comet' ? 1 : 2;
+      const fromRecords = scopeRecords.slice(0, 8).flatMap(record => {
+        const clozes = buildClozes([record], perRecord);
+        return clozes.length > 0 ? clozes : [{ key: `recall-${record.id}`, kind: 'recall', record } as Item];
+      });
+      built = interleave(fromRecords, shuffle(termCards));
+    } else if (mode === 'flash') {
       const recallCards = scopeRecords.filter(r => r.summary.trim()).slice(0, 10).map((record): Item => ({ key: `recall-${record.id}`, kind: 'recall', record }));
       built = interleave(shuffle(termCards), recallCards);
     } else if (mode === 'cloze') {
@@ -155,6 +171,13 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
 
   const answer = (correct: boolean) => {
     const item = items[index];
+    const nextStreak = correct ? streak + 1 : 0;
+    setStreak(nextStreak);
+    setBestStreak(best => Math.max(best, nextStreak));
+    if (nextStreak > 0 && nextStreak % 5 === 0) {
+      setFlare(nextStreak);
+      window.setTimeout(() => setFlare(0), 2600);
+    }
     setResults(prev => [...prev, { item, correct }]);
     if (index + 1 < items.length) setIndex(index + 1);
     else void finish([...results, { item, correct }]);
@@ -170,6 +193,16 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     setPhase('done');
     if (savingResults.current) return;
     savingResults.current = true;
+    // Missed items come back later as a meteor shower; ones answered right are cleared.
+    if (profileId) {
+      const outcomes = all.flatMap(({ item, correct }): { kind: 'record' | 'term'; id: string; correct: boolean }[] => {
+        if (item.kind === 'term') return [{ kind: 'term', id: item.term.id, correct }];
+        const recordId = recordIdOf(item);
+        return recordId ? [{ kind: 'record', id: recordId, correct }] : [];
+      });
+      const now = clockNow();
+      saveMemory(profileId, updateMisses(loadMemory(profileId, now), outcomes, now));
+    }
     const byRecord = new Map<string, { correct: number; total: number }>();
     for (const { item, correct } of all) {
       const recordId = recordIdOf(item);
@@ -209,6 +242,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   };
 
   const retryWrong = () => {
+    setStreak(0);
     const wrong = results.filter(r => !r.correct).map(r => r.item);
     setItems(shuffle(wrong));
     setIndex(0);
@@ -258,8 +292,20 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       )}
 
       <main className="custom-scrollbar flex-1 overflow-y-auto">
-        {phase === 'setup' && (
+        {phase === 'setup' && event && event.kind !== 'eclipse' && (
+          <div className="mx-auto w-full max-w-[44rem] px-10 pt-24 pb-20 text-center">
+            <p className="text-sm text-white/45">{EVENT_LABEL[event.kind]}</p>
+            <p className="note-serif mt-4 text-4xl leading-tight text-white">{event.title}</p>
+            <p className="mt-6 text-lg leading-8 text-white/70">{event.description}</p>
+            <p className="mt-3 text-sm text-white/45">기록 {scopeRecords.length}개{scopeTerms.length > 0 ? `, 용어 ${scopeTerms.length}개` : ''} · AI 없이 바로 시작해요</p>
+            {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/75">{error}</p>}
+            <button autoFocus onClick={() => void start('quick')} className="mt-12 rounded-xl bg-hologram-cyan px-12 py-4 font-medium text-black transition-colors hover:bg-white">{EVENT_ACTION[event.kind]}</button>
+          </div>
+        )}
+
+        {phase === 'setup' && (!event || event.kind === 'eclipse') && (
           <div className="mx-auto w-full max-w-[64rem] px-10 pt-10 pb-20">
+            {event && <p className="mb-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/75">{event.description}</p>}
             <p className="text-lg text-white/60">
               {scope.kind === 'today' ? '복습할 때가 된' : '이번에 쓸'} 기록 <span className="text-white">{scopeRecords.length}개</span>, 용어 카드 <span className="text-white">{dueTerms}장</span>
             </p>
@@ -281,6 +327,12 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
           <div className="flex h-full items-center justify-center px-10 text-center text-white/60">{loadingText}</div>
         )}
 
+        {phase === 'running' && flare > 0 && (
+          <div role="status" className="solar-flare pointer-events-none fixed left-1/2 top-24 z-[700] -translate-x-1/2 rounded-full border border-warning/40 bg-warning/15 px-8 py-3 text-warning backdrop-blur-md">
+            태양 플레어 · {flare}연속 정답
+          </div>
+        )}
+
         {phase === 'running' && current && (
           <div className="mx-auto w-full max-w-[56rem] px-10 pt-14 pb-20">
             {notice && <p className="mb-6 text-sm text-white/50">{notice}</p>}
@@ -295,6 +347,8 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
           <div className="mx-auto w-full max-w-[48rem] px-10 pt-20 pb-20 text-center">
             <p className="text-white/50">끝났어요</p>
             <p className="note-serif mt-3 text-6xl text-white">{results.filter(r => r.correct).length} / {results.length}</p>
+            {event && <p className="mt-4 text-lg text-white/80">{eventOutcome(event, results.filter(r => r.correct).length, results.length)}</p>}
+            {bestStreak >= 3 && <p className="mt-2 text-sm text-warning">최고 {bestStreak}연속 정답</p>}
             <p className="mt-4 text-white/60">결과에 맞춰 기록의 이해도와 다음 복습 날짜를 바꾸고, 오늘 학습 기록에 더했어요.</p>
             {notice && <p className="mt-4 text-sm text-white/50">{notice}</p>}
             <div className="mt-10 flex justify-center gap-3">
@@ -310,6 +364,18 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     </div>
   );
 };
+
+const EVENT_LABEL: Record<SpaceEvent['kind'], string> = { comet: '돌발 퀴즈', blackhole: '잊혀가는 기록 구하기', eclipse: '행성 집중', meteor: '틀린 문제 다시' };
+const EVENT_ACTION: Record<SpaceEvent['kind'], string> = { comet: '혜성 잡기', blackhole: '기록 꺼내기', eclipse: '시작', meteor: '유성우 맞기' };
+
+function eventOutcome(event: SpaceEvent, correct: number, total: number) {
+  switch (event.kind) {
+    case 'comet': return correct === total ? '혜성을 통째로 잡았어요.' : `혜성 조각 ${correct}개를 잡았어요.`;
+    case 'blackhole': return correct === total ? '빨려 들어가던 기록을 모두 꺼냈어요.' : `${total}개 중 ${correct}개를 꺼냈어요. 나머지는 다음 복습에서 다시 나와요.`;
+    case 'meteor': return correct === total ? '유성우를 다 맞혔어요. 틀린 목록이 비었어요.' : `${correct}개를 맞혔어요. 또 틀린 ${total - correct}개는 다음 유성우에 다시 와요.`;
+    case 'eclipse': return '일식이 지나갔어요.';
+  }
+}
 
 const ModeButton = ({ title, description, onClick, featured = false, disabled = false }: { title: string; description: string; onClick: () => void; featured?: boolean; disabled?: boolean }) => (
   <button
@@ -367,7 +433,9 @@ const RecallCard = ({ record, onAnswer }: { record: KnowledgeRecord; onAnswer: (
         <button autoFocus onClick={() => setFlipped(true)} className={`${primary} mt-12`}>요약 보기</button>
       ) : (
         <>
-          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6 text-xl leading-9 text-white/90">{record.summary}</div>
+          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6 text-xl leading-9 text-white/90">
+            {record.summary.trim() || `${htmlToText(record.content).slice(0, 400)}${htmlToText(record.content).length > 400 ? '…' : ''}`}
+          </div>
           <div className="mt-8 flex gap-2">
             <button onClick={() => onAnswer(false)} className={secondary}>떠올리지 못했음</button>
             <button onClick={() => onAnswer(true)} className={primary}>떠올렸음</button>

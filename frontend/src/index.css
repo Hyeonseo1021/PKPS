@@ -210,3 +210,29 @@ body {
   background: var(--accent);
 }
 .note-range:focus-visible { outline: 2px solid rgba(var(--accent-rgb), 0.5); outline-offset: 4px; }
+
+/* Solar flare: a short burst when answers are right five in a row. */
+.solar-flare {
+  animation: solar-flare 2.6s ease-out forwards;
+  box-shadow: 0 0 40px rgba(var(--warning-rgb), 0.35);
+}
+@keyframes solar-flare {
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(0.92); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+  22% { transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .solar-flare { animation: none; }
+}
+
+/* A space event card arrives once, from below. */
+.space-event-card { animation: space-event-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes space-event-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .space-event-card { animation: none; }
+}

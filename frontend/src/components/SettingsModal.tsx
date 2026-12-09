@@ -1,6 +1,11 @@
 import { useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { requestErrorMessage } from '../utils/apiError';
+import { eventsEnabled, loadMemory, previewEvent, setEventsEnabled, type SpaceEventKind } from '../utils/spaceEvents';
+
+const PREVIEWS: { kind: SpaceEventKind; label: string }[] = [
+  { kind: 'comet', label: '혜성' }, { kind: 'blackhole', label: '블랙홀' }, { kind: 'meteor', label: '유성우' }, { kind: 'eclipse', label: '일식' },
+];
 
 const RESET_WORD = '초기화';
 
@@ -19,6 +24,23 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
+  const [eventsOn, setEventsOn] = useState(eventsEnabled);
+  const setActiveEvent = useAppStore(s => s.setActiveEvent);
+
+  const toggleEvents = () => {
+    setEventsEnabled(!eventsOn);
+    setEventsOn(!eventsOn);
+    if (eventsOn) setActiveEvent(null);
+  };
+  const preview = (kind: SpaceEventKind) => {
+    const state = useAppStore.getState();
+    const now = Date.now();
+    setActiveEvent(previewEvent(kind, {
+      records: state.knowledgeRecords, terms: state.terms, planets: state.planets,
+      memory: loadMemory(state.profileId ?? '', now), now, rand: Math.random,
+    }));
+    onClose();
+  };
 
   const moonCount = planets.reduce((sum, planet) => sum + planet.moons.length, 0);
   const isEmpty = planets.length === 0;
@@ -67,7 +89,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
         aria-modal="true"
         aria-labelledby="settings-title"
         onMouseDown={e => e.stopPropagation()}
-        className="w-[min(92vw,34rem)] rounded-2xl border border-white/10 bg-panel p-8 shadow-2xl"
+        className="custom-scrollbar max-h-[88vh] w-[min(92vw,34rem)] overflow-y-auto rounded-2xl border border-white/10 bg-panel p-8 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 id="settings-title" className="text-2xl text-white">설정</h2>
@@ -92,6 +114,29 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
             >
               {nameStatus === 'saving' ? '저장 중…' : nameStatus === 'saved' ? '저장됨' : '저장'}
             </button>
+          </div>
+        </section>
+
+        <section className="mt-8 border-t border-white/[0.07] pt-8">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h3 className="text-white">우주 이벤트</h3>
+              <p className="mt-1 text-sm leading-6 text-white/45">혜성(돌발 퀴즈), 블랙홀(잊혀가는 기록), 유성우(틀린 문제), 일식(행성 집중)이 가끔 나타나요. 하루 최대 4번.</p>
+            </div>
+            <button
+              role="switch"
+              aria-checked={eventsOn}
+              onClick={toggleEvents}
+              className={`h-7 w-12 shrink-0 rounded-full p-1 transition-colors ${eventsOn ? 'bg-hologram-cyan' : 'bg-white/15'}`}
+            >
+              <span className={`block h-5 w-5 rounded-full bg-base transition-transform ${eventsOn ? 'translate-x-5' : ''}`} />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-white/40">미리 보기</span>
+            {PREVIEWS.map(item => (
+              <button key={item.kind} onClick={() => preview(item.kind)} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/[0.06]">{item.label}</button>
+            ))}
           </div>
         </section>
 

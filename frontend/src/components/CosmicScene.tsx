@@ -4,6 +4,7 @@ import { getDifficultyColor, useAppStore, type Planet, type Moon } from '../stor
 import { useEffect, useMemo, useRef } from 'react';
 import { generateClouds, generateRings, generateSunSurface, generateSurface, planetLook, type SurfacePixels } from '../utils/planetSurface';
 import * as THREE from 'three';
+import { SpaceEventVisuals } from './SpaceEventVisuals';
 
 type SceneTime = { current: number };
 
@@ -152,6 +153,7 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
   const surfaceRef = useRef<THREE.Mesh>(null);
   const cloudRef = useRef<THREE.Mesh>(null);
   const setSelected = useAppStore(s => s.setSelectedPlanetId);
+  const eclipsed = useAppStore(s => s.activeEvent?.kind === 'eclipse' && s.activeEvent.planetId === planet.id);
   const planetColor = getDifficultyColor(planet.difficulty);
 
   const look = useMemo(() => planetLook(planet.id, planetColor), [planet.id, planetColor]);
@@ -202,6 +204,16 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
             </mesh>
           )}
           {look.atmosphere && <Atmosphere radius={PLANET_RADIUS} color={look.atmosphere} />}
+          {eclipsed && (
+            <>
+              {/* Eclipse: the planet goes dark with a bright rim. */}
+              <mesh scale={1.02} raycast={() => null}>
+                <sphereGeometry args={[PLANET_RADIUS, 64, 64]} />
+                <meshBasicMaterial color="#000000" transparent opacity={0.72} depthWrite={false} />
+              </mesh>
+              <Atmosphere radius={PLANET_RADIUS * 1.02} color="#e7eaf0" intensity={1.8} haloScale={1.45} />
+            </>
+          )}
           {rings && ringGeometry && (
             <mesh geometry={ringGeometry} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
               <meshStandardMaterial map={rings} transparent side={THREE.DoubleSide} depthWrite={false} roughness={1} />
@@ -311,6 +323,7 @@ const SceneContent = () => {
         <Html position={[0, 3.5, 0]} center style={{ color: 'white', fontSize: '23px', whiteSpace: 'nowrap', pointerEvents: 'none' }}>{username}</Html>
         
         {planets.map(p => <PlanetMesh key={p.id} planet={p} sceneTime={sceneTime} />)}
+        {!selectedPlanetId && <SpaceEventVisuals />}
 
     </>
   );

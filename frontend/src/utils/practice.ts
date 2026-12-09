@@ -23,6 +23,12 @@ export function recordsInScope(scope: PracticeScope, records: KnowledgeRecord[],
     case 'record': return notes.filter(r => r.id === scope.recordId);
     case 'moon': picked = notes.filter(r => r.moonId === scope.moonId); break;
     case 'planet': picked = notes.filter(r => planetOfMoon(planets, r.moonId)?.id === scope.planetId); break;
+    case 'event': {
+      const { planetId, recordIds } = scope.event;
+      if (planetId) { picked = notes.filter(r => planetOfMoon(planets, r.moonId)?.id === planetId); break; }
+      // The event chose these notes (in its own order).
+      return recordIds.map(id => notes.find(r => r.id === id)).filter((r): r is KnowledgeRecord => Boolean(r));
+    }
   }
   return [...picked].sort((a, b) => Number(isDue(b)) - Number(isDue(a)) || a.understandingLevel - b.understandingLevel);
 }
@@ -39,6 +45,11 @@ export function termsInScope(scope: PracticeScope, terms: Term[], records: Knowl
       break;
     }
     case 'record': picked = terms.filter(t => t.sourceRecordId === scope.recordId); break;
+    case 'event': {
+      const { planetId, termIds } = scope.event;
+      if (planetId) { picked = terms.filter(t => t.planetId === planetId); break; }
+      return termIds.map(id => terms.find(t => t.id === id)).filter((t): t is Term => Boolean(t));
+    }
   }
   return [...picked].sort((a, b) => Number(isTermDue(b, now)) - Number(isTermDue(a, now)));
 }
