@@ -11,15 +11,64 @@ class AIServiceError(Exception):
         super().__init__(message)
         self.status_code = status_code
 
-def _call_lm_studio(messages: list) -> str:
+
+class AIFormatError(AIServiceError):
+    """The model answered, but not in the shape asked for. Worth one more try."""
+
+
+# Grading should give the same answer the same score; writing questions can vary.
+GRADING = 0.1
+STRUCTURED = 0.3
+CREATIVE = 0.7
+
+
+def _retry_format(make, attempts: int = 2):
+    """Runs make() again once when the model's reply had the wrong shape."""
+    for attempt in range(attempts):
+        try:
+            return make()
+        except AIFormatError:
+            if attempt == attempts - 1:
+                raise
+
+
+def _schema_format(schema: dict) -> dict:
+    return {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}
+
+
+def _array_of(item: dict, key: str) -> dict:
+    """A JSON schema for {key: [item, ...]} (an object at the top, as structured output expects)."""
+    return {"type": "object", "properties": {key: {"type": "array", "items": item}}, "required": [key], "additionalProperties": False}
+
+
+def _object(**properties) -> dict:
+    return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+
+
+STRING = {"type": "string"}
+STRINGS = {"type": "array", "items": STRING}
+
+
+def _unwrap(data, key: str):
+    """A list the model sent either bare or inside {key: [...]}."""
+    return data.get(key) if isinstance(data, dict) else data
+
+
+def _call_lm_studio(messages: list, temperature: float = CREATIVE, schema: dict | None = None) -> str:
+    """One chat completion. With a JSON schema, LM Studio constrains the reply to it (structured output);
+    a server or model that refuses response_format is asked again without it."""
     payload = {
         "model": settings.LM_MODEL_NAME,
         "messages": messages,
-        "temperature": 0.7,
+        "temperature": temperature,
         "max_tokens": settings.LM_MAX_TOKENS
     }
+    if schema:
+        payload["response_format"] = _schema_format(schema)
     try:
         response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=60)
+        if schema and response.status_code == 400:
+            return _call_lm_studio(messages, temperature)
         response.raise_for_status()
     except requests.Timeout as exc:
         raise AIServiceError("로컬 AI 모델의 응답이 너무 오래 걸립니다. 더 가벼운 모델을 선택하거나 LM Studio 상태를 확인한 뒤 다시 시도해 주세요.", 504) from exc
@@ -35,9 +84,9 @@ def _call_lm_studio(messages: list) -> str:
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise AIServiceError("로컬 AI 서버의 응답을 읽을 수 없습니다. 다시 시도해 주세요.") from exc
     if choice.get("finish_reason") == "length":
-        raise AIServiceError("로컬 AI 응답이 중간에서 끊겼습니다. 다시 시도해 주세요.")
+        raise AIFormatError("로컬 AI 응답이 중간에서 끊겼습니다. 다시 시도해 주세요.")
     if not isinstance(content, str) or not content.strip():
-        raise AIServiceError("로컬 AI 서버가 빈 응답을 보냈습니다. 다시 시도해 주세요.")
+        raise AIFormatError("로컬 AI 서버가 빈 응답을 보냈습니다. 다시 시도해 주세요.")
     return content.strip()
 
 def generate_feynman_question(topic_name: str, content: str, language: str = DEFAULT_LANGUAGE) -> str:
@@ -58,10 +107,12 @@ def generate_feynman_question(topic_name: str, content: str, language: str = DEF
         {"role": "system", "content": system},
         {"role": "user", "content": f"다음은 지구인이 작성한 지식입니다:\n\n[주제: {topic_name}]\n{content}\n\n{instruction}"}
     ]
-    question = _call_lm_studio(messages).strip()
-    if not question.endswith(("?", "？")):
-        raise AIServiceError("AI 질문이 문장 중간에서 끊겼습니다. 다시 시도해 주세요.")
-    return question
+    def attempt():
+        question = _call_lm_studio(messages, CREATIVE).strip()
+        if not question.endswith(("?", "？")):
+            raise AIFormatError("AI 질문이 문장 중간에서 끊겼습니다. 다시 시도해 주세요.")
+        return question
+    return _retry_format(attempt)
 
 def _conversation(question: str, answer: str, follow_ups: list[dict] | None) -> str:
     lines = [f"외계인: {question}", f"지구인: {answer}"]
@@ -86,7 +137,7 @@ def generate_follow_up(topic_name: str, content: str, question: str, answer: str
         )},
         {"role": "user", "content": f"정답 기준 지식:\n[주제: {topic_name}]\n{content}\n\n지금까지의 대화:\n{_conversation(question, answer, follow_ups)}"},
     ]
-    reply = _call_lm_studio(messages).strip()
+    reply = _call_lm_studio(messages, CREATIVE).strip()
     if "[DONE]" in reply.upper() or not reply.endswith(("?", "？")):
         return None
     # Keep only the last sentence if the model added a preamble.
@@ -123,19 +174,18 @@ def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer
         )}
     ]
 
-    raw_response = _call_lm_studio(messages)
-
-    score_match = re.search(r'\[SCORE:\s*(\d+)\]', raw_response, re.IGNORECASE)
-    feedback_match = re.search(r'\[FEEDBACK:\s*(.*?)\]', raw_response, re.IGNORECASE | re.DOTALL)
-    if not score_match or not feedback_match or not feedback_match.group(1).strip():
-        raise AIServiceError("AI 평가 결과의 형식이 올바르지 않습니다. 답변을 저장하지 않았습니다. 다시 시도해 주세요.")
-    score = int(score_match.group(1))
-    if not 1 <= score <= 5:
-        raise AIServiceError("AI 평가 점수가 범위를 벗어났습니다. 답변을 저장하지 않았습니다. 다시 시도해 주세요.")
-    return {
-        "score": score,
-        "feedback": feedback_match.group(1).strip()
-    }
+    def attempt():
+        raw_response = _call_lm_studio(messages, GRADING)
+        score_match = re.search(r'\[SCORE:\s*(\d+)\]', raw_response, re.IGNORECASE)
+        # Up to the last "]", so brackets inside the feedback do not cut it short.
+        feedback_match = re.search(r'\[FEEDBACK:\s*(.*)\]', raw_response, re.IGNORECASE | re.DOTALL)
+        if not score_match or not feedback_match or not feedback_match.group(1).strip():
+            raise AIFormatError("AI 평가 결과의 형식이 올바르지 않습니다. 답변을 저장하지 않았습니다. 다시 시도해 주세요.")
+        score = int(score_match.group(1))
+        if not 1 <= score <= 5:
+            raise AIFormatError("AI 평가 점수가 범위를 벗어났습니다. 답변을 저장하지 않았습니다. 다시 시도해 주세요.")
+        return {"score": score, "feedback": feedback_match.group(1).strip()}
+    return _retry_format(attempt)
 
 def evaluate_blank_sheet(topic_name: str, content: str, user_answer: str) -> dict:
     """
@@ -147,18 +197,17 @@ def evaluate_blank_sheet(topic_name: str, content: str, user_answer: str) -> dic
         {"role": "user", "content": f"정답 기준 지식:\n[주제: {topic_name}]\n{content}\n\n지구인의 백지 복습 내용:\n{user_answer}"}
     ]
 
-    raw_response = _call_lm_studio(messages)
+    error = "AI가 백지 복습 결과를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요."
 
-    try:
-        data = json.loads(raw_response)
-    except json.JSONDecodeError as exc:
-        raise AIServiceError("AI가 백지 복습 결과를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.") from exc
-    if not isinstance(data, dict) or any(
-        not isinstance(data.get(key), list) or any(not isinstance(item, str) for item in data[key])
-        for key in ("remembered", "missed")
-    ):
-        raise AIServiceError("AI가 백지 복습 결과를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.")
-    return {"remembered": data["remembered"], "missed": data["missed"]}
+    def attempt():
+        data = _json_reply(messages, error, GRADING, _object(remembered=STRINGS, missed=STRINGS))
+        if not isinstance(data, dict) or any(
+            not isinstance(data.get(key), list) or any(not isinstance(item, str) for item in data[key])
+            for key in ("remembered", "missed")
+        ):
+            raise AIFormatError(error)
+        return {"remembered": data["remembered"], "missed": data["missed"]}
+    return _retry_format(attempt)
 
 def generate_moon_summary(moon_name: str, records: list) -> str:
     """
@@ -188,22 +237,22 @@ def ingest_paper_text(text: str) -> list:
         {"role": "user", "content": f"논문 텍스트:\n{text}"}
     ]
 
-    raw_response = _call_lm_studio(messages)
+    schema = _array_of(_object(title=STRING, summary=STRING, content=STRING), "cards")
 
-    try:
-        records = json.loads(raw_response)
-    except json.JSONDecodeError as exc:
-        raise AIServiceError("AI가 논문 분석 결과를 올바른 형식으로 보내지 않았습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.") from exc
-    if not isinstance(records, list) or not records or len(records) > 3:
-        raise AIServiceError("AI가 논문 카드 목록을 올바르게 만들지 못했습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.")
-    limits = {"title": 240, "summary": 5000, "content": 50000}
-    for record in records:
-        if not isinstance(record, dict) or any(
-            not isinstance(record.get(key), str) or not record[key].strip() or len(record[key]) > limit
-            for key, limit in limits.items()
-        ):
-            raise AIServiceError("AI가 논문 카드 내용을 올바르게 만들지 못했습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.")
-    return records
+    def attempt():
+        records = _unwrap(_json_reply(messages, "AI가 논문 분석 결과를 올바른 형식으로 보내지 않았습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.", STRUCTURED, schema), "cards")
+        if not isinstance(records, list) or not records:
+            raise AIFormatError("AI가 논문 카드 목록을 올바르게 만들지 못했습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.")
+        records = records[:3]  # asked for three; a fourth is dropped rather than failing everything
+        limits = {"title": 240, "summary": 5000, "content": 50000}
+        for record in records:
+            if not isinstance(record, dict) or any(
+                not isinstance(record.get(key), str) or not record[key].strip() or len(record[key]) > limit
+                for key, limit in limits.items()
+            ):
+                raise AIFormatError("AI가 논문 카드 내용을 올바르게 만들지 못했습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.")
+        return records
+    return _retry_format(attempt)
 
 
 def _extract_json(raw: str):
@@ -221,6 +270,18 @@ def _extract_json(raw: str):
         start = min(starts)
         end = max(text.rfind("]"), text.rfind("}"))
         return json.loads(text[start:end + 1])
+
+
+def _extract_json_reply(call, messages: list, error: str, temperature: float, schema: dict | None):
+    try:
+        return _extract_json(call(messages, temperature, schema))
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise AIFormatError(error) from exc
+
+
+def _json_reply(messages: list, error: str, temperature: float = STRUCTURED, schema: dict | None = None):
+    """The model's reply as parsed JSON; a reply that is not JSON is a format error (retried once)."""
+    return _extract_json_reply(_call_lm_studio, messages, error, temperature, schema)
 
 
 def _plain_text(html: str) -> str:
@@ -244,12 +305,15 @@ def extract_terms(title: str, content: str, language: str = DEFAULT_LANGUAGE, ex
         {"role": "system", "content": "너는 학습 노트에서 용어장을 만드는 도우미이다. 반드시 JSON 배열로만 답하라. 각 항목은 {\"term\": 용어, \"definition\": 한두 문장 뜻, \"example\": 짧은 예시나 예문} 형식이다. 마크다운이나 설명은 쓰지 마라." + vocab_rule},
         {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이미 용어장에 있는 용어(제외): {skip or '없음'}\n\n이 노트에서 복습할 가치가 있는 핵심 용어를 최대 8개 뽑아라. 노트에 실제로 나오는 용어만 고르라."},
     ]
-    try:
-        data = _extract_json(_call_lm_studio(messages))
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise AIServiceError("AI가 용어 목록을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.") from exc
-    if not isinstance(data, list):
-        raise AIServiceError("AI가 용어 목록을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.")
+    error = "AI가 용어 목록을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요."
+    schema = _array_of(_object(term=STRING, definition=STRING, example=STRING), "terms")
+
+    def attempt():
+        data = _unwrap(_json_reply(messages, error, STRUCTURED, schema), "terms")
+        if not isinstance(data, list):
+            raise AIFormatError(error)
+        return data
+    data = _retry_format(attempt)
     terms = []
     seen = {t.strip().lower() for t in existing or []}
     for item in data:
@@ -273,14 +337,16 @@ def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LA
     messages = [
         {"role": "system", "content": "너는 복습 퀴즈 출제자이다. 반드시 JSON 배열로만 답하라. 각 문제는 다음 둘 중 하나다.\n"
             "객관식: {\"type\": \"choice\", \"question\": 질문, \"choices\": [보기 4개], \"answer\": 정답 보기와 똑같은 문자열, \"explanation\": 한 문장 해설}\n"
-            "단답형: {\"type\": \"short\", \"question\": 질문, \"answer\": 짧은 모범 답, \"explanation\": 한 문장 해설}\n"
+            "단답형: {\"type\": \"short\", \"question\": 질문, \"choices\": [], \"answer\": 짧은 모범 답, \"explanation\": 한 문장 해설}\n"
             "마크다운이나 다른 말은 쓰지 마라. 기본은 한국어다." + lang_rule},
         {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이 노트 내용만으로 풀 수 있는 문제를 객관식 3개, 단답형 1개 만들어라. 단순 암기보다 이해를 확인하는 문제를 우선하라."},
     ]
-    try:
-        data = _extract_json(_call_lm_studio(messages))
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise AIServiceError("AI가 퀴즈를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.") from exc
+    item_schema = _object(type={"type": "string", "enum": ["choice", "short"]}, question=STRING, choices=STRINGS, answer=STRING, explanation=STRING)
+    return _retry_format(lambda: _quiz_from(_unwrap(_json_reply(
+        messages, "AI가 퀴즈를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.", STRUCTURED, _array_of(item_schema, "questions")), "questions")))
+
+
+def _quiz_from(data) -> list[dict]:
     questions = []
     for item in data if isinstance(data, list) else []:
         if not isinstance(item, dict):
@@ -299,5 +365,5 @@ def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LA
         elif kind == "short":
             questions.append({"type": "short", "question": question, "choices": [], "answer": answer, "explanation": explanation})
     if not questions:
-        raise AIServiceError("AI가 쓸 수 있는 퀴즈를 만들지 못했습니다. 다시 시도해 주세요.")
+        raise AIFormatError("AI가 쓸 수 있는 퀴즈를 만들지 못했습니다. 다시 시도해 주세요.")
     return questions[:4]

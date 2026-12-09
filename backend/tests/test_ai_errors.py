@@ -1,4 +1,5 @@
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 import requests
@@ -120,3 +121,49 @@ class AIErrorTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AIFormatRetryTests(unittest.TestCase):
+    def test_a_bad_shape_is_asked_once_more(self):
+        replies = ['형식 없음', '[SCORE: 3]\n[FEEDBACK: 괜찮아요]']
+        with patch('app.services.ai_service._call_lm_studio', side_effect=replies) as call:
+            result = evaluate_feynman_answer('topic', 'source', 'question', 'answer')
+        self.assertEqual((result['score'], call.call_count), (3, 2))
+
+    def test_connection_failures_are_not_retried(self):
+        with patch('app.services.ai_service._call_lm_studio', side_effect=AIServiceError('offline', 503)) as call:
+            with self.assertRaises(AIServiceError):
+                evaluate_feynman_answer('topic', 'source', 'question', 'answer')
+        self.assertEqual(call.call_count, 1)
+
+    def test_grading_uses_a_low_temperature(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='[SCORE: 4]\n[FEEDBACK: 좋아요]') as call:
+            evaluate_feynman_answer('topic', 'source', 'question', 'answer')
+        self.assertLessEqual(call.call_args.args[1], 0.2)
+
+    def test_brackets_inside_feedback_are_kept(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='[SCORE: 4]\n[FEEDBACK: [정의] 부분이 좋아요]'):
+            result = evaluate_feynman_answer('topic', 'source', 'question', 'answer')
+        self.assertEqual(result['feedback'], '[정의] 부분이 좋아요')
+
+    def test_blank_sheet_reads_json_inside_a_code_fence(self):
+        raw = '```json\n{"remembered": ["a"], "missed": ["b"]}\n```'
+        with patch('app.services.ai_service._call_lm_studio', return_value=raw):
+            self.assertEqual(evaluate_blank_sheet('t', 's', 'a'), {'remembered': ['a'], 'missed': ['b']})
+
+    def test_extra_paper_cards_are_dropped_not_fatal(self):
+        card = {'title': 'T', 'summary': 'S', 'content': 'C'}
+        import json
+        with patch('app.services.ai_service._call_lm_studio', return_value=json.dumps({'cards': [card] * 4})):
+            self.assertEqual(len(ingest_paper_text('paper')), 3)
+
+    def test_structured_output_is_requested_and_dropped_when_refused(self):
+        ok = {'choices': [{'message': {'content': '{"a": 1}'}}]}
+        with patch('app.services.ai_service.requests.post') as post:
+            refused, accepted = unittest.mock.MagicMock(status_code=400), unittest.mock.MagicMock(status_code=200)
+            accepted.json.return_value = ok
+            post.side_effect = [refused, accepted]
+            _call_lm_studio([], 0.1, {'type': 'object'})
+        first, second = (c.kwargs['json'] for c in post.call_args_list)
+        self.assertEqual(first['response_format']['type'], 'json_schema')
+        self.assertNotIn('response_format', second)

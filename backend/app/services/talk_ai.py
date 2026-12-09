@@ -1,8 +1,7 @@
 """AI parts of presentation practice: an outline, audience questions and the overall review."""
-import json
-
 from app.core.languages import DEFAULT_LANGUAGE, language_name, normalize_language
-from app.services.ai_service import AIServiceError, _call_lm_studio, _extract_json
+from app.services import ai_service
+from app.services.ai_service import CREATIVE, GRADING, STRING, STRINGS, STRUCTURED, AIFormatError, _object, _retry_format, _unwrap
 
 AUDIENCES = {
     "peer": "같은 수업을 듣는 친구들",
@@ -18,11 +17,13 @@ def _speak_rule(language: str) -> str:
     return "" if language == DEFAULT_LANGUAGE else f" 발표자는 {language_name(language)}로 발표를 연습 중이다."
 
 
-def _json_reply(messages: list, error: str):
-    try:
-        return _extract_json(_call_lm_studio(messages))
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise AIServiceError(error) from exc
+def _json_reply(messages: list, error: str, temperature: float = STRUCTURED, schema: dict | None = None):
+    return ai_service._extract_json_reply(_call_lm_studio, messages, error, temperature, schema)
+
+
+def _call_lm_studio(messages: list, temperature: float = STRUCTURED, schema: dict | None = None) -> str:
+    # Looked up here so tests can stand in for the model on this module alone.
+    return ai_service._call_lm_studio(messages, temperature, schema)
 
 
 # Models sometimes fill an empty list with a placeholder instead of leaving it empty.
@@ -51,15 +52,18 @@ def generate_outline(topic: str, material: str, minutes: int, audience: str, lan
             f"발표 주제: {topic}\n청중: {AUDIENCES[audience]}\n발표 시간: {minutes}분\n\n발표 자료:\n{material[:MATERIAL_CHARS]}"
         )},
     ]
-    data = _json_reply(messages, "AI가 발표 뼈대를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.")
-    if not isinstance(data, dict):
-        raise AIServiceError("AI가 발표 뼈대를 만들지 못했습니다. 다시 시도해 주세요.")
-    points = _strings(data.get("points"), 5)
-    opening = str(data.get("opening") or "").strip()[:400]
-    closing = str(data.get("closing") or "").strip()[:400]
-    if not points:
-        raise AIServiceError("AI가 발표 뼈대를 만들지 못했습니다. 다시 시도해 주세요.")
-    return {"opening": opening, "points": points, "closing": closing}
+    def attempt():
+        data = _json_reply(messages, "AI가 발표 뼈대를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.",
+                           STRUCTURED, _object(opening=STRING, points=STRINGS, closing=STRING))
+        if not isinstance(data, dict):
+            raise AIFormatError("AI가 발표 뼈대를 만들지 못했습니다. 다시 시도해 주세요.")
+        points = _strings(data.get("points"), 5)
+        opening = str(data.get("opening") or "").strip()[:400]
+        closing = str(data.get("closing") or "").strip()[:400]
+        if not points:
+            raise AIFormatError("AI가 발표 뼈대를 만들지 못했습니다. 다시 시도해 주세요.")
+        return {"opening": opening, "points": points, "closing": closing}
+    return _retry_format(attempt)
 
 
 def generate_questions(topic: str, material: str, transcript: str, audience: str,
@@ -75,10 +79,14 @@ def generate_questions(topic: str, material: str, transcript: str, audience: str
         )},
         {"role": "user", "content": f"발표 주제: {topic}\n\n발표 자료:\n{material[:MATERIAL_CHARS]}\n\n실제 발표(받아쓰기):\n{transcript[:MATERIAL_CHARS]}"},
     ]
-    questions = _strings(_json_reply(messages, "AI가 질문을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요."), count, 500)
-    if not questions:
-        raise AIServiceError("AI가 질문을 만들지 못했습니다. 다시 시도해 주세요.")
-    return questions
+    def attempt():
+        data = _json_reply(messages, "AI가 질문을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요.", CREATIVE,
+                           {"type": "object", "properties": {"questions": STRINGS}, "required": ["questions"], "additionalProperties": False})
+        questions = _strings(_unwrap(data, "questions"), count, 500)
+        if not questions:
+            raise AIFormatError("AI가 질문을 만들지 못했습니다. 다시 시도해 주세요.")
+        return questions
+    return _retry_format(attempt)
 
 
 def evaluate_talk(topic: str, material: str, transcript: str, qa: list[dict], minutes: int, seconds: int,
@@ -103,16 +111,24 @@ def evaluate_talk(topic: str, material: str, transcript: str, qa: list[dict], mi
             f"발표 자료:\n{material[:MATERIAL_CHARS]}\n\n실제 발표(받아쓰기):\n{transcript[:MATERIAL_CHARS]}\n\n질의응답:\n{qa_text}"
         )},
     ]
-    data = _json_reply(messages, "AI 평가 결과의 형식이 올바르지 않습니다. 저장하지 않았습니다. 다시 시도해 주세요.")
-    if not isinstance(data, dict):
-        raise AIServiceError("AI 평가 결과의 형식이 올바르지 않습니다. 저장하지 않았습니다. 다시 시도해 주세요.")
-    try:
-        score = int(data.get("score"))
-    except (TypeError, ValueError):
-        score = 0
+    fields = dict(score={"type": "integer"}, summary=STRING, strengths=STRINGS, missing=STRINGS, mistakes=STRINGS, structure=STRING, qa=STRING)
+    if language != DEFAULT_LANGUAGE:
+        fields["corrections"] = STRINGS
+
+    def attempt():
+        data = _json_reply(messages, "AI 평가 결과의 형식이 올바르지 않습니다. 저장하지 않았습니다. 다시 시도해 주세요.", GRADING, _object(**fields))
+        if not isinstance(data, dict):
+            raise AIFormatError("AI 평가 결과의 형식이 올바르지 않습니다. 저장하지 않았습니다. 다시 시도해 주세요.")
+        try:
+            score = int(data.get("score"))
+        except (TypeError, ValueError):
+            score = 0
+        if not 1 <= score <= 5 or not str(data.get("summary") or "").strip():
+            raise AIFormatError("AI 평가 결과가 올바르지 않습니다. 저장하지 않았습니다. 다시 시도해 주세요.")
+        return data, score
+
+    data, score = _retry_format(attempt)
     summary = str(data.get("summary") or "").strip()[:1000]
-    if not 1 <= score <= 5 or not summary:
-        raise AIServiceError("AI 평가 결과가 올바르지 않습니다. 저장하지 않았습니다. 다시 시도해 주세요.")
     return {
         "score": score,
         "summary": summary,
