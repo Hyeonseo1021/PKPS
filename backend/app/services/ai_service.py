@@ -330,8 +330,9 @@ def extract_terms(title: str, content: str, language: str = DEFAULT_LANGUAGE, ex
     return terms[:8]
 
 
-def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LANGUAGE) -> list[dict]:
-    """Makes up to 4 review questions for one record: multiple choice and short answer."""
+def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LANGUAGE, avoid: list[str] | None = None) -> list[dict]:
+    """Makes up to 4 review questions for one record: multiple choice and short answer.
+    `avoid` lists questions already asked, so a fresh set asks about other things or in other ways."""
     language = normalize_language(language)
     lang_rule = "" if language == DEFAULT_LANGUAGE else f" 문제와 보기와 정답은 {language_name(language)}로, 해설은 한국어로 써라."
     messages = [
@@ -339,7 +340,8 @@ def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LA
             "객관식: {\"type\": \"choice\", \"question\": 질문, \"choices\": [보기 4개], \"answer\": 정답 보기와 똑같은 문자열, \"explanation\": 한 문장 해설}\n"
             "단답형: {\"type\": \"short\", \"question\": 질문, \"choices\": [], \"answer\": 짧은 모범 답, \"explanation\": 한 문장 해설}\n"
             "마크다운이나 다른 말은 쓰지 마라. 기본은 한국어다." + lang_rule},
-        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이 노트 내용만으로 풀 수 있는 문제를 객관식 3개, 단답형 1개 만들어라. 단순 암기보다 이해를 확인하는 문제를 우선하라."},
+        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이 노트 내용만으로 풀 수 있는 문제를 객관식 3개, 단답형 1개 만들어라. 단순 암기보다 이해를 확인하는 문제를 우선하라."
+            + (f"\n\n이미 낸 문제(같은 것을 묻지 말고 다른 부분이나 다른 각도로 물어라):\n" + "\n".join(f"- {q}" for q in avoid[:20]) if avoid else "")},
     ]
     item_schema = _object(type={"type": "string", "enum": ["choice", "short"]}, question=STRING, choices=STRINGS, answer=STRING, explanation=STRING)
     return _retry_format(lambda: _quiz_from(_unwrap(_json_reply(
@@ -367,3 +369,25 @@ def _quiz_from(data) -> list[dict]:
     if not questions:
         raise AIFormatError("AI가 쓸 수 있는 퀴즈를 만들지 못했습니다. 다시 시도해 주세요.")
     return questions[:4]
+
+
+def grade_short_answer(question: str, expected: str, given: str, language: str = DEFAULT_LANGUAGE) -> dict:
+    """Whether a short answer means the same as the model answer. Wording, spelling and particles don't matter."""
+    language = normalize_language(language)
+    messages = [
+        {"role": "system", "content": (
+            "너는 단답형 복습 문제를 채점한다. 학습자의 답이 모범 답과 같은 뜻이면 맞음이다. 표현, 맞춤법, 조사, 어순, 대소문자는 따지지 말고, "
+            "핵심 개념이 빠졌거나 틀렸으면 틀림이다. 반드시 JSON 객체 하나로만 답하라: "
+            '{"correct": true 또는 false, "reason": 한국어 한 문장 이유}'
+        )},
+        {"role": "user", "content": f"문제: {question}\n모범 답: {expected}\n학습자의 답: {given}"},
+    ]
+    schema = _object(correct={"type": "boolean"}, reason=STRING)
+    error = "AI가 채점 결과를 올바른 형식으로 보내지 않았습니다. 직접 맞았는지 골라 주세요."
+
+    def attempt():
+        data = _json_reply(messages, error, GRADING, schema)
+        if not isinstance(data, dict) or not isinstance(data.get("correct"), bool):
+            raise AIFormatError(error)
+        return {"correct": data["correct"], "reason": str(data.get("reason") or "").strip()[:300]}
+    return _retry_format(attempt)

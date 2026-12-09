@@ -4,7 +4,7 @@ from typing import List
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.services.ai_service import AIServiceError, generate_quiz_questions
+from app.services.ai_service import AIServiceError, generate_quiz_questions, grade_short_answer
 from app.services.practice_service import practice_service, study_streak
 from app.services.srs import local_today
 
@@ -14,6 +14,15 @@ ProfileHeader = Header(alias="X-Profile-Id", min_length=1, max_length=64)
 
 class QuestionsRequest(BaseModel):
     recordIds: List[str] = Field(min_length=1, max_length=20)
+    # A new set in place of the saved one, asking about other things than before.
+    fresh: bool = False
+
+
+class ShortAnswer(BaseModel):
+    recordId: str = Field(min_length=1, max_length=64)
+    question: str = Field(min_length=1, max_length=1_000)
+    expected: str = Field(min_length=1, max_length=500)
+    given: str = Field(min_length=1, max_length=1_000)
 
 
 class SessionResult(BaseModel):
@@ -33,7 +42,7 @@ def get_questions(payload: QuestionsRequest, x_profile_id: str = ProfileHeader) 
     questions, failed = [], []
     for record_id in dict.fromkeys(payload.recordIds):
         cached = practice_service.get_questions(x_profile_id, record_id)
-        if cached:
+        if cached and not payload.fresh:
             questions.extend(cached)
             continue
         record = practice_service.get_record(x_profile_id, record_id)
@@ -41,14 +50,29 @@ def get_questions(payload: QuestionsRequest, x_profile_id: str = ProfileHeader) 
             failed.append(record_id)
             continue
         try:
-            made = generate_quiz_questions(record.get("title", ""), record.get("content") or record.get("summary") or "", record["planetLanguage"])
+            made = generate_quiz_questions(record.get("title", ""), record.get("content") or record.get("summary") or "",
+                                           record["planetLanguage"], **({"avoid": [q["question"] for q in cached]} if cached else {}))
         except AIServiceError:
-            failed.append(record_id)
+            if cached:  # keep the old set rather than nothing
+                questions.extend(cached)
+            else:
+                failed.append(record_id)
             continue
+        if cached:
+            practice_service.delete_questions(x_profile_id, record_id)
         questions.extend(practice_service.save_questions(x_profile_id, record_id, made))
     if not questions and failed:
         raise HTTPException(status_code=502, detail="퀴즈를 만들지 못했습니다. LM Studio 서버와 모델 상태를 확인해 주세요.")
     return {"questions": questions, "failed": failed}
+
+
+@router.post("/grade-short")
+def grade_short(payload: ShortAnswer, x_profile_id: str = ProfileHeader) -> dict:
+    """AI judgement of a short answer that did not match the model answer word for word."""
+    record = practice_service.get_record(x_profile_id, payload.recordId)
+    if not record:
+        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
+    return grade_short_answer(payload.question, payload.expected, payload.given, record["planetLanguage"])
 
 
 @router.post("/record-result")

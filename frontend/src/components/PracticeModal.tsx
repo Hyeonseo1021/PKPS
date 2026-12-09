@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAppStore, type FlashGrade, type KnowledgeRecord, type PracticeScope, type Term } from '../store/appStore';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { API_BASE } from '../utils/api';
+import { API_BASE, profileHeaders } from '../utils/api';
 import { boldPhrases, buildCloze, htmlToText, isClozeCorrect, type ClozeItem } from '../utils/cloze';
 import { loadMemory, saveMemory, updateMisses, type SpaceEvent } from '../utils/spaceEvents';
 import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../utils/practice';
@@ -66,6 +66,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const savingResults = useRef(false);
+  const [lastMode, setLastMode] = useState<Mode | null>(null);
   // Solar flare: a burst for every five answers right in a row.
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
@@ -95,7 +96,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       .map((cloze, i): Item => ({ key: `cloze-${record.id}-${i}`, kind: 'cloze', cloze, title: record.title }));
   });
 
-  const loadQuiz = async (list: KnowledgeRecord[], perRecord: number) => {
+  const loadQuiz = async (list: KnowledgeRecord[], perRecord: number, fresh = false) => {
     const found: Item[] = [];
     let failed = 0;
     for (const [i, record] of list.entries()) {
@@ -104,7 +105,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
         const res = await fetch(`${API_BASE}/practice/questions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
-          body: JSON.stringify({ recordIds: [record.id] }),
+          body: JSON.stringify({ recordIds: [record.id], fresh }),
         });
         const data = await readApiResponse<{ questions?: QuizQuestion[] }>(res, '퀴즈를 만들지 못했습니다.');
         shuffle(data.questions ?? []).slice(0, perRecord).forEach(question => found.push({
@@ -118,7 +119,8 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     return { found, failed };
   };
 
-  const start = async (mode: Mode) => {
+  const start = async (mode: Mode, fresh = false) => {
+    setLastMode(mode);
     setError('');
     setNotice('');
     setPhase('loading');
@@ -140,12 +142,12 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     } else if (mode === 'cloze') {
       built = shuffle(buildClozes(scopeRecords.slice(0, 12), 3));
     } else if (mode === 'quiz') {
-      const { found, failed } = await loadQuiz(scopeRecords.slice(0, 6), 4);
+      const { found, failed } = await loadQuiz(scopeRecords.slice(0, 6), 4, fresh);
       built = found;
       failedQuiz = failed;
     } else {
       const clozes = shuffle(buildClozes(scopeRecords.slice(0, 8), 1));
-      const { found, failed } = await loadQuiz(scopeRecords.slice(0, 4), 2);
+      const { found, failed } = await loadQuiz(scopeRecords.slice(0, 4), 2, fresh);
       built = interleave(shuffle(termCards), clozes, found);
       failedQuiz = failed;
     }
@@ -315,7 +317,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
               <ModeButton featured title="섞어서 풀기" description="용어 카드, 빈칸, 퀴즈를 번갈아 내요. 매일 하기 좋아요." onClick={() => void start('mixed')} />
               <ModeButton title="플래시카드" description="용어장의 용어와 기록 요약을 카드로 넘겨요." onClick={() => void start('flash')} />
               <ModeButton title="빈칸 채우기" description="기록 속 핵심어(용어, 굵은 글씨, 태그)를 가리고 맞혀요." onClick={() => void start('cloze')} />
-              <ModeButton title="복습 퀴즈" description="AI가 기록으로 객관식과 단답형 문제를 내요. 문제는 저장돼서 다음엔 바로 나와요." onClick={() => void start('quiz')} />
+              <ModeButton title="복습 퀴즈" description="AI가 기록으로 객관식과 단답형 문제를 내요. 문제는 저장돼서 다음엔 바로 나오고, 끝난 뒤 새 문제로 바꿀 수 있어요." onClick={() => void start('quiz')} />
               <ModeButton title="백지 회상" description="주제만 보고 3분 동안 기억나는 대로 써요." onClick={openRecall} />
               <ModeButton title="말로 설명하기" description="외계인에게 전화로 설명해요." onClick={openCall} disabled={scopeRecords.length === 0} />
               {talkMoonId && <ModeButton title="발표 연습" description="정한 시간 동안 혼자 발표하고, 청중 질문에 답한 뒤 평가받아요." onClick={startTalk} />}
@@ -354,6 +356,15 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
             <div className="mt-10 flex justify-center gap-3">
               {results.some(r => !r.correct) && (
                 <button onClick={retryWrong} className="rounded-xl border border-white/15 px-6 py-3 text-sm text-white/80 transition-colors hover:bg-white/[0.06]">틀린 것만 다시</button>
+              )}
+              {results.some(r => r.item.kind === 'quiz') && lastMode && (
+                <button
+                  onClick={() => void start(lastMode, true)}
+                  title="AI가 이번과 다른 문제를 새로 만들어요"
+                  className="rounded-xl border border-white/15 px-6 py-3 text-sm text-white/80 transition-colors hover:bg-white/[0.06]"
+                >
+                  새 문제로 다시
+                </button>
               )}
               <button onClick={() => { setPhase('setup'); setResults([]); }} className="rounded-xl border border-white/15 px-6 py-3 text-sm text-white/80 transition-colors hover:bg-white/[0.06]">다른 방식으로</button>
               <button onClick={closePractice} className="rounded-xl bg-hologram-cyan px-6 py-3 text-sm font-medium text-black transition-colors hover:bg-white">닫기</button>
@@ -481,12 +492,38 @@ const ClozeCard = ({ cloze, title, onAnswer }: { cloze: ClozeItem; title: string
   );
 };
 
+type ShortVerdict = { correct: boolean; reason: string; by: 'match' | 'ai' } | { correct: null; reason: string; by: 'self' };
+
 const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title: string; onAnswer: (correct: boolean) => void }) => {
+  const profileId = useAppStore(s => s.profileId);
   const [picked, setPicked] = useState<string | null>(null);
-  const [revealed, setRevealed] = useState(false);
   const [draft, setDraft] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [verdict, setVerdict] = useState<ShortVerdict | null>(null);
   const isChoice = question.type === 'choice';
   const correct = isChoice ? picked === question.answer : null;
+
+  // Same words count at once; otherwise the AI judges the meaning. Without the AI, the learner decides.
+  const checkShort = async () => {
+    const given = draft.trim();
+    if (!given) { setVerdict({ correct: null, reason: '', by: 'self' }); return; }
+    if (isClozeCorrect(given, question.answer)) { setVerdict({ correct: true, reason: '', by: 'match' }); return; }
+    setChecking(true);
+    try {
+      const res = await fetch(`${API_BASE}/practice/grade-short`, {
+        method: 'POST',
+        headers: profileHeaders(profileId, true),
+        body: JSON.stringify({ recordId: question.recordId, question: question.question, expected: question.answer, given }),
+      });
+      const result = await readApiResponse<{ correct: boolean; reason: string }>(res, '');
+      setVerdict({ ...result, by: 'ai' });
+    } catch {
+      setVerdict({ correct: null, reason: 'AI 채점을 하지 못했어요. 모범 답과 비교해서 직접 골라 주세요.', by: 'self' });
+    } finally {
+      setChecking(false);
+    }
+  };
+
   return (
     <div>
       <p className="text-sm text-white/45">{isChoice ? '객관식' : '단답형'} · {title}</p>
@@ -502,23 +539,49 @@ const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title
             );
           })}
         </div>
-      ) : !revealed ? (
+      ) : !verdict ? (
         <div className="mt-10">
-          <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={3} placeholder="답을 적어 보세요 (안 적어도 돼요)" className="w-full resize-none rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/30 focus:border-white/35" />
-          <button onClick={() => setRevealed(true)} className={`${primary} mt-3`}>정답 보기</button>
+          <textarea
+            autoFocus
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void checkShort(); } }}
+            rows={3}
+            disabled={checking}
+            placeholder="답을 적고 Enter (비워 두면 정답만 볼게요)"
+            className="w-full resize-none rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/30 focus:border-white/35"
+          />
+          <button onClick={() => void checkShort()} disabled={checking} className={`${primary} mt-3`}>{checking ? '채점 중…' : draft.trim() ? '확인' : '정답 보기'}</button>
         </div>
       ) : null}
 
-      {(picked !== null || revealed) && (
+      {(picked !== null || verdict) && (
         <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
           {isChoice
             ? <p className={correct ? 'text-success' : 'text-danger'}>{correct ? '맞았어요.' : `정답은 "${question.answer}"예요.`}</p>
-            : <p className="text-lg text-white">모범 답: {question.answer}</p>}
+            : (
+              <>
+                {verdict?.correct === true && <p className="text-success">맞았어요.{verdict.reason && <span className="ml-1 text-white/60">{verdict.reason}</span>}</p>}
+                {verdict?.correct === false && <p className="text-danger">아쉬워요.{verdict.reason && <span className="ml-1 text-white/60">{verdict.reason}</span>}</p>}
+                {verdict?.correct === null && verdict.reason && <p className="text-white/60">{verdict.reason}</p>}
+                <p className="mt-2 text-lg text-white">모범 답: {question.answer}</p>
+              </>
+            )}
           {question.explanation && <p className="mt-2 leading-7 text-white/60">{question.explanation}</p>}
         </div>
       )}
       {picked !== null && <button autoFocus onClick={() => onAnswer(Boolean(correct))} className={`${primary} mt-6`}>다음</button>}
-      {revealed && (
+      {verdict && verdict.correct !== null && (
+        <div className="mt-6 flex items-center gap-4">
+          <button autoFocus onClick={() => onAnswer(verdict.correct === true)} className={primary}>다음</button>
+          {verdict.by === 'ai' && (
+            <button onClick={() => onAnswer(verdict.correct !== true)} className="text-sm text-white/45 underline-offset-4 hover:text-white/75 hover:underline">
+              {verdict.correct ? '사실 틀렸어요' : '사실 맞았어요'}
+            </button>
+          )}
+        </div>
+      )}
+      {verdict && verdict.correct === null && (
         <div className="mt-6 flex gap-2">
           <button onClick={() => onAnswer(false)} className={secondary}>틀렸어요</button>
           <button onClick={() => onAnswer(true)} className={primary}>맞았어요</button>

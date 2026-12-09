@@ -168,3 +168,41 @@ class StudyHistoryTests(unittest.TestCase):
             stats = practice.get_stats(days=7, x_profile_id='p')
         days.assert_called_once_with('p', '2026-12-02')
         self.assertEqual((stats['streak'], stats['todayItems']), (2, 3))
+
+
+class FreshQuizTests(unittest.TestCase):
+    def test_fresh_set_replaces_the_saved_one_and_avoids_old_questions(self):
+        cached = [{'id': 'q1', 'recordId': 'r1', 'question': '옛 문제'}]
+        made = [{'type': 'short', 'question': '새 문제', 'answer': 'a'}]
+        with patch.object(practice.practice_service, 'get_questions', return_value=cached), \
+             patch.object(practice.practice_service, 'get_record', return_value={'id': 'r1', 'title': 't', 'content': 'c', 'planetLanguage': 'ko'}), \
+             patch.object(practice, 'generate_quiz_questions', return_value=made) as generate, \
+             patch.object(practice.practice_service, 'delete_questions') as delete, \
+             patch.object(practice.practice_service, 'save_questions', return_value=[{'id': 'q2'}]):
+            result = practice.get_questions(practice.QuestionsRequest(recordIds=['r1'], fresh=True), x_profile_id='p')
+        self.assertEqual(result['questions'], [{'id': 'q2'}])
+        self.assertEqual(generate.call_args.kwargs['avoid'], ['옛 문제'])
+        delete.assert_called_once_with('p', 'r1')
+
+    def test_fresh_set_keeps_the_old_one_when_ai_fails(self):
+        cached = [{'id': 'q1', 'recordId': 'r1', 'question': '옛 문제'}]
+        with patch.object(practice.practice_service, 'get_questions', return_value=cached), \
+             patch.object(practice.practice_service, 'get_record', return_value={'id': 'r1', 'title': 't', 'content': 'c', 'planetLanguage': 'ko'}), \
+             patch.object(practice, 'generate_quiz_questions', side_effect=AIServiceError('offline')), \
+             patch.object(practice.practice_service, 'delete_questions') as delete:
+            result = practice.get_questions(practice.QuestionsRequest(recordIds=['r1'], fresh=True), x_profile_id='p')
+        self.assertEqual(result, {'questions': cached, 'failed': []})
+        delete.assert_not_called()
+
+
+class ShortAnswerTests(unittest.TestCase):
+    def test_ai_judgement_is_returned(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='{"correct": true, "reason": "같은 뜻이에요."}') as call:
+            result = ai_service.grade_short_answer('과적합이란?', '훈련 데이터에만 맞춤', '학습 데이터에 너무 맞춰짐')
+        self.assertEqual(result, {'correct': True, 'reason': '같은 뜻이에요.'})
+        self.assertLessEqual(call.call_args.args[1], 0.2)
+
+    def test_judgement_without_a_boolean_is_an_error(self):
+        with patch('app.services.ai_service._call_lm_studio', return_value='{"correct": "maybe"}'):
+            with self.assertRaises(AIServiceError):
+                ai_service.grade_short_answer('q', 'a', 'b')

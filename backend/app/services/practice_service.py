@@ -99,6 +99,11 @@ class PracticeService:
         with neo4j_client.get_session() as session:
             return [self._question(row) for row in session.run(query, profileId=profile_id, recordId=record_id)]
 
+    def delete_questions(self, profile_id: str, record_id: str) -> None:
+        query = f"MATCH {OWNED_RECORD}-[:HAS_QUESTION]->(q:Question) DETACH DELETE q"
+        with neo4j_client.get_session() as session:
+            session.run(query, profileId=profile_id, recordId=record_id).consume()
+
     def save_questions(self, profile_id: str, record_id: str, questions: list[dict]) -> list[dict]:
         items = [
             {"id": str(uuid.uuid4()), "order": i, "type": q["type"], "question": q["question"],
