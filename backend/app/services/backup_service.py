@@ -198,9 +198,18 @@ def _auto_backup_loop(stop: threading.Event):
             path = write_backup()
             logger.info("Wrote automatic backup %s", path)
         except DatabaseUnavailable:
-            pass
+            continue
         except Exception:
             logger.exception("Automatic backup failed")
+            continue
+        # Only after a backup that holds them: images no note uses any more.
+        try:
+            from app.services.asset_cleanup import remove_unused_assets
+            removed = remove_unused_assets()
+            if removed:
+                logger.info("Removed %d unused note images", len(removed))
+        except Exception:
+            logger.exception("Unused image cleanup failed")
 
 
 def start_auto_backup() -> threading.Event:

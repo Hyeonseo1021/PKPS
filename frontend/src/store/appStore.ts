@@ -4,6 +4,8 @@ import { API_BASE } from '../utils/api.ts';
 import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 
+export type RecordTarget = { id: string; moonId: string; planetId: string };
+
 export interface Moon {
   id: string;
   name: string;
@@ -161,7 +163,14 @@ interface AppState {
 
   /** A record opened from search or "related records"; the notebook shows it once per request. */
   recordRequest: { id: string; nonce: number } | null;
-  openRecord: (target: { id: string; moonId: string; planetId: string }) => void;
+  /** With `force`, opens even while a record is being written (the notebook already asked). */
+  openRecord: (target: RecordTarget, options?: { force?: boolean }) => void;
+  /** True while the notebook has a record open for writing; openRecord then waits for an answer. */
+  recordDraftOpen: boolean;
+  setRecordDraftOpen: (open: boolean) => void;
+  /** A record someone tried to open while a draft was open; the notebook asks what to do. */
+  pendingRecordOpen: RecordTarget | null;
+  setPendingRecordOpen: (target: RecordTarget | null) => void;
   isSearchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
 
@@ -466,7 +475,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   closeTalk: () => set({ talkScope: null }),
 
   recordRequest: null,
-  openRecord: ({ id, moonId, planetId }) => set(state => ({
+  openRecord: ({ id, moonId, planetId }, options) => set(state => (state.recordDraftOpen && !options?.force
+    ? { pendingRecordOpen: { id, moonId, planetId }, isSearchOpen: false }
+    : {
+    pendingRecordOpen: null,
     talkScope: null,
     selectedPlanetId: planetId,
     selectedMoonId: moonId,
@@ -476,6 +488,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     practiceScope: null,
     isSearchOpen: false,
   })),
+  recordDraftOpen: false,
+  setRecordDraftOpen: (open) => set({ recordDraftOpen: open }),
+  pendingRecordOpen: null,
+  setPendingRecordOpen: (target) => set({ pendingRecordOpen: target }),
   isSearchOpen: false,
   setSearchOpen: (open) => set({ isSearchOpen: open }),
 

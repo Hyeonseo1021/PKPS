@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useAppStore } from '../store/appStore';
 import { AddSubjectModal } from './AddSubjectModal';
 import { ConfirmModal } from './ConfirmModal';
@@ -11,6 +11,8 @@ import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
 import { PastSessions } from './PastSessions';
+import { EMPTY_DRAFT, draftChanged, type DraftFields } from '../utils/recordDraft';
+import type { RecordTarget } from '../store/appStore';
 
 // --- 드로잉 패드 모달 컴포넌트 ---
 const DrawingPadModal = ({ onInsert, onCancel }: { onInsert: (dataUrl: string) => void, onCancel: () => void }) => {
@@ -155,6 +157,35 @@ export const KnowledgeRecordModal = () => {
   // Where the caret was when the sketch pad opened, so the image lands there.
   const sketchRange = useRef<Range | null>(null);
 
+  // Opening another record (search, related records, the list) while writing asks first,
+  // unless nothing changed since writing started.
+  const initialDraft = useRef<DraftFields>(EMPTY_DRAFT);
+  const setRecordDraftOpen = useAppStore(s => s.setRecordDraftOpen);
+  const pendingRecordOpen = useAppStore(s => s.pendingRecordOpen);
+  const setPendingRecordOpen = useAppStore(s => s.setPendingRecordOpen);
+  const openRecordInStore = useAppStore(s => s.openRecord);
+  const draftOpen = Boolean(selectedMoonId) && (isAddingNew || isEditing);
+  useEffect(() => { setRecordDraftOpen(draftOpen); }, [draftOpen, setRecordDraftOpen]);
+  useEffect(() => () => setRecordDraftOpen(false), [setRecordDraftOpen]);
+
+  const currentDraft = (): DraftFields => ({
+    title, summary, tags, understandingLevel,
+    content: assetsForStorage(sanitizeHtml(editorRef.current?.innerHTML || '')),
+  });
+  const hasUnsavedChanges = () => draftChanged(currentDraft(), initialDraft.current);
+  const leaveDraftAndOpen = (target: RecordTarget) => {
+    setPendingRecordOpen(null);
+    setIsAddingNew(false);
+    setIsEditing(false);
+    setRecordDraftOpen(false);
+    openRecordInStore(target, { force: true });
+  };
+  useEffect(() => {
+    if (pendingRecordOpen && !mutationInFlight.current && !hasUnsavedChanges()) leaveDraftAndOpen(pendingRecordOpen);
+    // Only a new request needs checking; the draft is read from the editor at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRecordOpen]);
+
   if (!selectedMoonId) return null;
 
   let currentMoon = null;
@@ -199,6 +230,7 @@ export const KnowledgeRecordModal = () => {
     setSummary('');
     setTags([]);
     setUnderstandingLevel(50);
+    initialDraft.current = EMPTY_DRAFT;
     if (editorRef.current) editorRef.current.innerHTML = '';
   };
 
@@ -210,10 +242,17 @@ export const KnowledgeRecordModal = () => {
       setSummary(selectedRecord.summary);
       setTags(selectedRecord.tags);
       setUnderstandingLevel(selectedRecord.understandingLevel);
+      const start = {
+        title: selectedRecord.title, summary: selectedRecord.summary, tags: selectedRecord.tags,
+        understandingLevel: selectedRecord.understandingLevel, content: selectedRecord.content,
+      };
+      initialDraft.current = start;
       setIsEditing(true);
       setTimeout(() => {
         if (editorRef.current) {
           editorRef.current.innerHTML = sanitizeHtml(assetsForDisplay(selectedRecord.content));
+          // Compare later edits with the editor's own form of the content, not the stored HTML.
+          initialDraft.current = { ...start, content: assetsForStorage(sanitizeHtml(editorRef.current.innerHTML)) };
           editorRef.current.focus();
         }
       }, 0);
@@ -236,9 +275,10 @@ export const KnowledgeRecordModal = () => {
     }
   };
 
-  const handleSave = () => {
+  /** `after` runs once the save succeeds (or right away when there is nothing to save). */
+  const handleSave = (after?: () => void) => {
     const content = assetsForStorage(sanitizeHtml(editorRef.current?.innerHTML || ''));
-    if (!title.trim() && !content.trim()) return;
+    if (!title.trim() && !content.trim()) { after?.(); return; }
 
     if (isEditing && selectedRecordId) {
       void runMutation(() => updateKnowledgeRecord(selectedRecordId, {
@@ -248,7 +288,7 @@ export const KnowledgeRecordModal = () => {
         tags,
         understandingLevel,
         sourceType: NOTE_SOURCE,
-      }), () => setIsEditing(false), '기록을 수정하지 못했습니다. 백엔드 연결을 확인해 주세요.');
+      }), () => { setIsEditing(false); after?.(); }, '기록을 수정하지 못했습니다. 백엔드 연결을 확인해 주세요.');
     } else {
       void runMutation(() => addKnowledgeRecord({
         moonId: selectedMoonId,
@@ -260,6 +300,7 @@ export const KnowledgeRecordModal = () => {
       }), () => {
         setIsAddingNew(false);
         setSelectedRecordId(null);
+        after?.();
       }, '기록을 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.');
     }
   };
@@ -349,6 +390,10 @@ export const KnowledgeRecordModal = () => {
   const closeEditor = () => { if (!mutationInFlight.current) { setIsAddingNew(false); setIsEditing(false); } };
   const openRecord = (id: string) => {
     if (mutationInFlight.current) return;
+    if (isWriting && parentPlanet && hasUnsavedChanges()) {
+      setPendingRecordOpen({ id, moonId: selectedMoonId, planetId: parentPlanet.id });
+      return;
+    }
     setSelectedRecordId(id);
     setIsAddingNew(false);
     setIsEditing(false);
@@ -374,6 +419,16 @@ export const KnowledgeRecordModal = () => {
         <p role="alert" className="absolute left-1/2 top-6 z-[400] w-[min(90vw,38rem)] -translate-x-1/2 rounded-xl border border-danger/40 bg-panel p-4 text-sm text-danger shadow-2xl">
           {operationError}
         </p>
+      )}
+      {pendingRecordOpen && (
+        <div role="alertdialog" aria-label="저장하지 않은 기록" className="absolute left-1/2 top-6 z-[410] w-[min(92vw,34rem)] -translate-x-1/2 rounded-2xl border border-white/15 bg-panel p-5 shadow-2xl">
+          <p className="text-sm text-white/85">쓰던 기록을 아직 저장하지 않았어요. 다른 기록을 열기 전에 어떻게 할까요?</p>
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <button onClick={() => setPendingRecordOpen(null)} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/60 transition-colors hover:bg-white/[0.07] hover:text-white disabled:opacity-40">계속 쓰기</button>
+            <button onClick={() => leaveDraftAndOpen(pendingRecordOpen)} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-danger transition-colors hover:bg-danger/10 disabled:opacity-40">저장 안 하고 열기</button>
+            <button onClick={() => handleSave(() => leaveDraftAndOpen(pendingRecordOpen))} disabled={isMutating} className="rounded-lg bg-hologram-cyan px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">{isMutating ? '저장 중…' : '저장하고 열기'}</button>
+          </div>
+        </div>
       )}
 
       {/* Left: the moon's notebook index */}
@@ -482,7 +537,7 @@ export const KnowledgeRecordModal = () => {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button onClick={closeEditor} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/55 transition-colors hover:text-white disabled:opacity-40">취소</button>
-                <button onClick={handleSave} disabled={isMutating} className="rounded-lg bg-hologram-cyan px-6 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-50">
+                <button onClick={() => handleSave()} disabled={isMutating} className="rounded-lg bg-hologram-cyan px-6 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-50">
                   {isMutating ? '저장 중…' : '저장'}
                 </button>
               </div>
