@@ -78,7 +78,8 @@ const TalkContent = ({ moonId, recordId }: { moonId: string; recordId?: string }
     } else if (phase === 'qa') {
       setAnswers(list => list.map((answer, index) => (index === qaIndex ? appendText(answer, result.text) : answer)));
     }
-  }, [phase, qaIndex]);
+    // State setters are stable; listed so the React Compiler can keep this memoized.
+  }, [phase, qaIndex, setTranscript, setTalkSeconds, setTalkSpeech, setPhase, setAnswers]);
   const recorder = useVoiceRecorder(language.code, handleTranscribed);
   const { speak, stop: stopSpeaking } = useAlienVoice(language.speechTag);
 

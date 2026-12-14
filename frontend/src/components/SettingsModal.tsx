@@ -4,6 +4,9 @@ import { API_BASE } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { eventsEnabled, loadMemory, previewEvent, setEventsEnabled, type SpaceEventKind } from '../utils/spaceEvents';
 
+/** Read the clock from a click handler (kept outside the component for the React Compiler). */
+const currentTime = () => Date.now();
+
 const PREVIEWS: { kind: SpaceEventKind; label: string }[] = [
   { kind: 'comet', label: '혜성' }, { kind: 'blackhole', label: '블랙홀' }, { kind: 'meteor', label: '유성우' }, { kind: 'eclipse', label: '일식' },
 ];
@@ -52,7 +55,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
   };
   const preview = (kind: SpaceEventKind) => {
     const state = useAppStore.getState();
-    const now = Date.now();
+    const now = currentTime();
     setActiveEvent(previewEvent(kind, {
       records: state.knowledgeRecords, terms: state.terms, planets: state.planets,
       memory: loadMemory(state.profileId ?? '', now), now, rand: Math.random,
