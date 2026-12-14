@@ -162,6 +162,8 @@ export const KnowledgeRecordModal = () => {
   const initialDraft = useRef<DraftFields>(EMPTY_DRAFT);
   const setRecordDraftOpen = useAppStore(s => s.setRecordDraftOpen);
   const pendingRecordOpen = useAppStore(s => s.pendingRecordOpen);
+  // The same question for moves inside the notebook (new entry, back to the list or the planet).
+  const [pendingLeave, setPendingLeave] = useState<{ run: () => void } | null>(null);
   const setPendingRecordOpen = useAppStore(s => s.setPendingRecordOpen);
   const openRecordInStore = useAppStore(s => s.openRecord);
   const draftOpen = Boolean(selectedMoonId) && (isAddingNew || isEditing);
@@ -220,8 +222,8 @@ export const KnowledgeRecordModal = () => {
     return matchesQuery && (!activeTag || record.tags.includes(activeTag));
   });
 
-  const startNewEntry = () => {
-    if (mutationInFlight.current) return;
+  const startNewEntry = () => guardLeave(beginNewEntry);
+  const beginNewEntry = () => {
     setOperationError('');
     setSelectedRecordId(null);
     setIsAddingNew(true);
@@ -387,6 +389,23 @@ export const KnowledgeRecordModal = () => {
   };
 
   const isWriting = isAddingNew || isEditing;
+  /** Runs `run` now, or after asking when it would drop unsaved writing. */
+  const guardLeave = (run: () => void) => {
+    if (mutationInFlight.current) return;
+    if (isWriting && hasUnsavedChanges()) { setPendingLeave({ run }); return; }
+    run();
+  };
+  const resolveLeave = (save: boolean) => {
+    if (pendingRecordOpen) {
+      const target = pendingRecordOpen;
+      if (save) handleSave(() => leaveDraftAndOpen(target)); else leaveDraftAndOpen(target);
+      return;
+    }
+    if (!pendingLeave) return;
+    const go = () => { setPendingLeave(null); setIsAddingNew(false); setIsEditing(false); pendingLeave.run(); };
+    if (save) handleSave(go); else go();
+  };
+  const keepWriting = () => { setPendingRecordOpen(null); setPendingLeave(null); };
   const closeEditor = () => { if (!mutationInFlight.current) { setIsAddingNew(false); setIsEditing(false); } };
   const openRecord = (id: string) => {
     if (mutationInFlight.current) return;
@@ -420,13 +439,13 @@ export const KnowledgeRecordModal = () => {
           {operationError}
         </p>
       )}
-      {pendingRecordOpen && (
+      {(pendingRecordOpen || pendingLeave) && (
         <div role="alertdialog" aria-label="저장하지 않은 기록" className="absolute left-1/2 top-6 z-[410] w-[min(92vw,34rem)] -translate-x-1/2 rounded-2xl border border-white/15 bg-panel p-5 shadow-2xl">
-          <p className="text-sm text-white/85">쓰던 기록을 아직 저장하지 않았어요. 다른 기록을 열기 전에 어떻게 할까요?</p>
+          <p className="text-sm text-white/85">쓰던 기록을 아직 저장하지 않았어요. {pendingRecordOpen ? '다른 기록을 열기 전에' : '넘어가기 전에'} 어떻게 할까요?</p>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <button onClick={() => setPendingRecordOpen(null)} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/60 transition-colors hover:bg-white/[0.07] hover:text-white disabled:opacity-40">계속 쓰기</button>
-            <button onClick={() => leaveDraftAndOpen(pendingRecordOpen)} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-danger transition-colors hover:bg-danger/10 disabled:opacity-40">저장 안 하고 열기</button>
-            <button onClick={() => handleSave(() => leaveDraftAndOpen(pendingRecordOpen))} disabled={isMutating} className="rounded-lg bg-hologram-cyan px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">{isMutating ? '저장 중…' : '저장하고 열기'}</button>
+            <button onClick={keepWriting} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/60 transition-colors hover:bg-white/[0.07] hover:text-white disabled:opacity-40">계속 쓰기</button>
+            <button onClick={() => resolveLeave(false)} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-danger transition-colors hover:bg-danger/10 disabled:opacity-40">{pendingRecordOpen ? '저장 안 하고 열기' : '저장 안 하고 넘어가기'}</button>
+            <button onClick={() => resolveLeave(true)} disabled={isMutating} className="rounded-lg bg-hologram-cyan px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">{isMutating ? '저장 중…' : pendingRecordOpen ? '저장하고 열기' : '저장하고 넘어가기'}</button>
           </div>
         </div>
       )}
@@ -435,14 +454,14 @@ export const KnowledgeRecordModal = () => {
       <aside className="flex w-[380px] shrink-0 flex-col border-r border-white/[0.07] bg-panel/60">
         <div className="px-6 pt-10 pb-5" style={{ WebkitAppRegion: 'no-drag' } as any}>
           <button
-            onClick={(e) => { e.stopPropagation(); if (!mutationInFlight.current) setSelectedMoonId(null); }}
+            onClick={(e) => { e.stopPropagation(); guardLeave(() => { setIsAddingNew(false); setIsEditing(false); setSelectedMoonId(null); }); }}
             disabled={isMutating}
             className="text-sm text-white/45 transition-colors hover:text-white disabled:opacity-40"
           >
             ← {parentPlanet?.name ?? '행성'}으로 돌아가기
           </button>
           <button
-            onClick={() => { if (!mutationInFlight.current) { setSelectedRecordId(null); setIsAddingNew(false); setIsEditing(false); } }}
+            onClick={() => guardLeave(() => { setSelectedRecordId(null); setIsAddingNew(false); setIsEditing(false); })}
             className="note-serif mt-5 block text-left text-3xl leading-tight text-white"
           >
             {currentMoon.name}

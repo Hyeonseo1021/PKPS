@@ -182,28 +182,61 @@ def _conversation(question: str, answer: str, follow_ups: list[dict] | None) -> 
     return "\n".join(lines)
 
 
+FOLLOW_UP_SCHEMA = _object(covered=STRINGS, missing=STRINGS, question=STRING)
+
+
+def _bigrams(text: str) -> set[str]:
+    letters = re.sub(r"[\W_]+", "", text.lower())
+    return {letters[i:i + 2] for i in range(len(letters) - 1)}
+
+
+def _repeats(question: str, earlier: list[str], threshold: float = 0.6) -> bool:
+    """True when the question is close to one already asked (shared letter pairs, Jaccard)."""
+    mine = _bigrams(question)
+    for other in earlier:
+        theirs = _bigrams(other)
+        if mine and theirs and len(mine & theirs) / len(mine | theirs) >= threshold:
+            return True
+    return False
+
+
 def generate_follow_up(topic_name: str, content: str, question: str, answer: str,
                        follow_ups: list[dict] | None = None, language: str = DEFAULT_LANGUAGE) -> str | None:
-    """Asks about the weakest point of the learner's explanation, or returns None when it is complete."""
+    """Asks about the weakest point of the learner's explanation, or returns None when it is complete.
+
+    The model first lists what the learner already said and what is still missing, then asks
+    only about a missing point; a small model re-asks covered points far less this way. A
+    question close to one already asked, or a reply in the wrong shape, ends the follow-ups.
+    """
     language = normalize_language(language)
     name = language_name(language)
     content = _plain_text(content)[:settings.MAX_AI_INPUT_CHARS]
     style = "한국어 존댓말로" if language == DEFAULT_LANGUAGE else f"{name}로만, 말로 답하기 좋은 구어체로"
     messages = [
         {"role": "system", "content": (
-            "너는 지구인의 설명을 듣고 있는 호기심 많은 외계인 학자이다. 정답 기준 지식과 대화를 비교해, "
-            "지구인 설명에서 빠졌거나 모호하거나 틀린 핵심 하나만 골라 짧게 되물어라. "
-            f"질문은 {style} 한 문장으로 쓰고 물음표로 끝내라. 이미 물어본 것은 다시 묻지 마라. "
-            "설명이 이미 충분히 정확하고 빠진 핵심이 없으면 다른 말 없이 [DONE] 만 답하라."
+            "너는 지구인의 설명을 듣고 있는 호기심 많은 외계인 학자이다. 정답 기준 지식과 대화를 비교해 JSON으로 답하라.\n"
+            "covered: 지구인이 대화 전체(꼬리 질문에 한 답 포함)에서 이미 말한 핵심을 짧게 나열.\n"
+            "missing: 정답 기준 지식의 핵심 중 covered에 없거나, 지구인이 틀리게 말한 것을 짧게 나열. 이미 말한 것은 절대 넣지 마라.\n"
+            f"question: missing 중 가장 중요한 하나만 {style} 한 문장으로 묻고 물음표로 끝내라. "
+            "이미 물어본 질문과 같은 것을 묻지 마라. missing이 비었으면 question은 빈 문자열로 둬라."
         )},
         {"role": "user", "content": f"정답 기준 지식:\n[주제: {topic_name}]\n{content}\n\n지금까지의 대화:\n{_conversation(question, answer, follow_ups)}"},
     ]
-    reply = _call_lm_studio(messages, CREATIVE).strip()
-    if "[DONE]" in reply.upper() or not reply.endswith(("?", "？")):
+    try:
+        data = _retry_format(lambda: _json_reply(messages, "AI 꼬리 질문 형식이 올바르지 않습니다.", STRUCTURED, FOLLOW_UP_SCHEMA))
+    except AIFormatError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    missing = [m for m in data.get("missing") or [] if isinstance(m, str) and m.strip()]
+    reply = str(data.get("question") or "").strip()
+    if not missing or not reply.endswith(("?", "？")):
         return None
     # Keep only the last sentence if the model added a preamble.
-    sentences = re.split(r"(?<=[.!。])\s+", reply)
-    return sentences[-1].strip()[:500]
+    reply = re.split(r"(?<=[.!。])\s+", reply)[-1].strip()[:500]
+    if _repeats(reply, [question] + [turn["question"] for turn in follow_ups or []]):
+        return None
+    return reply
 
 
 def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer: str, language: str = DEFAULT_LANGUAGE,
