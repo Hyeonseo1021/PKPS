@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, dialog, shell } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -56,6 +56,21 @@ function createWindow() {
     if (process.env.VITE_DEV_SERVER_URL && url.startsWith(process.env.VITE_DEV_SERVER_URL)) return;
     details.preventDefault();
     openOutside(url);
+  });
+
+  // The notebook blocks unload while a record has unsaved changes; ask before closing or reloading.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    if (!mainWindow) return;
+    const choice = dialog.showMessageBoxSync(mainWindow, {
+      type: 'question',
+      buttons: ['저장 안 하고 닫기', '계속 쓰기'],
+      defaultId: 1,
+      cancelId: 1,
+      title: 'PKPS',
+      message: '저장하지 않은 기록이 있어요.',
+      detail: '지금 닫으면 쓰던 내용이 사라져요.',
+    });
+    if (choice === 0) event.preventDefault();
   });
 
   mainWindow.once('ready-to-show', () => {

@@ -182,6 +182,18 @@ export const KnowledgeRecordModal = () => {
     setRecordDraftOpen(false);
     openRecordInStore(target, { force: true });
   };
+  // Closing or reloading the window with unsaved writing asks first (Electron shows the dialog).
+  const unsavedCheck = useRef<() => boolean>(() => false);
+  useEffect(() => { unsavedCheck.current = () => draftOpen && hasUnsavedChanges(); });
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!unsavedCheck.current()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
   useEffect(() => {
     if (pendingRecordOpen && !mutationInFlight.current && !hasUnsavedChanges()) leaveDraftAndOpen(pendingRecordOpen);
     // Only a new request needs checking; the draft is read from the editor at that moment.
