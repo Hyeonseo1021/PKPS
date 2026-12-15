@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAppStore } from '../../store/appStore';
 import { getReviewDueType } from '../../utils/reviewSchedule';
 import { isTermDue } from '../../utils/practice';
@@ -8,6 +9,7 @@ import { buildForecast } from '../../utils/reviewForecast';
 import { loadMemory } from '../../utils/spaceEvents';
 import { findWeakSpots } from '../../utils/weakSpots';
 import { dDay, nextExam } from '../../utils/exam';
+import { StatsModal } from '../StatsModal';
 
 const HEAT = ['bg-white/[0.05]', 'bg-hologram-cyan/25', 'bg-hologram-cyan/45', 'bg-hologram-cyan/70', 'bg-hologram-cyan'];
 
@@ -23,6 +25,7 @@ export const DailyTaskPanel = () => {
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
   const profileId = useAppStore(s => s.profileId);
   const [now, setNow] = useState(Date.now);
+  const [showStats, setShowStats] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 60_000);
@@ -94,6 +97,7 @@ export const DailyTaskPanel = () => {
             {studyStats && (
               <p className="text-sm text-white/60">
                 {studyStats.streak > 0 ? `${studyStats.streak}일 연속` : '오늘 시작해 보세요'} · 오늘 {studyStats.todayItems}문제
+                <button onClick={() => setShowStats(true)} className="ml-3 text-white/45 underline-offset-2 hover:text-white hover:underline">통계</button>
               </p>
             )}
           </div>
@@ -211,6 +215,8 @@ export const DailyTaskPanel = () => {
           </section>
         )}
       </div>
+      {/* Outside the sliding (transformed) panel, so the dialog covers the whole window. */}
+      {showStats && createPortal(<StatsModal onClose={() => setShowStats(false)} />, document.body)}
     </div>
   );
 };

@@ -4,6 +4,7 @@ from typing import List
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.services import progress_service
 from app.services.ai_service import AIServiceError, generate_quiz_questions, grade_short_answer
 from app.services.practice_service import practice_service, study_streak
 from app.services.srs import local_today
@@ -91,6 +92,13 @@ def finish_session(payload: SessionResult, x_profile_id: str = ProfileHeader) ->
     if not day:
         raise HTTPException(status_code=404, detail="프로필을 찾을 수 없습니다.")
     return day
+
+
+@router.get("/progress")
+def get_progress(days: int = Query(default=90, ge=7, le=400), x_profile_id: str = ProfileHeader) -> dict:
+    """Average understanding, notes and mastered notes per subject, one point a day."""
+    since = (date.fromisoformat(local_today()) - timedelta(days=days - 1)).isoformat()
+    return {"planets": progress_service.progress(x_profile_id, since)}
 
 
 @router.get("/stats")

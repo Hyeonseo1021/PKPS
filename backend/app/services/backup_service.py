@@ -35,6 +35,7 @@ CHILDREN = (
     ("Term", "Planet", "HAS_TERM"),
     ("StudyDay", "Profile", "HAS_DAY"),
     ("TalkLog", "Profile", "HAS_TALK"),
+    ("ProgressDay", "Profile", "HAS_PROGRESS"),
 )
 
 
@@ -216,14 +217,16 @@ def _auto_backup_loop(stop: threading.Event):
 
 
 def _refresh_reminder_snapshot():
-    """Keeps the review reminder's counts fresh (every 10 minutes while the backend runs)."""
-    try:
-        from app.services.reminder_service import write_snapshot
-        write_snapshot()
-    except DatabaseUnavailable:
-        pass
-    except Exception:
-        logger.exception("Review reminder snapshot failed")
+    """Every 10 minutes while the backend runs: the review reminder's counts and today's progress per subject."""
+    from app.services.progress_service import snapshot_progress
+    from app.services.reminder_service import write_snapshot
+    for name, job in (("Review reminder snapshot", write_snapshot), ("Progress snapshot", snapshot_progress)):
+        try:
+            job()
+        except DatabaseUnavailable:
+            return
+        except Exception:
+            logger.exception("%s failed", name)
 
 
 def start_auto_backup() -> threading.Event:

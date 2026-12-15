@@ -34,8 +34,10 @@ class Neo4jService:
         OPTIONAL MATCH (planet)-[:HAS_TERM]->(term:Term)
         OPTIONAL MATCH (profile)-[:HAS_DAY]->(day:StudyDay)
         OPTIONAL MATCH (profile)-[:HAS_TALK]->(talk:TalkLog)
+        OPTIONAL MATCH (profile)-[:HAS_PROGRESS]->(progress:ProgressDay)
         WITH profile, collect(DISTINCT planet) + collect(DISTINCT moon) + collect(DISTINCT record) + collect(DISTINCT log)
-             + collect(DISTINCT question) + collect(DISTINCT term) + collect(DISTINCT day) + collect(DISTINCT talk) AS nodes
+             + collect(DISTINCT question) + collect(DISTINCT term) + collect(DISTINCT day) + collect(DISTINCT talk)
+             + collect(DISTINCT progress) AS nodes
         FOREACH (node IN nodes | DETACH DELETE node)
         DETACH DELETE profile
         RETURN count(profile) AS deleted
@@ -59,11 +61,13 @@ class Neo4jService:
         OPTIONAL MATCH (record)-[:HAS_QUESTION]->(question:Question)
         OPTIONAL MATCH (moon)-[:HAS_ENCOUNTER_LOG]->(log:EncounterLog)
         OPTIONAL MATCH (planet)-[:HAS_TERM]->(term:Term)
+        OPTIONAL MATCH (profile)-[:HAS_PROGRESS]->(progress:ProgressDay)
         WITH profile,
              collect(DISTINCT planet) AS planets, collect(DISTINCT moon) AS moons,
              collect(DISTINCT record) AS records, collect(DISTINCT log) AS logs,
-             collect(DISTINCT question) AS questions, collect(DISTINCT term) AS terms
-        FOREACH (node IN planets + moons + records + logs + questions + terms | DETACH DELETE node)
+             collect(DISTINCT question) AS questions, collect(DISTINCT term) AS terms,
+             collect(DISTINCT progress) AS progress
+        FOREACH (node IN planets + moons + records + logs + questions + terms + progress | DETACH DELETE node)
         RETURN size(planets) AS planets, size(moons) AS moons, size(records) AS records
         """
         with neo4j_client.get_session() as session:
