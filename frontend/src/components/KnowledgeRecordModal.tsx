@@ -118,7 +118,7 @@ export const KnowledgeRecordModal = () => {
   const deleteMoon = useAppStore(s => s.deleteMoon);
   const openPractice = useAppStore(s => s.openPractice);
   const openTalk = useAppStore(s => s.openTalk);
-  const [extractingFor, setExtractingFor] = useState<string | null>(null);
+  const [extractingFor, setExtractingFor] = useState<string[] | null>(null);
 
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
@@ -669,7 +669,7 @@ export const KnowledgeRecordModal = () => {
                   <button onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 발표 연습</button>
                 )}
                 {!isMemo(selectedRecord) && (
-                  <button onClick={() => setExtractingFor(selectedRecord.id)} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">용어 뽑기</button>
+                  <button onClick={() => setExtractingFor([selectedRecord.id])} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">용어 뽑기</button>
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={startEdit} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">수정</button>
@@ -794,7 +794,7 @@ export const KnowledgeRecordModal = () => {
       </main>
 
       {extractingFor && parentPlanet && (
-        <TermExtractModal recordId={extractingFor} planetId={parentPlanet.id} moonId={currentMoon.id} onClose={() => setExtractingFor(null)} />
+        <TermExtractModal recordIds={extractingFor} planetId={parentPlanet.id} moonId={currentMoon.id} onClose={() => setExtractingFor(null)} />
       )}
 
       {showDrawingPad && (
@@ -829,6 +829,7 @@ export const KnowledgeRecordModal = () => {
       {isIngestModalOpen && (
         <ImportModal
           moonId={currentMoon.id}
+          onImported={ids => setExtractingFor(ids)}
           onClose={() => setIsIngestModalOpen(false)}
         />
       )}

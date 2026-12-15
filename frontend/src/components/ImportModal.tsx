@@ -16,7 +16,8 @@ const TABS: { id: Source; label: string }[] = [
 
 /** Notes from outside material: a PDF, a text file, a web page or pasted text.
  *  The AI's cards are shown first; only the ones kept (titles editable) are saved. */
-export const ImportModal = ({ moonId, onClose }: { moonId: string; onClose: () => void }) => {
+/** `onImported` gets the saved notes when the learner asked to pull glossary terms from them. */
+export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; onClose: () => void; onImported?: (recordIds: string[]) => void }) => {
   const profileId = useAppStore(s => s.profileId);
   const fetchRecords = useAppStore(s => s.fetchRecords);
   const [source, setSource] = useState<Source>('file');
@@ -28,6 +29,7 @@ export const ImportModal = ({ moonId, onClose }: { moonId: string; onClose: () =
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [cards, setCards] = useState<(Card & { keep: boolean })[]>([]);
+  const [withTerms, setWithTerms] = useState(true);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const pickFile = (picked: File | undefined) => {
@@ -88,9 +90,10 @@ export const ImportModal = ({ moonId, onClose }: { moonId: string; onClose: () =
           cards: kept.map(({ title, summary, content }) => ({ title: title.trim(), summary, content })),
         }),
       });
-      await readApiResponse(res, '카드를 저장하지 못했습니다.');
+      const saved = await readApiResponse<{ id: string }[]>(res, '카드를 저장하지 못했습니다.');
       await fetchRecords();
       onClose();
+      if (withTerms && onImported && saved.length > 0) onImported(saved.map(record => record.id));
     } catch (cause) {
       setError(requestErrorMessage(cause, '카드를 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.'));
       setBusy('');
@@ -232,6 +235,12 @@ export const ImportModal = ({ moonId, onClose }: { moonId: string; onClose: () =
           {busy === 'reading' && <p className="mr-auto text-sm text-white/50">AI가 카드를 만드는 중… 긴 자료는 1분쯤 걸려요</p>}
           {preview ? (
             <>
+              {onImported && (
+                <label className="mr-auto flex cursor-pointer items-center gap-2 text-sm text-white/60">
+                  <input type="checkbox" checked={withTerms} onChange={event => setWithTerms(event.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
+                  저장한 뒤 용어도 뽑기
+                </label>
+              )}
               <button onClick={() => { setPreview(null); setCards([]); setError(''); }} disabled={Boolean(busy)} className="rounded-xl px-4 py-2.5 text-sm text-white/60 transition-colors hover:text-white disabled:opacity-40">다시 고르기</button>
               <button onClick={() => void save()} disabled={Boolean(busy) || kept.length === 0} className="rounded-xl bg-hologram-cyan px-6 py-2.5 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">
                 {busy === 'saving' ? '저장 중…' : `${kept.length}개 저장`}

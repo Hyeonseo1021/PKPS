@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore, type TermDraft } from '../store/appStore';
 import { requestErrorMessage } from '../utils/apiError';
+import { mergeCandidates } from '../utils/termCandidates';
 
-/** AI suggests glossary terms from a record; the learner keeps only the ones they pick. */
-export const TermExtractModal = ({ recordId, planetId, moonId, onClose }: { recordId: string; planetId: string; moonId: string; onClose: () => void }) => {
+/** AI suggests glossary terms from one or more records (several right after an import);
+ *  terms the planet's glossary already has are left out, and only the picked ones are added. */
+export const TermExtractModal = ({ recordIds, planetId, moonId, onClose }: { recordIds: string[]; planetId: string; moonId: string; onClose: () => void }) => {
   const extractTerms = useAppStore(s => s.extractTerms);
   const addTerm = useAppStore(s => s.addTerm);
   const [status, setStatus] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
-  const [candidates, setCandidates] = useState<TermDraft[]>([]);
+  const [candidates, setCandidates] = useState<(TermDraft & { sourceRecordId: string })[]>([]);
+  const [progress, setProgress] = useState(0);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [error, setError] = useState('');
   const requested = useRef(false);
@@ -15,17 +18,30 @@ export const TermExtractModal = ({ recordId, planetId, moonId, onClose }: { reco
   useEffect(() => {
     if (requested.current) return;
     requested.current = true;
-    extractTerms(recordId)
-      .then(found => {
-        setCandidates(found);
-        setPicked(new Set(found.map((_, i) => i)));
-        setStatus('ready');
-      })
-      .catch(cause => {
-        setError(requestErrorMessage(cause, '용어를 뽑지 못했습니다. LM Studio 서버를 확인해 주세요.'));
+    void (async () => {
+      const found: { recordId: string; drafts: TermDraft[] }[] = [];
+      let lastError: unknown = null;
+      for (const recordId of recordIds) {
+        try {
+          found.push({ recordId, drafts: await extractTerms(recordId) });
+        } catch (cause) {
+          lastError = cause; // one note failing should not lose the others
+        }
+        setProgress(done => done + 1);
+      }
+      if (found.length === 0) {
+        setError(requestErrorMessage(lastError, '용어를 뽑지 못했습니다. LM Studio 서버를 확인해 주세요.'));
         setStatus('error');
-      });
-  }, [extractTerms, recordId]);
+        return;
+      }
+      const existing = useAppStore.getState().terms.filter(t => t.planetId === planetId).map(t => t.term);
+      const merged = mergeCandidates(found, existing);
+      setCandidates(merged);
+      setPicked(new Set(merged.map((_, i) => i)));
+      if (found.length < recordIds.length) setError(`기록 ${recordIds.length - found.length}개에서는 용어를 뽑지 못했어요.`);
+      setStatus('ready');
+    })();
+  }, [extractTerms, recordIds, planetId]);
 
   const toggle = (i: number) => setPicked(prev => {
     const next = new Set(prev);
@@ -37,7 +53,7 @@ export const TermExtractModal = ({ recordId, planetId, moonId, onClose }: { reco
     setStatus('saving');
     setError('');
     try {
-      for (const i of [...picked].sort((a, b) => a - b)) await addTerm(planetId, { ...candidates[i], moonId, sourceRecordId: recordId });
+      for (const i of [...picked].sort((a, b) => a - b)) await addTerm(planetId, { ...candidates[i], moonId });
       onClose();
     } catch (cause) {
       setError(requestErrorMessage(cause, '용어를 저장하지 못했습니다.'));
@@ -49,10 +65,11 @@ export const TermExtractModal = ({ recordId, planetId, moonId, onClose }: { reco
     <div className="fixed inset-0 z-[700] flex items-center justify-center bg-base/75 backdrop-blur-md" onMouseDown={() => status !== 'saving' && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="extract-title" onMouseDown={e => e.stopPropagation()} className="flex max-h-[85vh] w-[min(92vw,40rem)] flex-col rounded-2xl border border-white/10 bg-panel p-7">
         <h2 id="extract-title" className="text-xl text-white">용어장에 넣을 용어 고르기</h2>
-        <p className="mt-1 text-sm text-white/50">AI가 이 기록에서 찾은 후보예요. 고른 것만 이 행성의 용어장에 들어가요.</p>
+        <p className="mt-1 text-sm text-white/50">AI가 {recordIds.length > 1 ? `기록 ${recordIds.length}개` : '이 기록'}에서 찾은 후보예요. 이미 용어장에 있는 건 뺐고, 고른 것만 이 행성의 용어장에 들어가요.</p>
 
         <div className="custom-scrollbar mt-5 flex-1 overflow-y-auto">
-          {status === 'loading' && <p className="py-10 text-center text-white/55">기록을 읽고 용어를 찾는 중…</p>}
+          {status === 'loading' && <p className="py-10 text-center text-white/55">기록을 읽고 용어를 찾는 중…{recordIds.length > 1 && ` (${progress}/${recordIds.length})`}</p>}
+          {status === 'ready' && candidates.length === 0 && <p className="py-10 text-center text-white/55">새로 넣을 용어가 없어요.</p>}
           {status === 'error' && <p role="alert" className="py-6 text-danger">{error}</p>}
           {(status === 'ready' || status === 'saving') && (
             <ul className="flex flex-col gap-1.5">
