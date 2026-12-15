@@ -29,6 +29,8 @@ export function recordsInScope(scope: PracticeScope, records: KnowledgeRecord[],
       // The event chose these notes (in its own order).
       return recordIds.map(id => notes.find(r => r.id === id)).filter((r): r is KnowledgeRecord => Boolean(r));
     }
+    case 'weak':
+      return scope.recordIds.map(id => notes.find(r => r.id === id)).filter((r): r is KnowledgeRecord => Boolean(r));
   }
   return [...picked].sort((a, b) => Number(isDue(b)) - Number(isDue(a)) || a.understandingLevel - b.understandingLevel);
 }
@@ -50,6 +52,8 @@ export function termsInScope(scope: PracticeScope, terms: Term[], records: Knowl
       if (planetId) { picked = terms.filter(t => t.planetId === planetId); break; }
       return termIds.map(id => terms.find(t => t.id === id)).filter((t): t is Term => Boolean(t));
     }
+    case 'weak':
+      return scope.termIds.map(id => terms.find(t => t.id === id)).filter((t): t is Term => Boolean(t));
   }
   return [...picked].sort((a, b) => Number(isTermDue(b, now)) - Number(isTermDue(a, now)));
 }

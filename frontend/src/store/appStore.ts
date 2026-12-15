@@ -87,7 +87,9 @@ export type PracticeScope =
   | { kind: 'planet'; planetId: string }
   | { kind: 'moon'; moonId: string }
   | { kind: 'record'; recordId: string }
-  | { kind: 'event'; event: SpaceEvent };
+  | { kind: 'event'; event: SpaceEvent }
+  /** Weak spots picked in the sidebar (see utils/weakSpots.ts), weakest first. */
+  | { kind: 'weak'; recordIds: string[]; termIds: string[] };
 
 interface AppState {
   isSidebarOpen: boolean;

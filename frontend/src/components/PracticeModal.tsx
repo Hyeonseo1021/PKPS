@@ -80,6 +80,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       case 'moon': return `${planets.flatMap(p => p.moons).find(m => m.id === scope.moonId)?.name ?? '위성'} 연습`;
       case 'record': return `${records.find(r => r.id === scope.recordId)?.title ?? '기록'} 연습`;
       case 'event': return scope.event.title;
+      case 'weak': return '약점 연습';
     }
   })();
   const planetIdOfRecord = (record: KnowledgeRecord) => planets.find(p => p.moons.some(m => m.id === record.moonId))?.id;

@@ -5,6 +5,8 @@ import { isTermDue } from '../../utils/practice';
 import { isMemo } from '../../utils/records';
 import { buildHeatmap } from '../../utils/studyHeatmap';
 import { buildForecast } from '../../utils/reviewForecast';
+import { loadMemory } from '../../utils/spaceEvents';
+import { findWeakSpots } from '../../utils/weakSpots';
 
 const HEAT = ['bg-white/[0.05]', 'bg-hologram-cyan/25', 'bg-hologram-cyan/45', 'bg-hologram-cyan/70', 'bg-hologram-cyan'];
 
@@ -18,6 +20,7 @@ export const DailyTaskPanel = () => {
   const dataLoadError = useAppStore(s => s.planetsLoadError || s.recordsLoadError);
   const studyStats = useAppStore(s => s.studyStats);
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
+  const profileId = useAppStore(s => s.profileId);
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -41,6 +44,13 @@ export const DailyTaskPanel = () => {
   const nothingDue = dueRecords.length === 0 && dueTerms === 0;
   const forecast = buildForecast(knowledgeRecords, terms, now);
   const forecastMax = Math.max(1, ...forecast.map(day => day.records + day.terms));
+  // Misses from practice live with the space-event memory (per profile, in this browser).
+  const weakSpots = findWeakSpots(knowledgeRecords, terms, profileId ? loadMemory(profileId, now).misses : [], now);
+  const practiseWeak = () => openPractice({
+    kind: 'weak',
+    recordIds: weakSpots.filter(s => s.kind === 'record').map(s => s.id),
+    termIds: weakSpots.filter(s => s.kind === 'term').map(s => s.id),
+  });
 
   return (
     <div
@@ -119,6 +129,43 @@ export const DailyTaskPanel = () => {
                 );
               })}
             </div>
+          </section>
+        )}
+
+        {!dataLoadError && weakSpots.length > 0 && (
+          <section>
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-sm text-white/50">약점</h2>
+              <p className="text-xs text-white/40">이해도·틀린 문제·밀린 복습으로 골랐어요</p>
+            </div>
+            <ul className="mt-3 flex flex-col gap-1.5">
+              {weakSpots.slice(0, 5).map(spot => (
+                <li key={`${spot.kind}-${spot.id}`}>
+                  <button
+                    onClick={() => openPractice(spot.kind === 'record'
+                      ? { kind: 'record', recordId: spot.id }
+                      : { kind: 'weak', recordIds: [], termIds: [spot.id] })}
+                    className="w-full rounded-xl border border-white/[0.06] px-4 py-3 text-left transition-colors hover:border-white/20 hover:bg-white/[0.03]"
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-white">{spot.title}</span>
+                      <span className="shrink-0 text-xs text-white/40">{spot.kind === 'term' ? '용어' : '기록'}</span>
+                    </span>
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {spot.reasons.map(reason => (
+                        <span key={reason} className="rounded-md bg-warning/10 px-2 py-0.5 text-xs text-warning">{reason}</span>
+                      ))}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={practiseWeak}
+              className="mt-3 w-full rounded-xl border border-white/15 py-3 text-sm text-white/80 transition-colors hover:bg-white/[0.06]"
+            >
+              약점 {weakSpots.length}개 모아서 연습하기
+            </button>
           </section>
         )}
 
