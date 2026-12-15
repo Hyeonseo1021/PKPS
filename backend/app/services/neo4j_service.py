@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from app.core.languages import normalize_language
 from app.services.srs import blend_understanding, schedule_after_review
 from app.db.neo4j_client import neo4j_client

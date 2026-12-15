@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Header, HTTPException
-from typing import List
 from app.models.schemas import Moon, MoonCreate
 from app.services.neo4j_service import neo4j_service
 

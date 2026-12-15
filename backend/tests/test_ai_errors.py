@@ -3,10 +3,9 @@ import unittest.mock
 from unittest.mock import patch
 
 import requests
-from pydantic import ValidationError
 
-from app.api import missions, records
-from app.services.ai_service import AIServiceError, _call_lm_studio, evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question, ingest_paper_text
+from app.api import missions
+from app.services.ai_service import AIServiceError, _call_lm_studio, evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question, cards_from_section
 
 
 class AIErrorTests(unittest.TestCase):
@@ -61,15 +60,15 @@ class AIErrorTests(unittest.TestCase):
             with self.assertRaises(AIServiceError):
                 evaluate_blank_sheet('topic', 'source', 'answer')
 
-    def test_malformed_paper_cards_are_rejected(self):
+    def test_malformed_import_cards_are_rejected(self):
         with patch('app.services.ai_service._call_lm_studio', return_value='[{"title":"Good","summary":"Good","content":"Good"}, {"title":"","summary":"Bad","content":"Bad"}]'):
             with self.assertRaises(AIServiceError):
-                ingest_paper_text('paper')
+                cards_from_section('paper', 'PDF')
 
-    def test_valid_paper_cards_are_returned(self):
+    def test_valid_import_cards_are_returned(self):
         raw = '[{"title":"Title","summary":"Summary","content":"Content"}]'
         with patch('app.services.ai_service._call_lm_studio', return_value=raw):
-            result = ingest_paper_text('paper')
+            result = cards_from_section('paper', 'PDF')
         self.assertEqual(result[0]['title'], 'Title')
 
     def test_ai_failure_does_not_create_encounter_log(self):
@@ -100,24 +99,6 @@ class AIErrorTests(unittest.TestCase):
             self.assertEqual(raised.exception.status_code, 404)
             evaluate.assert_not_called()
             create_log.assert_not_called()
-
-    def test_ai_failure_does_not_save_paper_cards(self):
-        with patch.object(records.neo4j_service, 'moon_exists', return_value=True), \
-             patch.object(records, 'ingest_paper_text', side_effect=AIServiceError('invalid')), \
-             patch.object(records.neo4j_service, 'create_record') as create_record:
-            with self.assertRaises(AIServiceError):
-                records.ingest_paper('moon', records.IngestRequest(text='paper'), x_profile_id='profile')
-            create_record.assert_not_called()
-
-    def test_invalid_card_is_rejected_before_any_database_write(self):
-        ai_records = [
-            {'title': 'Valid', 'summary': 'Summary', 'content': 'Content'},
-            {'title': '', 'summary': 'Summary', 'content': 'Content'},
-        ]
-        with patch.object(records.neo4j_service, 'create_record') as create_record:
-            with self.assertRaises(ValidationError):
-                records.save_ingested_records('profile', 'moon', ai_records, 'PDF Ingest')
-            create_record.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main()
@@ -150,12 +131,6 @@ class AIFormatRetryTests(unittest.TestCase):
         raw = '```json\n{"remembered": ["a"], "missed": ["b"]}\n```'
         with patch('app.services.ai_service._call_lm_studio', return_value=raw):
             self.assertEqual(evaluate_blank_sheet('t', 's', 'a'), {'remembered': ['a'], 'missed': ['b']})
-
-    def test_extra_paper_cards_are_dropped_not_fatal(self):
-        card = {'title': 'T', 'summary': 'S', 'content': 'C'}
-        import json
-        with patch('app.services.ai_service._call_lm_studio', return_value=json.dumps({'cards': [card] * 4})):
-            self.assertEqual(len(ingest_paper_text('paper')), 3)
 
     def test_structured_output_is_requested_and_dropped_when_refused(self):
         ok = {'choices': [{'message': {'content': '{"a": 1}'}}]}

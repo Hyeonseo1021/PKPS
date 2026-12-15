@@ -321,34 +321,6 @@ def generate_moon_summary(moon_name: str, records: list) -> str:
     ]
     return _call_lm_studio(messages)
 
-def ingest_paper_text(text: str) -> list:
-    """
-    Analyzes the provided paper text and generates a list of 3 knowledge records (archives)
-    that summarize the key points or questions.
-    """
-    messages = [
-        {"role": "system", "content": "너는 대학원생을 위한 논문 분석 AI이다. 다음 논문 내용(또는 초록)을 분석하고, 사용자가 공부하기 쉽게 3개의 핵심 노트 카드(Knowledge Record)로 쪼개어 반환하라. 반드시 유효한 JSON 배열(Array) 형식으로만 응답하라. 각 객체는 'title', 'summary', 'content' 키를 가져야 한다. (예: [{\"title\": \"...\", \"summary\": \"...\", \"content\": \"...\"}])"},
-        {"role": "user", "content": f"논문 텍스트:\n{text}"}
-    ]
-
-    schema = _array_of(_object(title=STRING, summary=STRING, content=STRING), "cards")
-
-    def attempt():
-        records = _unwrap(_json_reply(messages, "AI가 논문 분석 결과를 올바른 형식으로 보내지 않았습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.", STRUCTURED, schema), "cards")
-        if not isinstance(records, list) or not records:
-            raise AIFormatError("AI가 논문 카드 목록을 올바르게 만들지 못했습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.")
-        records = records[:3]  # asked for three; a fourth is dropped rather than failing everything
-        limits = {"title": 240, "summary": 5000, "content": 50000}
-        for record in records:
-            if not isinstance(record, dict) or any(
-                not isinstance(record.get(key), str) or not record[key].strip() or len(record[key]) > limit
-                for key, limit in limits.items()
-            ):
-                raise AIFormatError("AI가 논문 카드 내용을 올바르게 만들지 못했습니다. 카드가 저장되지 않았습니다. 다시 시도해 주세요.")
-        return records
-    return _retry_format(attempt)
-
-
 CARD_LIMITS = {"title": 240, "summary": 5000, "content": 50000}
 
 
@@ -467,7 +439,7 @@ def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LA
             "단답형: {\"type\": \"short\", \"question\": 질문, \"choices\": [], \"answer\": 짧은 모범 답, \"explanation\": 한 문장 해설}\n"
             "마크다운이나 다른 말은 쓰지 마라. 기본은 한국어다." + lang_rule},
         {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이 노트 내용만으로 풀 수 있는 문제를 객관식 3개, 단답형 1개 만들어라. 단순 암기보다 이해를 확인하는 문제를 우선하라."
-            + (f"\n\n이미 낸 문제(같은 것을 묻지 말고 다른 부분이나 다른 각도로 물어라):\n" + "\n".join(f"- {q}" for q in avoid[:20]) if avoid else "")},
+            + ("\n\n이미 낸 문제(같은 것을 묻지 말고 다른 부분이나 다른 각도로 물어라):\n" + "\n".join(f"- {q}" for q in avoid[:20]) if avoid else "")},
     ]
     item_schema = _object(type={"type": "string", "enum": ["choice", "short"]}, question=STRING, choices=STRINGS, answer=STRING, explanation=STRING)
     return _retry_format(lambda: _quiz_from(_unwrap(_json_reply(
