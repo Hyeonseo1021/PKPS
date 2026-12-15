@@ -349,6 +349,38 @@ def ingest_paper_text(text: str) -> list:
     return _retry_format(attempt)
 
 
+CARD_LIMITS = {"title": 240, "summary": 5000, "content": 50000}
+
+
+def cards_from_section(text: str, source_label: str, part: int = 1, parts: int = 1) -> list[dict]:
+    """Study cards (title, summary, content) from one section of imported material: 1 to 3 cards."""
+    where = f"의 {part}/{parts} 부분" if parts > 1 else ""
+    messages = [
+        {"role": "system", "content": (
+            "너는 학습 노트를 정리하는 조교이다. 주어진 글을 공부하기 좋은 핵심 노트 카드 1~3개로 나눠 JSON으로 답하라. "
+            "내용이 적으면 카드를 적게 만들어라. 각 카드는 title(짧은 제목), summary(한두 문장 요약), "
+            "content(핵심 설명, 600자 이내, 문단은 빈 줄로 구분)를 가진다. 원문에 없는 내용은 지어내지 말고, "
+            "목차·참고문헌·광고·메뉴 같은 부분은 무시하라. 원문이 한국어가 아니어도 설명은 한국어로 쓰되 용어는 원문 표기를 함께 적어라."
+        )},
+        {"role": "user", "content": f"{source_label}{where}:\n{text}"},
+    ]
+    schema = _array_of(_object(title=STRING, summary=STRING, content=STRING), "cards")
+
+    def attempt():
+        cards = _unwrap(_json_reply(messages, "AI가 카드를 올바른 형식으로 만들지 못했습니다.", STRUCTURED, schema), "cards")
+        if not isinstance(cards, list) or not cards:
+            raise AIFormatError("AI가 카드 목록을 만들지 못했습니다.")
+        cards = cards[:3]
+        for card in cards:
+            if not isinstance(card, dict) or any(
+                not isinstance(card.get(key), str) or not card[key].strip() or len(card[key]) > limit
+                for key, limit in CARD_LIMITS.items()
+            ):
+                raise AIFormatError("AI가 카드 내용을 올바르게 만들지 못했습니다.")
+        return [{key: card[key].strip() for key in CARD_LIMITS} for card in cards]
+    return _retry_format(attempt)
+
+
 def _extract_json(raw: str):
     """Parse JSON from a model reply, tolerating code fences or a sentence around it."""
     text = raw.strip()

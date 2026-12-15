@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useAppStore } from '../store/appStore';
 import { AddSubjectModal } from './AddSubjectModal';
 import { ConfirmModal } from './ConfirmModal';
-import { IngestPaperModal } from './IngestPaperModal';
+import { ImportModal } from './ImportModal';
 import { TermExtractModal } from './TermExtractModal';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { API_BASE, API_ORIGIN, assetsForDisplay, assetsForStorage } from '../utils/api';
@@ -777,7 +777,7 @@ export const KnowledgeRecordModal = () => {
               </section>
               <button onClick={() => openPractice({ kind: 'moon', moonId: selectedMoonId })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 위성 연습하기</button>
               <button onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">발표 연습</button>
-              <button onClick={() => setIsIngestModalOpen(true)} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">PDF·글에서 기록 만들기</button>
+              <button onClick={() => setIsIngestModalOpen(true)} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">PDF·웹·글에서 기록 만들기</button>
               {availableTags.length > 0 && (
                 <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
                   <h2 className="text-sm text-white/50">태그</h2>
@@ -827,7 +827,7 @@ export const KnowledgeRecordModal = () => {
       )}
 
       {isIngestModalOpen && (
-        <IngestPaperModal
+        <ImportModal
           moonId={currentMoon.id}
           onClose={() => setIsIngestModalOpen(false)}
         />
