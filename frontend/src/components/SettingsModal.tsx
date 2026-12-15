@@ -13,6 +13,8 @@ const PREVIEWS: { kind: SpaceEventKind; label: string }[] = [
 
 const RESET_WORD = '초기화';
 
+interface ReminderState { supported: boolean; enabled: boolean; time: string; snapshotAt: string | null }
+
 interface LlmStatus { provider: 'lmstudio' | 'claude'; model: string; ready: boolean; problem: string | null }
 interface ServiceStatus { database: boolean; llm: LlmStatus; grading: LlmStatus | null; embedding: string | null; speech: { model: string; loaded: boolean } }
 
@@ -82,6 +84,47 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
       .catch(() => { if (!controller.signal.aborted) setServices('failed'); });
     return () => controller.abort();
   }, []);
+
+  // Daily review reminder (a Windows scheduled task; see reminder.ps1).
+  const [reminder, setReminder] = useState<ReminderState | null>(null);
+  const [reminderTime, setReminderTime] = useState('20:00');
+  const [reminderBusy, setReminderBusy] = useState(false);
+  const [reminderNote, setReminderNote] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE}/reminder/`, { signal: controller.signal })
+      .then(res => readApiResponse<ReminderState>(res, ''))
+      .then(state => { setReminder(state); setReminderTime(state.time); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  const saveReminder = async (enabled: boolean, time: string) => {
+    if (reminderBusy) return;
+    setReminderBusy(true);
+    setReminderNote('');
+    try {
+      const res = await fetch(`${API_BASE}/reminder/`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, time }),
+      });
+      const state = await readApiResponse<ReminderState>(res, '알림 설정을 바꾸지 못했습니다.');
+      setReminder(state);
+      setReminderTime(state.time);
+      setReminderNote(state.enabled ? `매일 ${state.time}에 알려 드릴게요. 앱이 꺼져 있어도 와요.` : '알림을 껐어요.');
+    } catch (cause) {
+      setReminderNote(requestErrorMessage(cause, '알림 설정을 바꾸지 못했습니다. 백엔드 연결을 확인해 주세요.'));
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+  const testReminder = async () => {
+    setReminderNote('');
+    try {
+      await readApiResponse(await fetch(`${API_BASE}/reminder/test`, { method: 'POST' }), '알림을 띄우지 못했습니다.');
+      setReminderNote('알림을 띄웠어요. 몇 초 안에 화면 오른쪽 아래에 나타나요.');
+    } catch (cause) {
+      setReminderNote(requestErrorMessage(cause, '알림을 띄우지 못했습니다. 백엔드 연결을 확인해 주세요.'));
+    }
+  };
 
   const loadBackupStatus = () => fetch(`${API_BASE}/backup/status`)
     .then(res => readApiResponse<BackupStatus>(res, ''))
@@ -234,6 +277,42 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
             ))}
           </div>
         </section>
+
+        {reminder?.supported && (
+          <section className="mt-8 border-t border-white/[0.07] pt-8">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-white">복습 알림</h3>
+                <p className="mt-1 text-sm leading-6 text-white/45">정한 시각에 오늘 복습할 기록·용어 수를 Windows 알림으로 알려 줘요. 앱이 꺼져 있어도 오고, 복습할 게 없으면 조용히 넘어가요.</p>
+              </div>
+              <button
+                role="switch"
+                aria-checked={reminder.enabled}
+                aria-label="복습 알림"
+                disabled={reminderBusy}
+                onClick={() => void saveReminder(!reminder.enabled, reminderTime)}
+                className={`h-7 w-12 shrink-0 rounded-full p-1 transition-colors disabled:opacity-50 ${reminder.enabled ? 'bg-hologram-cyan' : 'bg-white/15'}`}
+              >
+                <span className={`block h-5 w-5 rounded-full bg-base transition-transform ${reminder.enabled ? 'translate-x-5' : ''}`} />
+              </button>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label className="text-sm text-white/40" htmlFor="reminder-time">시각</label>
+              <input
+                id="reminder-time"
+                type="time"
+                value={reminderTime}
+                onChange={event => setReminderTime(event.target.value)}
+                className="rounded-lg border border-white/15 bg-transparent px-3 py-1.5 text-sm text-white [color-scheme:dark]"
+              />
+              {reminder.enabled && reminderTime !== reminder.time && /^\d{2}:\d{2}$/.test(reminderTime) && (
+                <button onClick={() => void saveReminder(true, reminderTime)} disabled={reminderBusy} className="rounded-lg bg-hologram-cyan px-3 py-1.5 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">시각 바꾸기</button>
+              )}
+              <button onClick={() => void testReminder()} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/[0.06]">알림 미리 보기</button>
+            </div>
+            {reminderNote && <p className="mt-2 text-sm text-white/55">{reminderNote}</p>}
+          </section>
+        )}
 
         <section className="mt-8 border-t border-white/[0.07] pt-8">
           <h3 className="text-white">연결 상태</h3>

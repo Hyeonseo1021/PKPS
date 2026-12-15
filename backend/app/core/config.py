@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     # Whole-library backups (zip): one automatic backup a day, the newest BACKUP_KEEP kept. 0 turns it off.
     BACKUP_DIR: str = "data/backups"
     BACKUP_KEEP: int = 14
+
+    # Review reminder: due counts per day, written while the backend runs, read by the Windows
+    # notification script (reminder.ps1) at the chosen time even when the app is closed.
+    REMINDER_FILE: str = "data/review-due.json"
     MAX_BACKUP_BYTES: int = 500 * 1024 * 1024
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

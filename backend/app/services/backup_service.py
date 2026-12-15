@@ -191,6 +191,9 @@ def _auto_backup_loop(stop: threading.Event):
     wait = 30
     while not stop.wait(wait):
         wait = 600
+        _refresh_reminder_snapshot()
+        if settings.BACKUP_KEEP <= 0:
+            continue
         latest = latest_backup()
         if latest and time.time() - latest.stat().st_mtime < 24 * 3600:
             continue
@@ -212,8 +215,19 @@ def _auto_backup_loop(stop: threading.Event):
             logger.exception("Unused image cleanup failed")
 
 
+def _refresh_reminder_snapshot():
+    """Keeps the review reminder's counts fresh (every 10 minutes while the backend runs)."""
+    try:
+        from app.services.reminder_service import write_snapshot
+        write_snapshot()
+    except DatabaseUnavailable:
+        pass
+    except Exception:
+        logger.exception("Review reminder snapshot failed")
+
+
 def start_auto_backup() -> threading.Event:
+    # Runs even with backups off (BACKUP_KEEP=0): it also refreshes the review reminder.
     stop = threading.Event()
-    if settings.BACKUP_KEEP > 0:
-        threading.Thread(target=_auto_backup_loop, args=(stop,), daemon=True, name="pkps-backup").start()
+    threading.Thread(target=_auto_backup_loop, args=(stop,), daemon=True, name="pkps-backup").start()
     return stop

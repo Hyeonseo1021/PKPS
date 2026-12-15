@@ -16,6 +16,12 @@ async def lifespan(app: FastAPI):
     stop = start_auto_backup()
     yield
     stop.set()
+    # Leave the review reminder with today's last counts before the backend stops.
+    from app.services.reminder_service import write_snapshot
+    try:
+        write_snapshot()
+    except Exception:
+        pass
 
 
 app = FastAPI(
@@ -53,7 +59,7 @@ app.add_middleware(
 
 from fastapi.staticfiles import StaticFiles
 
-from app.api import assets, backup, missions, moons, planets, practice, profiles, records, search, speech, status, talks, terms
+from app.api import assets, backup, missions, moons, planets, practice, profiles, records, reminder, search, speech, status, talks, terms
 
 app.include_router(planets.router, prefix="/api/planets", tags=["planets"])
 app.include_router(moons.router, prefix="/api/moons", tags=["moons"])
@@ -68,6 +74,7 @@ app.include_router(search.router, prefix="/api/search", tags=["search"])
 app.include_router(talks.router, prefix="/api/talks", tags=["talks"])
 app.include_router(backup.router, prefix="/api/backup", tags=["backup"])
 app.include_router(status.router, prefix="/api/status", tags=["status"])
+app.include_router(reminder.router, prefix="/api/reminder", tags=["reminder"])
 app.mount("/assets", StaticFiles(directory=assets.assets_dir()), name="assets")
 
 @app.get("/")
