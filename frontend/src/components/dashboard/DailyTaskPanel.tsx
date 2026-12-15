@@ -7,6 +7,7 @@ import { buildHeatmap } from '../../utils/studyHeatmap';
 import { buildForecast } from '../../utils/reviewForecast';
 import { loadMemory } from '../../utils/spaceEvents';
 import { findWeakSpots } from '../../utils/weakSpots';
+import { dDay, nextExam } from '../../utils/exam';
 
 const HEAT = ['bg-white/[0.05]', 'bg-hologram-cyan/25', 'bg-hologram-cyan/45', 'bg-hologram-cyan/70', 'bg-hologram-cyan'];
 
@@ -46,6 +47,7 @@ export const DailyTaskPanel = () => {
   const forecastMax = Math.max(1, ...forecast.map(day => day.records + day.terms));
   // Misses from practice live with the space-event memory (per profile, in this browser).
   const weakSpots = findWeakSpots(knowledgeRecords, terms, profileId ? loadMemory(profileId, now).misses : [], now);
+  const exam = nextExam(planets, now);
   const practiseWeak = () => openPractice({
     kind: 'weak',
     recordIds: weakSpots.filter(s => s.kind === 'record').map(s => s.id),
@@ -59,6 +61,15 @@ export const DailyTaskPanel = () => {
       <div className="custom-scrollbar flex flex-1 flex-col gap-8 overflow-y-auto p-8 pt-20">
         <section>
           <h1 className="text-2xl text-white">오늘의 복습</h1>
+          {exam && (
+            <button
+              onClick={() => openPractice({ kind: 'planet', planetId: exam.planet.id })}
+              className="mt-3 flex w-full items-baseline justify-between rounded-xl border border-warning/30 bg-warning/[0.06] px-4 py-2.5 text-left text-sm transition-colors hover:bg-warning/10"
+            >
+              <span className="text-white/80">{exam.planet.name} {exam.planet.examName || '시험'}</span>
+              <span className="text-warning">{dDay(exam.daysLeft)}</span>
+            </button>
+          )}
           {dataLoadError ? (
             <p className="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">복습 목록을 불러오지 못했습니다.</p>
           ) : (

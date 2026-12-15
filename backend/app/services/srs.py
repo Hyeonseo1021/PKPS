@@ -1,6 +1,6 @@
 """SM-2 style spaced repetition shared by records, terms and practice results."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 
 def next_review(stage: int, interval: int, ease: float, score: int, now: datetime | None = None, tz=None) -> dict:
@@ -27,7 +27,38 @@ def next_review(stage: int, interval: int, ease: float, score: int, now: datetim
     }
 
 
-def schedule_after_review(item: dict, score: int, now: datetime | None = None, tz=None) -> dict:
+def cap_for_exam(next_date: str, exam_date: str | None, today: str) -> str:
+    """Before an exam, no review is put off past the day before it (never earlier than tomorrow).
+
+    The interval itself is kept, so normal spacing resumes once the exam has passed.
+    """
+    if not exam_date or today >= exam_date:
+        return next_date
+    eve = (date.fromisoformat(exam_date) - timedelta(days=1)).isoformat()
+    tomorrow = (date.fromisoformat(today) + timedelta(days=1)).isoformat()
+    return min(next_date, max(eve, tomorrow))
+
+
+def exam_plan(items: list[dict], exam_date: str, today: str) -> dict[str, str]:
+    """New dates (by item id) so everything not otherwise seen before the exam is reviewed once first.
+
+    Items whose review already falls before the exam keep their date. The rest are spread
+    evenly over the days from tomorrow to the day before the exam (today when the exam is
+    tomorrow), weakest first. `items` carry id, nextReviewDate and weakness (higher = weaker).
+    """
+    if today >= exam_date:
+        return {}
+    eve = date.fromisoformat(exam_date) - timedelta(days=1)
+    first = date.fromisoformat(today) + timedelta(days=1)
+    if eve < first:
+        first = eve  # exam tomorrow: today is the only day left
+    days = [(first + timedelta(days=i)).isoformat() for i in range((eve - first).days + 1)]
+    late = [item for item in items if item.get("nextReviewDate") and str(item["nextReviewDate"])[:10] > eve.isoformat()]
+    late.sort(key=lambda item: (-float(item.get("weakness") or 0), str(item.get("id"))))
+    return {item["id"]: days[index * len(days) // len(late)] for index, item in enumerate(late)}
+
+
+def schedule_after_review(item: dict, score: int, now: datetime | None = None, tz=None, exam_date: str | None = None) -> dict:
     """Schedule fields to save after practising a record (or term) that may not be due yet.
 
     Only a review on or after the due date moves the schedule forward. Practising early (a
@@ -45,6 +76,7 @@ def schedule_after_review(item: dict, score: int, now: datetime | None = None, t
         # Forgot before the date came: start over, but never push the date later than it was.
         if schedule["nextReviewDate"] > str(due)[:10]:
             schedule["nextReviewDate"] = str(due)[:10]
+    schedule["nextReviewDate"] = cap_for_exam(schedule["nextReviewDate"], exam_date, today)
     return schedule
 
 

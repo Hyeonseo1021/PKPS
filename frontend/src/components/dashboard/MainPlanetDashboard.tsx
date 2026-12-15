@@ -7,6 +7,7 @@ import { requestErrorMessage } from '../../utils/apiError';
 import { getReviewDueType } from '../../utils/reviewSchedule';
 import { isTermDue } from '../../utils/practice';
 import { GlossaryPanel } from '../GlossaryPanel';
+import { ExamCard } from './ExamCard';
 
 export const MainPlanetDashboard = () => {
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
@@ -130,6 +131,8 @@ export const MainPlanetDashboard = () => {
           >
             이 과목 연습하기
           </button>
+
+          <ExamCard key={planet.id} planet={planet} now={now} />
 
           <div className="flex gap-1 rounded-xl bg-black/30 p-1" role="tablist">
             {(['moons', 'glossary'] as const).map(id => (

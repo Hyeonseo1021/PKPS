@@ -54,11 +54,11 @@ class PracticeService:
 
     def review_term(self, profile_id: str, term_id: str, score: int):
         with neo4j_client.get_session() as session:
-            row = session.run(f"MATCH {OWNED_TERM} RETURN t", profileId=profile_id, id=term_id).single()
+            row = session.run(f"MATCH {OWNED_TERM} RETURN t, p.examDate AS examDate", profileId=profile_id, id=term_id).single()
             if not row:
                 return None
             term = dict(row["t"])
-            schedule = schedule_after_review(term, score)
+            schedule = schedule_after_review(term, score, exam_date=row["examDate"])
             data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate") if k in schedule}
             data["lastReviewedAt"] = schedule["reviewedAt"]
             row = session.run(f"MATCH {OWNED_TERM} SET t += $data RETURN t, p.id AS planetId", profileId=profile_id, id=term_id, data=data).single()
@@ -66,19 +66,20 @@ class PracticeService:
 
     # --- records used by practice ---
     def get_record(self, profile_id: str, record_id: str):
-        query = f"MATCH {OWNED_RECORD} RETURN r, p.language AS language, p.id AS planetId"
+        query = f"MATCH {OWNED_RECORD} RETURN r, p.language AS language, p.id AS planetId, p.examDate AS examDate"
         with neo4j_client.get_session() as session:
             row = session.run(query, profileId=profile_id, recordId=record_id).single()
             if not row:
                 return None
-            return {**dict(row["r"]), "planetLanguage": normalize_language(row["language"]), "planetId": row["planetId"]}
+            return {**dict(row["r"]), "planetLanguage": normalize_language(row["language"]), "planetId": row["planetId"],
+                    "planetExamDate": row["examDate"]}
 
     def apply_record_result(self, profile_id: str, record_id: str, score: int):
         """Feeds a practice score (1-5) into the record's review schedule."""
         record = self.get_record(profile_id, record_id)
         if not record:
             return None
-        schedule = schedule_after_review(record, score)
+        schedule = schedule_after_review(record, score, exam_date=record.get("planetExamDate"))
         data = {k: schedule[k] for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate") if k in schedule}
         data["understandingLevel"] = blend_understanding(record.get("understandingLevel"), score)
         query = f"MATCH {OWNED_RECORD} SET r += $data, r.updatedAt = $now RETURN r"

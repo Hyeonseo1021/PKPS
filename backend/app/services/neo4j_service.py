@@ -304,6 +304,12 @@ class Neo4jService:
         with neo4j_client.get_session() as session:
             return session.run(query, profileId=profile_id, id=record_id).single()["deleted"] > 0
 
+    def exam_date_of_record(self, record_id: str) -> str | None:
+        query = "MATCH (p:Planet)-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(:KnowledgeRecord {id: $id}) RETURN p.examDate AS examDate"
+        with neo4j_client.get_session() as session:
+            row = session.run(query, id=record_id).single()
+            return row["examDate"] if row else None
+
     def create_encounter_log_and_update_srs(
         self, record_id: str, moon_id: str, question: str, user_answer: str, feedback: str, score: int
     ):
@@ -313,7 +319,7 @@ class Neo4jService:
 
         # An early call that goes well keeps the current schedule (see schedule_after_review).
         schedule = {**{k: record.get(k) for k in ("reviewStage", "interval", "easeFactor", "nextReviewDate")},
-                    **schedule_after_review(record, score)}
+                    **schedule_after_review(record, score, exam_date=self.exam_date_of_record(record_id))}
         review_stage, interval, ease_factor = schedule["reviewStage"], schedule["interval"], schedule["easeFactor"]
         reviewed_at = datetime.fromisoformat(schedule["reviewedAt"])
         log_id = str(uuid.uuid4())

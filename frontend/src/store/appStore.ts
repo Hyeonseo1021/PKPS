@@ -27,6 +27,9 @@ export interface Planet {
   /** Study language code (see utils/languages.ts). Missing on older planets, which read as Korean. */
   language?: string;
   moons: Moon[];
+  /** Exam mode: reviews in this subject are kept before this date (YYYY-MM-DD). */
+  examDate?: string | null;
+  examName?: string | null;
 }
 
 export const getDifficultyColor = (diff: number) => {
@@ -112,6 +115,8 @@ interface AppState {
   fetchPlanets: () => Promise<void>;
   addPlanet: (name: string, difficulty: number, language?: string) => Promise<void>;
   updatePlanet: (id: string, name: string, difficulty: number, language?: string) => Promise<void>;
+  /** Sets (or clears, with null) a subject's exam; returns how many reviews were moved before it. */
+  setExam: (planetId: string, examDate: string | null, examName: string) => Promise<number>;
   deletePlanet: (id: string) => Promise<void>;
   addMoon: (planetId: string, name: string, difficulty: number) => Promise<void>;
   updateMoon: (planetId: string, moonId: string, name: string, difficulty: number) => Promise<void>;
@@ -521,6 +526,18 @@ export const useAppStore = create<AppState>((set, get) => ({
         body: JSON.stringify(language ? { name, difficulty, language } : { name, difficulty })
       }, '행성을 수정하지 못했습니다. 다시 시도해 주세요.');
       await get().fetchPlanets();
+  },
+  setExam: async (planetId, examDate, examName) => {
+    const profileId = get().profileId;
+    if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
+    const res = await fetch(`${API_BASE}/planets/${planetId}/exam`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
+      body: JSON.stringify({ examDate, examName: examName || null }),
+    });
+    const { moved } = await readApiResponse<{ moved: number }>(res, '시험 날짜를 저장하지 못했습니다.');
+    await Promise.all([get().fetchPlanets(), get().fetchRecords(), get().fetchTerms()]);
+    return moved;
   },
   updateKnowledgeRecord: async (id, record) => {
     const profileId = get().profileId;

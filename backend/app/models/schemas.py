@@ -55,6 +55,9 @@ class PlanetUpdate(BaseModel):
 class Planet(PlanetBase):
     id: str
     moons: List[Moon] = Field(default_factory=list)
+    # Exam mode: reviews in this subject are kept before this date (YYYY-MM-DD).
+    examDate: Optional[str] = None
+    examName: Optional[str] = None
 
     class Config:
         from_attributes = True

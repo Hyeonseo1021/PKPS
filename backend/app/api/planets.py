@@ -1,6 +1,10 @@
+from datetime import date
+from typing import List, Optional
+
 from fastapi import APIRouter, Header, HTTPException
-from typing import List
+from pydantic import BaseModel, Field
 from app.models.schemas import Planet, PlanetCreate, PlanetUpdate
+from app.services import exam_service
 from app.services.neo4j_service import neo4j_service
 
 router = APIRouter()
@@ -28,3 +32,22 @@ def delete_planet(planet_id: str, x_profile_id: str = Header(alias="X-Profile-Id
     if not neo4j_service.delete_planet(x_profile_id, planet_id):
         raise HTTPException(status_code=404, detail="Planet not found")
     return {"status": "success"}
+
+
+class ExamSettings(BaseModel):
+    examDate: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    examName: Optional[str] = Field(default=None, max_length=60)
+
+
+@router.put("/{planet_id}/exam")
+def set_exam(planet_id: str, payload: ExamSettings, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    """Sets or clears a subject's exam; reviews that would come after it are pulled before it."""
+    if payload.examDate:
+        try:
+            date.fromisoformat(payload.examDate)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="날짜가 올바르지 않습니다.") from exc
+    result = exam_service.set_exam(x_profile_id, planet_id, payload.examDate, (payload.examName or "").strip() or None)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Planet not found")
+    return result
