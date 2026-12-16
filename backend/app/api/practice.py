@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from typing import List
+from typing import List, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -92,6 +92,22 @@ def finish_session(payload: SessionResult, x_profile_id: str = ProfileHeader) ->
     if not day:
         raise HTTPException(status_code=404, detail="프로필을 찾을 수 없습니다.")
     return day
+
+
+class Outcome(BaseModel):
+    kind: Literal["record", "term"]
+    id: str = Field(min_length=1, max_length=64)
+    correct: bool
+
+
+class Outcomes(BaseModel):
+    outcomes: List[Outcome] = Field(max_length=500)
+
+
+@router.post("/outcomes")
+def save_outcomes(payload: Outcomes, x_profile_id: str = ProfileHeader) -> dict:
+    """Remembers what was missed in a session (and forgets what was answered right)."""
+    return {"changed": practice_service.record_outcomes(x_profile_id, [o.model_dump() for o in payload.outcomes])}
 
 
 @router.get("/progress")

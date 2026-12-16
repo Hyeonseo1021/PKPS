@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
-import { eventsEnabled, loadMemory, markShown, nextEvent, saveMemory, type SpaceEventKind } from '../utils/spaceEvents';
+import { API_BASE } from '../utils/api';
+import { readApiResponse } from '../utils/apiError';
+import { eventsEnabled, loadMemory, markShown, missesFromItems, nextEvent, saveMemory, type SpaceEventKind } from '../utils/spaceEvents';
 import { formatClock } from '../utils/talk';
 
 const ROLL_EVERY = 30_000;
@@ -17,6 +19,27 @@ export const SpaceEventLayer = ({ hidden }: { hidden: boolean }) => {
   const setActiveEvent = useAppStore(s => s.setActiveEvent);
   const acceptEvent = useAppStore(s => s.acceptEvent);
   const [now, setNow] = useState(Date.now);
+  const profileId = useAppStore(s => s.profileId);
+
+  // Once: misses saved in this browser before they moved to the database are sent there.
+  useEffect(() => {
+    if (!profileId) return;
+    const memory = loadMemory(profileId, Date.now());
+    if (memory.misses.length === 0) return;
+    const outcomes = memory.misses.map(miss => ({ kind: miss.kind, id: miss.id, correct: false }));
+    fetch(`${API_BASE}/practice/outcomes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
+      body: JSON.stringify({ outcomes }),
+    })
+      .then(res => readApiResponse(res, ''))
+      .then(() => {
+        saveMemory(profileId, { ...loadMemory(profileId, Date.now()), misses: [] });
+        const state = useAppStore.getState();
+        return Promise.all([state.fetchRecords(), state.fetchTerms()]);
+      })
+      .catch(() => undefined); // tried again next time the app opens
+  }, [profileId]);
   const lastRoll = useRef(0);
 
   useEffect(() => {
@@ -34,10 +57,11 @@ export const SpaceEventLayer = ({ hidden }: { hidden: boolean }) => {
         || state.practiceScope || state.talkScope || state.isDiaryOpen || state.isSearchOpen;
       if (event || busy || !state.profileId || t - lastRoll.current < ROLL_EVERY || !eventsEnabled()) return;
       lastRoll.current = t;
-      const memory = loadMemory(state.profileId, t);
+      // Misses are kept on the notes and cards themselves (backed up); the rest of the memory stays here.
+      const memory = { ...loadMemory(state.profileId, t), misses: missesFromItems(state.knowledgeRecords, state.terms) };
       const next = nextEvent({ records: state.knowledgeRecords, terms: state.terms, planets: state.planets, memory, now: t, rand: Math.random });
       if (next) {
-        saveMemory(state.profileId, markShown(memory, next.kind, t));
+        saveMemory(state.profileId, { ...markShown(memory, next.kind, t), misses: [] });
         state.setActiveEvent(next);
       }
     };

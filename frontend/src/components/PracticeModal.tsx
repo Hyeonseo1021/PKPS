@@ -3,7 +3,7 @@ import { useAppStore, type FlashGrade, type KnowledgeRecord, type PracticeScope,
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { API_BASE, profileHeaders } from '../utils/api';
 import { boldPhrases, buildCloze, htmlToText, isClozeCorrect, type ClozeItem } from '../utils/cloze';
-import { loadMemory, saveMemory, updateMisses, type SpaceEvent } from '../utils/spaceEvents';
+import { type SpaceEvent } from '../utils/spaceEvents';
 import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../utils/practice';
 
 
@@ -48,6 +48,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const reviewTerm = useAppStore(s => s.reviewTerm);
   const fetchRecords = useAppStore(s => s.fetchRecords);
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
+  const fetchTerms = useAppStore(s => s.fetchTerms);
   const startedAt = useRef(0);
   const setDiaryOpen = useAppStore(s => s.setDiaryOpen);
   const setAlienEncounterPlanetId = useAppStore(s => s.setAlienEncounterPlanetId);
@@ -196,16 +197,12 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     setPhase('done');
     if (savingResults.current) return;
     savingResults.current = true;
-    // Missed items come back later as a meteor shower; ones answered right are cleared.
-    if (profileId) {
-      const outcomes = all.flatMap(({ item, correct }): { kind: 'record' | 'term'; id: string; correct: boolean }[] => {
-        if (item.kind === 'term') return [{ kind: 'term', id: item.term.id, correct }];
-        const recordId = recordIdOf(item);
-        return recordId ? [{ kind: 'record', id: recordId, correct }] : [];
-      });
-      const now = clockNow();
-      saveMemory(profileId, updateMisses(loadMemory(profileId, now), outcomes, now));
-    }
+    // Missed items come back later (meteor shower, weak spots); ones answered right are cleared.
+    const outcomes = all.flatMap(({ item, correct }): { kind: 'record' | 'term'; id: string; correct: boolean }[] => {
+      if (item.kind === 'term') return [{ kind: 'term', id: item.term.id, correct }];
+      const recordId = recordIdOf(item);
+      return recordId ? [{ kind: 'record', id: recordId, correct }] : [];
+    });
     const byRecord = new Map<string, { correct: number; total: number }>();
     for (const { item, correct } of all) {
       const recordId = recordIdOf(item);
@@ -216,6 +213,14 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       byRecord.set(recordId, entry);
     }
     try {
+      if (outcomes.length > 0) {
+        const res = await fetch(`${API_BASE}/practice/outcomes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId ?? '' },
+          body: JSON.stringify({ outcomes }),
+        });
+        await readApiResponse(res, '틀린 문제를 저장하지 못했습니다.');
+      }
       for (const [recordId, { correct, total }] of byRecord) {
         const score = scoreFromResults(correct, total);
         if (score === null) continue;
@@ -236,7 +241,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
         }),
       });
       await readApiResponse(sessionRes, '학습 기록을 저장하지 못했습니다.');
-      await Promise.all([fetchRecords(), fetchStudyStats()]);
+      await Promise.all([fetchRecords(), fetchTerms(), fetchStudyStats()]);
     } catch (cause) {
       setNotice(requestErrorMessage(cause, '복습 일정 일부를 저장하지 못했습니다.'));
     } finally {

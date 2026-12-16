@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { API_BASE } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { eventsEnabled, loadMemory, previewEvent, setEventsEnabled, type SpaceEventKind } from '../utils/spaceEvents';
+import { eventsEnabled, loadMemory, missesFromItems, previewEvent, setEventsEnabled, type SpaceEventKind } from '../utils/spaceEvents';
 
 /** Read the clock from a click handler (kept outside the component for the React Compiler). */
 const currentTime = () => Date.now();
@@ -60,7 +60,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
     const now = currentTime();
     setActiveEvent(previewEvent(kind, {
       records: state.knowledgeRecords, terms: state.terms, planets: state.planets,
-      memory: loadMemory(state.profileId ?? '', now), now, rand: Math.random,
+      memory: { ...loadMemory(state.profileId ?? '', now), misses: missesFromItems(state.knowledgeRecords, state.terms) }, now, rand: Math.random,
     }));
     onClose();
   };

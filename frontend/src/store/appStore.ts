@@ -56,6 +56,9 @@ export interface KnowledgeRecord {
   nextReviewDate?: string | null;
   interval?: number;
   easeFactor?: number;
+  /** Wrong in practice and not answered right since: how many times, and the last time. */
+  missCount?: number | null;
+  missedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -74,6 +77,8 @@ export interface Term {
   interval?: number;
   easeFactor?: number;
   nextReviewDate?: string | null;
+  missCount?: number | null;
+  missedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

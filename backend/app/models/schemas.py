@@ -112,6 +112,9 @@ class KnowledgeRecord(KnowledgeRecordBase):
     id: str
     createdAt: str
     updatedAt: str
+    # Wrong in practice and not answered right since: how many times, and the last time.
+    missCount: Optional[int] = None
+    missedAt: Optional[str] = None
 
     class Config:
         from_attributes = True

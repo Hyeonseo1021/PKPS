@@ -52,3 +52,42 @@ class ProgressTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MissTests(unittest.TestCase):
+    def test_session_answers_become_updates(self):
+        from app.services.practice_service import miss_updates
+        updates = miss_updates([
+            {"kind": "record", "id": "a", "correct": False}, {"kind": "record", "id": "a", "correct": False},
+            {"kind": "term", "id": "a", "correct": True},
+            {"kind": "record", "id": "b", "correct": False}, {"kind": "record", "id": "b", "correct": True},
+        ])
+        by = {(u["kind"], u["id"]): u for u in updates}
+        self.assertEqual(by[("record", "a")], {"kind": "record", "id": "a", "misses": 2, "reset": False})
+        self.assertEqual(by[("term", "a")]["reset"], True)
+        self.assertEqual((by[("record", "b")]["misses"], by[("record", "b")]["reset"]), (1, True))
+
+    def test_outcomes_write_records_and_terms_separately(self):
+        from app.services import practice_service as ps
+        client, session = client_returning(single={"changed": 1})
+        with patch.object(ps, "neo4j_client", client):
+            changed = ps.practice_service.record_outcomes("p", [
+                {"kind": "record", "id": "r", "correct": False}, {"kind": "term", "id": "t", "correct": True}], now="T")
+        self.assertEqual(changed, 2)
+        queries = [c.args[0] for c in session.run.call_args_list]
+        self.assertIn("HAS_RECORD", queries[0])
+        self.assertIn("HAS_TERM", queries[1])
+        self.assertEqual(session.run.call_args_list[0].kwargs["rows"], [{"kind": "record", "id": "r", "misses": 1, "reset": False}])
+        self.assertEqual(session.run.call_args_list[0].kwargs["cap"], 10)
+
+    def test_api_passes_profile_and_answers(self):
+        with patch.object(practice_api.practice_service, "record_outcomes", return_value=3) as save:
+            result = practice_api.save_outcomes(practice_api.Outcomes(outcomes=[{"kind": "term", "id": "t", "correct": False}]), x_profile_id="p")
+        self.assertEqual(result, {"changed": 3})
+        self.assertEqual(save.call_args.args, ("p", [{"kind": "term", "id": "t", "correct": False}]))
+
+    def test_records_carry_miss_fields(self):
+        from app.models.schemas import KnowledgeRecord
+        record = KnowledgeRecord(id="r", moonId="m", title="t", summary="", content="", tags=[], understandingLevel=1,
+                                 createdAt="c", updatedAt="u", missCount=2, missedAt="2026-12-16T00:00:00Z")
+        self.assertEqual(record.missCount, 2)

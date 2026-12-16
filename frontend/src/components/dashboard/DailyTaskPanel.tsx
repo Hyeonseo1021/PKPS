@@ -6,7 +6,7 @@ import { isTermDue } from '../../utils/practice';
 import { isMemo } from '../../utils/records';
 import { buildHeatmap } from '../../utils/studyHeatmap';
 import { buildForecast } from '../../utils/reviewForecast';
-import { loadMemory } from '../../utils/spaceEvents';
+import { missesFromItems } from '../../utils/spaceEvents';
 import { findWeakSpots } from '../../utils/weakSpots';
 import { dDay, nextExam } from '../../utils/exam';
 import { StatsModal } from '../StatsModal';
@@ -23,7 +23,6 @@ export const DailyTaskPanel = () => {
   const dataLoadError = useAppStore(s => s.planetsLoadError || s.recordsLoadError);
   const studyStats = useAppStore(s => s.studyStats);
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
-  const profileId = useAppStore(s => s.profileId);
   const [now, setNow] = useState(Date.now);
   const [showStats, setShowStats] = useState(false);
 
@@ -48,8 +47,7 @@ export const DailyTaskPanel = () => {
   const nothingDue = dueRecords.length === 0 && dueTerms === 0;
   const forecast = buildForecast(knowledgeRecords, terms, now);
   const forecastMax = Math.max(1, ...forecast.map(day => day.records + day.terms));
-  // Misses from practice live with the space-event memory (per profile, in this browser).
-  const weakSpots = findWeakSpots(knowledgeRecords, terms, profileId ? loadMemory(profileId, now).misses : [], now);
+  const weakSpots = findWeakSpots(knowledgeRecords, terms, missesFromItems(knowledgeRecords, terms), now);
   const exam = nextExam(planets, now);
   const practiseWeak = () => openPractice({
     kind: 'weak',

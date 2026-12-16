@@ -106,6 +106,18 @@ export function cometPick(records: KnowledgeRecord[], terms: Term[], rand: () =>
   return { recordIds, termIds };
 }
 
+/** Missed items as stored on notes and cards (missCount, missedAt), one entry per miss. */
+export function missesFromItems(records: KnowledgeRecord[], terms: Term[]): Miss[] {
+  const misses: Miss[] = [];
+  const add = (kind: Miss['kind'], item: { id: string; missCount?: number | null; missedAt?: string | null }) => {
+    const at = item.missedAt ? Date.parse(item.missedAt) : 0;
+    for (let i = 0; i < (item.missCount ?? 0); i++) misses.push({ kind, id: item.id, at: Number.isFinite(at) ? at : 0 });
+  };
+  for (const record of records) if (record.sourceType !== MEMO) add('record', record);
+  for (const term of terms) add('term', term);
+  return misses;
+}
+
 /** Distinct missed items, most recent first. */
 export function pendingMisses(memory: EventMemory): Miss[] {
   const seen = new Set<string>();
@@ -117,7 +129,8 @@ export function pendingMisses(memory: EventMemory): Miss[] {
   });
 }
 
-/** Practice results update the misses: wrong items are remembered, right ones forgotten. */
+/** Wrong items remembered, right ones forgotten, in memory. The app keeps misses on the notes and
+ *  cards instead (backend practice_service.miss_updates); this stays for building memories in tests. */
 export function updateMisses(memory: EventMemory, results: { kind: 'record' | 'term'; id: string; correct: boolean }[], now: number): EventMemory {
   const fixed = new Set(results.filter(r => r.correct).map(r => `${r.kind}:${r.id}`));
   const added = results.filter(r => !r.correct).map(r => ({ kind: r.kind, id: r.id, at: now }));

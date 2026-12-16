@@ -122,6 +122,30 @@ class PracticeService:
         with neo4j_client.get_session() as session:
             return [self._question(row) for row in session.run(query, profileId=profile_id, recordId=record_id, items=items)]
 
+    # --- missed items: wrong in practice and not answered right since ---
+    def record_outcomes(self, profile_id: str, outcomes: list[dict], now: str | None = None) -> int:
+        """Updates missCount/missedAt from one session's answers (see miss_updates)."""
+        updates = miss_updates(outcomes)
+        rows = {kind: [u for u in updates if u["kind"] == kind] for kind in ("record", "term")}
+        paths = {
+            "record": "(:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(n:KnowledgeRecord {id: row.id})",
+            "term": "(:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_TERM]->(n:Term {id: row.id})",
+        }
+        changed = 0
+        with neo4j_client.get_session() as session:
+            for kind, path in paths.items():
+                if not rows[kind]:
+                    continue
+                query = (
+                    f"UNWIND $rows AS row MATCH {path} "
+                    "WITH n, row, CASE WHEN row.reset THEN row.misses ELSE coalesce(n.missCount, 0) + row.misses END AS total "
+                    "SET n.missCount = CASE WHEN total > 0 THEN toInteger(CASE WHEN total > $cap THEN $cap ELSE total END) ELSE null END, "
+                    "    n.missedAt = CASE WHEN total > 0 THEN CASE WHEN row.misses > 0 THEN $now ELSE n.missedAt END ELSE null END "
+                    "RETURN count(n) AS changed"
+                )
+                changed += session.run(query, profileId=profile_id, rows=rows[kind], now=now or _now(), cap=MISS_CAP).single()["changed"]
+        return changed
+
     # --- study history: one StudyDay per local calendar day ---
     def log_study(self, profile_id: str, items: int, correct: int, seconds: int = 0, sessions: int = 1, day: str | None = None):
         query = """
@@ -145,6 +169,26 @@ class PracticeService:
         """
         with neo4j_client.get_session() as session:
             return [dict(row["d"]) for row in session.run(query, profileId=profile_id, since=since)]
+
+
+MISS_CAP = 10
+
+
+def miss_updates(outcomes: list[dict]) -> list[dict]:
+    """Per item: how many times it was wrong this session, and whether a right answer resets the count.
+
+    An item answered right at least once starts over from this session's misses (usually 0, which
+    clears it); one only answered wrong adds its misses to the ones it already had.
+    """
+    merged: dict[tuple[str, str], dict] = {}
+    for outcome in outcomes:
+        key = (outcome["kind"], outcome["id"])
+        entry = merged.setdefault(key, {"kind": outcome["kind"], "id": outcome["id"], "misses": 0, "reset": False})
+        if outcome["correct"]:
+            entry["reset"] = True
+        else:
+            entry["misses"] += 1
+    return list(merged.values())
 
 
 def study_streak(dates: set[str], today: str) -> int:

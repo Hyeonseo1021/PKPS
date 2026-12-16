@@ -51,3 +51,15 @@ test('a weak-spot session uses exactly the chosen items, in order', async () => 
   assert.deepEqual(recordsInScope(scope, records, [], now).map(r => r.id), ['b', 'a']);
   assert.deepEqual(termsInScope(scope, terms, records, now).map(t => t.id), ['t2']);
 });
+
+test('misses stored on notes and cards feed weak spots', async () => {
+  const { missesFromItems } = await import('../src/utils/spaceEvents.ts');
+  const misses = missesFromItems(
+    [note('a', { missCount: 2, missedAt: '2026-12-15T01:00:00Z' }), note('b'), note('m', { sourceType: 'Memo', missCount: 3 })],
+    [term('t', { missCount: 1, missedAt: 'nonsense' })],
+  );
+  assert.deepEqual(misses.map(m => `${m.kind}:${m.id}`), ['record:a', 'record:a', 'term:t']);
+  assert.equal(misses[2].at, 0);
+  const [spot] = findWeakSpots([note('a', { missCount: 2 })], [], missesFromItems([note('a', { missCount: 2 })], []), now);
+  assert.deepEqual(spot.reasons, ['최근 2번 틀림']);
+});
