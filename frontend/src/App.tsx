@@ -55,7 +55,7 @@ function App() {
         {(planetsLoadError || recordsLoadError) && (
           <div role="alert" className="absolute top-24 left-1/2 z-[100] w-[min(92vw,38rem)] -translate-x-1/2 rounded-2xl border border-danger/40 bg-[#180d14]/95 p-5 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
             <p className="text-sm font-semibold">학습 데이터를 불러오지 못했습니다.</p>
-            <p className="mt-1 text-xs text-white/70">백엔드 연결을 확인한 뒤 다시 시도해 주세요. 기존 데이터는 삭제되지 않았습니다.</p>
+            <p className="mt-1 text-xs text-white/85">백엔드 연결을 확인한 뒤 다시 시도해 주세요. 기존 데이터는 삭제되지 않았습니다.</p>
             <button onClick={() => void retryDataLoad()} disabled={retryingLoad} className="mt-4 rounded-full border border-danger/50 px-5 py-2 text-xs font-bold text-danger transition hover:bg-danger/20 disabled:cursor-wait disabled:opacity-50">
               {retryingLoad ? '다시 불러오는 중...' : '다시 시도'}
             </button>
@@ -71,7 +71,7 @@ function App() {
               }}
               onPointerDown={(event) => event.stopPropagation()}
               style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-              className="absolute top-3 left-4 z-[9999] flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="absolute top-3 left-4 z-[9999] flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/72 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
               <span aria-hidden="true">←</span> 행성 화면 나가기
             </button>

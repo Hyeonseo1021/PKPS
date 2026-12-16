@@ -61,8 +61,8 @@ export const PastSessions = ({ recordId, moonId }: { recordId: string; moonId: s
 
   return (
     <section className="rounded-2xl border border-white/[0.08] bg-panel p-5 text-sm">
-      <h2 className="text-white/45">지난 설명</h2>
-      {entries.length === 0 && <p className="mt-3 leading-6 text-white/35">이 기록으로 한 통화나 발표가 아직 없어요.</p>}
+      <h2 className="text-white/65">지난 설명</h2>
+      {entries.length === 0 && <p className="mt-3 leading-6 text-white/55">이 기록으로 한 통화나 발표가 아직 없어요.</p>}
       <ul className="mt-2 flex flex-col">
         {entries.map(entry => {
           const id = entry.kind === 'call' ? entry.log.id : entry.talk.id;
@@ -76,16 +76,16 @@ export const PastSessions = ({ recordId, moonId }: { recordId: string; moonId: s
                 className="-mx-2 flex w-[calc(100%+1rem)] items-baseline justify-between gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.05]"
               >
                 <span className="min-w-0">
-                  <span className="text-white/85">{entry.kind === 'call' ? '외계인 전화' : '발표'}</span>
-                  <span className="ml-2 text-xs text-white/40">{day(entry.date)}{entry.kind === 'talk' ? ` · ${formatClock(entry.talk.seconds)}` : ''}</span>
+                  <span className="text-white/92">{entry.kind === 'call' ? '외계인 전화' : '발표'}</span>
+                  <span className="ml-2 text-xs text-white/60">{day(entry.date)}{entry.kind === 'talk' ? ` · ${formatClock(entry.talk.seconds)}` : ''}</span>
                 </span>
-                <span className="shrink-0 text-xs text-white/60">{score}/5</span>
+                <span className="shrink-0 text-xs text-white/78">{score}/5</span>
               </button>
               {open && entry.kind === 'call' && (
                 <div className="mb-3 flex flex-col gap-2 leading-6">
-                  <p className="text-white/50">{entry.log.question}</p>
-                  <p className="whitespace-pre-wrap text-white/80">{entry.log.userAnswer}</p>
-                  <p className="whitespace-pre-wrap rounded-lg bg-white/[0.04] p-3 text-white/70">{entry.log.aiFeedback}</p>
+                  <p className="text-white/70">{entry.log.question}</p>
+                  <p className="whitespace-pre-wrap text-white/90">{entry.log.userAnswer}</p>
+                  <p className="whitespace-pre-wrap rounded-lg bg-white/[0.04] p-3 text-white/85">{entry.log.aiFeedback}</p>
                 </div>
               )}
               {open && entry.kind === 'talk' && <TalkBody detail={talks[id]} />}
@@ -94,34 +94,34 @@ export const PastSessions = ({ recordId, moonId }: { recordId: string; moonId: s
         })}
       </ul>
       {olderCalls > 0 && (
-        <p className="mt-3 text-xs leading-5 text-white/30">이 위성의 예전 통화 {olderCalls}건은 어느 기록에 대한 것인지 남아 있지 않아 빠졌어요.</p>
+        <p className="mt-3 text-xs leading-5 text-white/45">이 위성의 예전 통화 {olderCalls}건은 어느 기록에 대한 것인지 남아 있지 않아 빠졌어요.</p>
       )}
     </section>
   );
 };
 
 const TalkBody = ({ detail }: { detail: TalkDetail | 'loading' | 'failed' | undefined }) => {
-  if (!detail || detail === 'loading') return <p className="mb-3 text-white/35">불러오는 중…</p>;
+  if (!detail || detail === 'loading') return <p className="mb-3 text-white/55">불러오는 중…</p>;
   if (detail === 'failed') return <p className="mb-3 text-danger">발표 기록을 불러오지 못했어요.</p>;
   const { review } = detail;
   const list = (label: string, items?: string[]) => items && items.length > 0 && (
     <div>
-      <p className="text-white/45">{label}</p>
-      <ul className="mt-1 list-disc pl-5 text-white/75">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+      <p className="text-white/65">{label}</p>
+      <ul className="mt-1 list-disc pl-5 text-white/88">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
     </div>
   );
   return (
     <div className="mb-3 flex flex-col gap-3 leading-6">
-      <p className="text-white/50">{detail.title}</p>
-      {review.summary && <p className="text-white/80">{review.summary}</p>}
+      <p className="text-white/70">{detail.title}</p>
+      {review.summary && <p className="text-white/90">{review.summary}</p>}
       {list('잘한 점', review.strengths)}
       {list('빠뜨린 것', review.missing)}
       {list('틀린 내용', review.mistakes)}
       {list('표현 교정', review.corrections)}
       {detail.qa.length > 0 && list('질의응답', detail.qa.map(turn => `${turn.question} → ${turn.answer}`))}
       <details>
-        <summary className="cursor-pointer text-white/45">발표 받아쓰기</summary>
-        <p className="mt-2 whitespace-pre-wrap text-white/65">{detail.transcript}</p>
+        <summary className="cursor-pointer text-white/65">발표 받아쓰기</summary>
+        <p className="mt-2 whitespace-pre-wrap text-white/80">{detail.transcript}</p>
       </details>
     </div>
   );

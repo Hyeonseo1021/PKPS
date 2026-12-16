@@ -39,7 +39,7 @@ const DrawingPadModal = ({ onInsert, onCancel }: { onInsert: (dataUrl: string) =
     const rect = canvas.getBoundingClientRect();
     ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
     // Canvas can't use CSS variables directly, so read the theme's accent colour.
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e7eaf0';
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#bfe0ff';
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.stroke();
@@ -64,7 +64,7 @@ const DrawingPadModal = ({ onInsert, onCancel }: { onInsert: (dataUrl: string) =
           className="bg-base border border-white/10 rounded-xl cursor-crosshair"
         />
         <div className="flex gap-4 mt-6 w-full justify-end">
-          <button onClick={onCancel} className="px-4 py-2 rounded-lg text-white/50 hover:text-white transition-colors text-sm">취소</button>
+          <button onClick={onCancel} className="px-4 py-2 rounded-lg text-white/70 hover:text-white transition-colors text-sm">취소</button>
           <button onClick={() => {
             if (canvasRef.current) {
                // 투명 배경을 검은색으로 채워서 변환
@@ -442,7 +442,7 @@ export const KnowledgeRecordModal = () => {
       understandingLevel: 50,
     }), () => setQuickNote(''), '메모를 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.');
   };
-  const toolbarButton = 'h-9 min-w-9 px-2.5 rounded-lg text-sm text-white/55 hover:bg-white/[0.07] hover:text-white transition-colors';
+  const toolbarButton = 'h-9 min-w-9 px-2.5 rounded-lg text-sm text-white/72 hover:bg-white/[0.07] hover:text-white transition-colors';
 
   return (
     <div className="fixed inset-0 z-[500] flex pointer-events-auto bg-base font-sans text-white">
@@ -453,9 +453,9 @@ export const KnowledgeRecordModal = () => {
       )}
       {(pendingRecordOpen || pendingLeave) && (
         <div role="alertdialog" aria-label="저장하지 않은 기록" className="absolute left-1/2 top-6 z-[410] w-[min(92vw,34rem)] -translate-x-1/2 rounded-2xl border border-white/15 bg-panel p-5 shadow-2xl">
-          <p className="text-sm text-white/85">쓰던 기록을 아직 저장하지 않았어요. {pendingRecordOpen ? '다른 기록을 열기 전에' : '넘어가기 전에'} 어떻게 할까요?</p>
+          <p className="text-sm text-white/92">쓰던 기록을 아직 저장하지 않았어요. {pendingRecordOpen ? '다른 기록을 열기 전에' : '넘어가기 전에'} 어떻게 할까요?</p>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <button onClick={keepWriting} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/60 transition-colors hover:bg-white/[0.07] hover:text-white disabled:opacity-40">계속 쓰기</button>
+            <button onClick={keepWriting} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/78 transition-colors hover:bg-white/[0.07] hover:text-white disabled:opacity-40">계속 쓰기</button>
             <button onClick={() => resolveLeave(false)} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-danger transition-colors hover:bg-danger/10 disabled:opacity-40">{pendingRecordOpen ? '저장 안 하고 열기' : '저장 안 하고 넘어가기'}</button>
             <button onClick={() => resolveLeave(true)} disabled={isMutating} className="rounded-lg bg-hologram-cyan px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">{isMutating ? '저장 중…' : pendingRecordOpen ? '저장하고 열기' : '저장하고 넘어가기'}</button>
           </div>
@@ -468,7 +468,7 @@ export const KnowledgeRecordModal = () => {
           <button
             onClick={(e) => { e.stopPropagation(); guardLeave(() => { setIsAddingNew(false); setIsEditing(false); setSelectedMoonId(null); }); }}
             disabled={isMutating}
-            className="text-sm text-white/45 transition-colors hover:text-white disabled:opacity-40"
+            className="text-sm text-white/65 transition-colors hover:text-white disabled:opacity-40"
           >
             ← {parentPlanet?.name ?? '행성'}으로 돌아가기
           </button>
@@ -478,7 +478,7 @@ export const KnowledgeRecordModal = () => {
           >
             {currentMoon.name}
           </button>
-          <p className="mt-2 text-sm text-white/45">
+          <p className="mt-2 text-sm text-white/65">
             기록 {noteRecords.length}개{memoCount > 0 && ` · 메모 ${memoCount}개`} · 평균 이해도 {avgUnderstanding}%
           </p>
         </div>
@@ -488,7 +488,7 @@ export const KnowledgeRecordModal = () => {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="기록 검색"
-            className="w-full rounded-lg border border-white/[0.08] bg-black/20 px-3.5 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-white/25"
+            className="w-full rounded-lg border border-white/[0.08] bg-black/20 px-3.5 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-white/45 focus:border-white/25"
           />
           {availableTags.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -496,7 +496,7 @@ export const KnowledgeRecordModal = () => {
                 <button
                   key={tag}
                   onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-                  className={`rounded-md px-2 py-1 text-xs transition-colors ${activeTag === tag ? 'bg-white text-black' : 'bg-white/[0.05] text-white/50 hover:text-white'}`}
+                  className={`rounded-md px-2 py-1 text-xs transition-colors ${activeTag === tag ? 'bg-white text-black' : 'bg-white/[0.05] text-white/70 hover:text-white'}`}
                 >
                   #{tag}
                 </button>
@@ -515,12 +515,12 @@ export const KnowledgeRecordModal = () => {
                 className={`mb-1 block w-full rounded-xl px-3.5 py-3 text-left transition-colors ${active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]'}`}
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className={`truncate text-[0.95rem] ${active ? 'text-white' : 'text-white/80'}`}>{record.title}</span>
-                  <span className="shrink-0 text-xs text-white/35">{relativeDate(record.updatedAt || record.createdAt)}</span>
+                  <span className={`truncate text-[0.95rem] ${active ? 'text-white' : 'text-white/90'}`}>{record.title}</span>
+                  <span className="shrink-0 text-xs text-white/55">{relativeDate(record.updatedAt || record.createdAt)}</span>
                 </div>
-                {record.summary && <p className="mt-1 line-clamp-1 text-sm text-white/40">{record.summary}</p>}
+                {record.summary && <p className="mt-1 line-clamp-1 text-sm text-white/60">{record.summary}</p>}
                 {isMemo(record) ? (
-                  <span className="mt-2 inline-block rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-white/45">메모</span>
+                  <span className="mt-2 inline-block rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-white/65">메모</span>
                 ) : (
                   <div className="mt-2.5 h-[3px] w-full rounded-full bg-white/[0.06]">
                     <div className="h-full rounded-full bg-white/50" style={{ width: `${record.understandingLevel}%` }} />
@@ -529,7 +529,7 @@ export const KnowledgeRecordModal = () => {
               </button>
             );
           }) : (
-            <p className="px-3.5 py-6 text-sm leading-6 text-white/40">
+            <p className="px-3.5 py-6 text-sm leading-6 text-white/60">
               {moonRecords.length ? '찾는 기록이 없어요. 검색어나 태그를 바꿔 보세요.' : '아직 기록이 없어요. 오른쪽에서 첫 기록을 남겨 보세요.'}
             </p>
           )}
@@ -539,7 +539,7 @@ export const KnowledgeRecordModal = () => {
           <button onClick={startNewEntry} disabled={isMutating} className="w-full rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-50">
             새 기록 쓰기
           </button>
-          <div className="mt-3 flex justify-center gap-4 text-xs text-white/35">
+          <div className="mt-3 flex justify-center gap-4 text-xs text-white/55">
             <button onClick={() => setShowEditMoon(true)} className="hover:text-white">위성 이름·난이도 수정</button>
             <button onClick={() => moonRecords.length > 0 ? setShowDeleteConfirm(true) : void handleDeleteMoon().catch(cause => setOperationError(requestErrorMessage(cause, '위성을 삭제하지 못했습니다. 백엔드 연결을 확인해 주세요.')))} disabled={isMutating} className="hover:text-danger disabled:opacity-40">위성 삭제</button>
           </div>
@@ -567,7 +567,7 @@ export const KnowledgeRecordModal = () => {
                 <button title="손그림 넣기" onMouseDown={(e) => { e.preventDefault(); openSketchPad(); }} className={toolbarButton}>스케치</button>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <button onClick={closeEditor} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/55 transition-colors hover:text-white disabled:opacity-40">취소</button>
+                <button onClick={closeEditor} disabled={isMutating} className="rounded-lg px-4 py-2 text-sm text-white/72 transition-colors hover:text-white disabled:opacity-40">취소</button>
                 <button onClick={() => handleSave()} disabled={isMutating} className="rounded-lg bg-hologram-cyan px-6 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-50">
                   {isMutating ? '저장 중…' : '저장'}
                 </button>
@@ -582,7 +582,7 @@ export const KnowledgeRecordModal = () => {
                 onChange={e => setTitle(e.target.value)}
                 disabled={isMutating}
                 autoFocus={isAddingNew}
-                className="note-serif w-full bg-transparent text-[2.8rem] leading-tight text-white outline-none placeholder:text-white/25"
+                className="note-serif w-full bg-transparent text-[2.8rem] leading-tight text-white outline-none placeholder:text-white/40"
               />
               <input
                 type="text"
@@ -590,7 +590,7 @@ export const KnowledgeRecordModal = () => {
                 value={summary}
                 onChange={e => setSummary(e.target.value)}
                 disabled={isMutating}
-                className="mt-4 w-full border-b border-white/[0.07] bg-transparent pb-6 text-xl text-white/70 outline-none placeholder:text-white/30"
+                className="mt-4 w-full border-b border-white/[0.07] bg-transparent pb-6 text-xl text-white/85 outline-none placeholder:text-white/45"
               />
               <div
                 ref={editorRef}
@@ -606,12 +606,12 @@ export const KnowledgeRecordModal = () => {
             {/* Properties rail */}
             <aside className="flex flex-col gap-4 self-start lg:sticky lg:top-32">
               <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
-                <h2 className="text-sm text-white/50">태그</h2>
+                <h2 className="text-sm text-white/70">태그</h2>
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   {tags.map(t => (
-                    <span key={t} className="flex items-center gap-1 rounded-md bg-white/[0.08] py-1 pr-1 pl-2.5 text-sm text-white/85">
+                    <span key={t} className="flex items-center gap-1 rounded-md bg-white/[0.08] py-1 pr-1 pl-2.5 text-sm text-white/92">
                       #{t}
-                      <button onClick={() => removeTag(t)} disabled={isMutating} aria-label={`${t} 태그 빼기`} className="px-1 text-white/40 hover:text-white">×</button>
+                      <button onClick={() => removeTag(t)} disabled={isMutating} aria-label={`${t} 태그 빼기`} className="px-1 text-white/60 hover:text-white">×</button>
                     </span>
                   ))}
                 </div>
@@ -622,12 +622,12 @@ export const KnowledgeRecordModal = () => {
                   onChange={e => setTagInput(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }}
                   disabled={isMutating}
-                  className="mt-3 w-full rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-white/25"
+                  className="mt-3 w-full rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2 text-sm text-white outline-none placeholder:text-white/45 focus:border-white/25"
                 />
               </section>
               <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
                 <div className="flex items-baseline justify-between">
-                  <h2 className="text-sm text-white/50">이해도</h2>
+                  <h2 className="text-sm text-white/70">이해도</h2>
                   <span className="text-2xl text-white tabular-nums">{understandingLevel}%</span>
                 </div>
                 <input
@@ -639,8 +639,8 @@ export const KnowledgeRecordModal = () => {
                   aria-label="이해도"
                   className="note-range mt-4 w-full"
                 />
-                <p className="mt-3 text-sm text-white/50">{understandingLabel(understandingLevel)}</p>
-                <p className="mt-2 text-xs leading-5 text-white/35">연습하거나 외계인과 통화하면 결과에 따라 저절로 조금씩 바뀌어요.</p>
+                <p className="mt-3 text-sm text-white/70">{understandingLabel(understandingLevel)}</p>
+                <p className="mt-2 text-xs leading-5 text-white/55">연습하거나 외계인과 통화하면 결과에 따라 저절로 조금씩 바뀌어요.</p>
               </section>
             </aside>
           </div>
@@ -648,7 +648,7 @@ export const KnowledgeRecordModal = () => {
           <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_22rem] gap-x-16 px-16 pt-14 pb-24">
             <article className="min-w-0">
               <h1 className="note-serif text-[2.8rem] leading-tight text-white">{selectedRecord.title}</h1>
-              {selectedRecord.summary && <p className="mt-4 text-xl leading-9 text-white/70">{selectedRecord.summary}</p>}
+              {selectedRecord.summary && <p className="mt-4 text-xl leading-9 text-white/85">{selectedRecord.summary}</p>}
               <div className="mt-8 border-t border-white/[0.07] pt-8">
                 <div
                   className="note-body note-serif"
@@ -666,46 +666,46 @@ export const KnowledgeRecordModal = () => {
                   <button onClick={() => openPractice({ kind: 'record', recordId: selectedRecord.id })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 기록으로 연습하기</button>
                 )}
                 {!isMemo(selectedRecord) && (
-                  <button onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 발표 연습</button>
+                  <button onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 발표 연습</button>
                 )}
                 {!isMemo(selectedRecord) && (
-                  <button onClick={() => setExtractingFor([selectedRecord.id])} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">용어 뽑기</button>
+                  <button onClick={() => setExtractingFor([selectedRecord.id])} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">용어 뽑기</button>
                 )}
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={startEdit} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">수정</button>
-                  <button onClick={handleDelete} disabled={isMutating} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/55 transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-40">삭제</button>
+                  <button onClick={startEdit} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">수정</button>
+                  <button onClick={handleDelete} disabled={isMutating} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/72 transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-40">삭제</button>
                 </div>
               </div>
               {isMemo(selectedRecord) ? (
-              <section className="rounded-2xl border border-white/[0.08] bg-panel p-5 text-sm leading-6 text-white/60">
+              <section className="rounded-2xl border border-white/[0.08] bg-panel p-5 text-sm leading-6 text-white/78">
                 메모는 복습과 퀴즈에 쓰이지 않아요. 내용을 다듬어 기록으로 정리하면 그때부터 복습에 들어가요.
               </section>
               ) : (
               <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
                 <div className="flex items-baseline justify-between">
-                  <h2 className="text-sm text-white/50">이해도</h2>
+                  <h2 className="text-sm text-white/70">이해도</h2>
                   <span className="text-2xl text-white tabular-nums">{selectedRecord.understandingLevel}%</span>
                 </div>
                 <div className="mt-3 h-1.5 w-full rounded-full bg-white/[0.08]">
                   <div className="h-full rounded-full bg-hologram-cyan" style={{ width: `${selectedRecord.understandingLevel}%` }} />
                 </div>
-                <p className="mt-3 text-sm text-white/50">{understandingLabel(selectedRecord.understandingLevel)}</p>
+                <p className="mt-3 text-sm text-white/70">{understandingLabel(selectedRecord.understandingLevel)}</p>
               </section>
               )}
               <section className="rounded-2xl border border-white/[0.08] bg-panel p-5 text-sm">
                 <dl className="grid grid-cols-[5rem_1fr] gap-y-2.5">
-                  <dt className="text-white/45">작성</dt>
-                  <dd className="text-white/80">{new Date(selectedRecord.createdAt).toLocaleDateString()}</dd>
-                  <dt className="text-white/45">수정</dt>
-                  <dd className="text-white/80">{relativeDate(selectedRecord.updatedAt || selectedRecord.createdAt)}</dd>
-                  <dt className="text-white/45">다음 복습</dt>
-                  <dd className="text-white/80">{selectedRecord.nextReviewDate ? new Date(selectedRecord.nextReviewDate).toLocaleDateString() : '아직 없음'}</dd>
+                  <dt className="text-white/65">작성</dt>
+                  <dd className="text-white/90">{new Date(selectedRecord.createdAt).toLocaleDateString()}</dd>
+                  <dt className="text-white/65">수정</dt>
+                  <dd className="text-white/90">{relativeDate(selectedRecord.updatedAt || selectedRecord.createdAt)}</dd>
+                  <dt className="text-white/65">다음 복습</dt>
+                  <dd className="text-white/90">{selectedRecord.nextReviewDate ? new Date(selectedRecord.nextReviewDate).toLocaleDateString() : '아직 없음'}</dd>
                 </dl>
-                <h2 className="mt-5 text-white/45">태그</h2>
+                <h2 className="mt-5 text-white/65">태그</h2>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {selectedRecord.tags.length > 0
-                    ? selectedRecord.tags.map(t => <span key={t} className="rounded-md bg-white/[0.08] px-2.5 py-1 text-white/80">#{t}</span>)
-                    : <span className="text-white/35">없음</span>}
+                    ? selectedRecord.tags.map(t => <span key={t} className="rounded-md bg-white/[0.08] px-2.5 py-1 text-white/90">#{t}</span>)
+                    : <span className="text-white/55">없음</span>}
                 </div>
               </section>
               <RelatedRecords key={`${selectedRecord.id}:${selectedRecord.updatedAt ?? ''}`} recordId={selectedRecord.id} />
@@ -715,7 +715,7 @@ export const KnowledgeRecordModal = () => {
         ) : (
           <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_22rem] gap-x-16 px-16 pt-16 pb-24">
             <div className="min-w-0">
-              <p className="text-white/50">{parentPlanet?.name ?? ''}</p>
+              <p className="text-white/70">{parentPlanet?.name ?? ''}</p>
               <h1 className="note-serif mt-1 text-6xl leading-tight text-white">{currentMoon.name}</h1>
 
               <div className="mt-10 rounded-2xl border border-white/[0.1] bg-panel p-6 transition-colors focus-within:border-white/25">
@@ -726,12 +726,12 @@ export const KnowledgeRecordModal = () => {
                   placeholder="떠오른 생각을 바로 적어 두세요. 나중에 다듬으면 돼요."
                   rows={5}
                   disabled={isMutating}
-                  className="note-serif w-full resize-none bg-transparent text-xl leading-9 text-white/90 outline-none placeholder:text-white/35"
+                  className="note-serif w-full resize-none bg-transparent text-xl leading-9 text-white/95 outline-none placeholder:text-white/50"
                 />
                 <div className="mt-3 flex items-center justify-between gap-4">
-                  <span className="text-sm text-white/40">Ctrl + Enter로 저장</span>
+                  <span className="text-sm text-white/60">Ctrl + Enter로 저장</span>
                   <div className="flex gap-2">
-                    <button onClick={startNewEntry} className="rounded-lg px-4 py-2 text-sm text-white/60 transition-colors hover:text-white">제대로 쓰기</button>
+                    <button onClick={startNewEntry} className="rounded-lg px-4 py-2 text-sm text-white/78 transition-colors hover:text-white">제대로 쓰기</button>
                     <button onClick={saveQuickNote} disabled={isMutating || !quickNote.trim()} className="rounded-lg bg-hologram-cyan px-5 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-30">메모 저장</button>
                   </div>
                 </div>
@@ -746,15 +746,15 @@ export const KnowledgeRecordModal = () => {
                         <button onClick={() => openRecord(record.id)} className="flex h-full w-full flex-col rounded-2xl border border-white/[0.08] p-5 text-left transition-colors hover:border-white/20 hover:bg-white/[0.03]">
                           <span className="flex items-baseline justify-between gap-4">
                             <span className="note-serif truncate text-xl text-white">{record.title}</span>
-                            <span className="shrink-0 text-sm text-white/40">{relativeDate(record.updatedAt || record.createdAt)}</span>
+                            <span className="shrink-0 text-sm text-white/60">{relativeDate(record.updatedAt || record.createdAt)}</span>
                           </span>
-                          <span className="mt-2 line-clamp-2 text-white/55">{record.summary || previewText(record.content) || '내용 없음'}</span>
+                          <span className="mt-2 line-clamp-2 text-white/72">{record.summary || previewText(record.content) || '내용 없음'}</span>
                           {isMemo(record) ? (
-                            <span className="mt-4 text-sm text-white/40">메모</span>
+                            <span className="mt-4 text-sm text-white/60">메모</span>
                           ) : (
                           <span className="mt-4 flex items-center gap-3">
                             <span className="h-1 flex-1 rounded-full bg-white/[0.08]"><span className="block h-full rounded-full bg-white/60" style={{ width: `${record.understandingLevel}%` }} /></span>
-                            <span className="text-sm text-white/50 tabular-nums">{record.understandingLevel}%</span>
+                            <span className="text-sm text-white/70 tabular-nums">{record.understandingLevel}%</span>
                           </span>
                           )}
                         </button>
@@ -762,7 +762,7 @@ export const KnowledgeRecordModal = () => {
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-4 rounded-2xl border border-dashed border-white/[0.12] px-6 py-10 text-white/50">
+                  <p className="mt-4 rounded-2xl border border-dashed border-white/[0.12] px-6 py-10 text-white/70">
                     아직 기록이 없어요. 위 칸에 짧게 적거나, "제대로 쓰기"로 정리된 기록을 남겨 보세요.
                   </p>
                 )}
@@ -771,19 +771,19 @@ export const KnowledgeRecordModal = () => {
 
             <aside className="flex flex-col gap-4 self-start pt-12 lg:sticky lg:top-8">
               <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08]">
-                <div className="bg-panel p-5"><p className="text-sm text-white/50">기록 · 메모</p><p className="mt-1 text-3xl text-white tabular-nums">{noteRecords.length}<span className="text-lg text-white/40"> · {memoCount}</span></p></div>
-                <div className="bg-panel p-5"><p className="text-sm text-white/50">평균 이해도</p><p className="mt-1 text-3xl text-white tabular-nums">{avgUnderstanding}%</p></div>
-                <div className="col-span-2 bg-panel p-5"><p className="text-sm text-white/50">오늘 복습할 기록</p><p className="mt-1 text-3xl text-white tabular-nums">{dueCount}</p></div>
+                <div className="bg-panel p-5"><p className="text-sm text-white/70">기록 · 메모</p><p className="mt-1 text-3xl text-white tabular-nums">{noteRecords.length}<span className="text-lg text-white/60"> · {memoCount}</span></p></div>
+                <div className="bg-panel p-5"><p className="text-sm text-white/70">평균 이해도</p><p className="mt-1 text-3xl text-white tabular-nums">{avgUnderstanding}%</p></div>
+                <div className="col-span-2 bg-panel p-5"><p className="text-sm text-white/70">오늘 복습할 기록</p><p className="mt-1 text-3xl text-white tabular-nums">{dueCount}</p></div>
               </section>
               <button onClick={() => openPractice({ kind: 'moon', moonId: selectedMoonId })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 위성 연습하기</button>
-              <button onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">발표 연습</button>
-              <button onClick={() => setIsIngestModalOpen(true)} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/75 transition-colors hover:bg-white/[0.05] hover:text-white">PDF·웹·글에서 기록 만들기</button>
+              <button onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">발표 연습</button>
+              <button onClick={() => setIsIngestModalOpen(true)} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">PDF·웹·글에서 기록 만들기</button>
               {availableTags.length > 0 && (
                 <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
-                  <h2 className="text-sm text-white/50">태그</h2>
+                  <h2 className="text-sm text-white/70">태그</h2>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {availableTags.map(tag => (
-                      <button key={tag} onClick={() => setActiveTag(activeTag === tag ? null : tag)} className={`rounded-md px-2.5 py-1 text-sm transition-colors ${activeTag === tag ? 'bg-white text-black' : 'bg-white/[0.07] text-white/70 hover:text-white'}`}>#{tag}</button>
+                      <button key={tag} onClick={() => setActiveTag(activeTag === tag ? null : tag)} className={`rounded-md px-2.5 py-1 text-sm transition-colors ${activeTag === tag ? 'bg-white text-black' : 'bg-white/[0.07] text-white/85 hover:text-white'}`}>#{tag}</button>
                     ))}
                   </div>
                 </section>

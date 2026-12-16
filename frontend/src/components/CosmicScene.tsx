@@ -211,7 +211,7 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
                 <sphereGeometry args={[PLANET_RADIUS, 64, 64]} />
                 <meshBasicMaterial color="#000000" transparent opacity={0.72} depthWrite={false} />
               </mesh>
-              <Atmosphere radius={PLANET_RADIUS * 1.02} color="#e7eaf0" intensity={1.8} haloScale={1.45} />
+              <Atmosphere radius={PLANET_RADIUS * 1.02} color="#bfe0ff" intensity={1.8} haloScale={1.45} />
             </>
           )}
           {rings && ringGeometry && (

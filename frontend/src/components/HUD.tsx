@@ -66,10 +66,10 @@ export const HUD = ({ children }: { children: ReactNode }) => {
           <div className="h-12 px-5 flex items-center gap-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm tracking-[0.2em]">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
-              <span className="text-white/80">SYSTEM <span className="text-white font-medium">ON</span></span>
+              <span className="text-white/90">SYSTEM <span className="text-white font-medium">ON</span></span>
             </div>
             <span className="w-px h-3 bg-white/20"></span>
-            <span className="text-white/60">ORBIT <span className="text-hologram-cyan">STABLE</span></span>
+            <span className="text-white/78">ORBIT <span className="text-hologram-cyan">STABLE</span></span>
           </div>
         </div>
 
@@ -77,14 +77,14 @@ export const HUD = ({ children }: { children: ReactNode }) => {
         <div className={`absolute top-14 right-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`} style={{ WebkitAppRegion: 'no-drag' } as any}>
           <button
             onClick={() => setSearchOpen(true)}
-            className="h-12 px-5 flex items-center gap-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/70 hover:text-white hover:border-white/25 transition-all duration-300"
+            className="h-12 px-5 flex items-center gap-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
           >
             검색
-            <kbd className="rounded-md border border-white/10 px-1.5 text-xs text-white/40">Ctrl K</kbd>
+            <kbd className="rounded-md border border-white/10 px-1.5 text-xs text-white/60">Ctrl K</kbd>
           </button>
           <button
             onClick={() => setShowSettings(true)}
-            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/70 hover:text-white hover:border-white/25 transition-all duration-300"
+            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
           >
             설정
           </button>
@@ -96,7 +96,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
             onClick={() => setShowAddModal(true)}
             className="flex items-center gap-3 h-14 px-8 rounded-full bg-hologram-cyan/10 backdrop-blur-md border border-hologram-cyan/30 hover:bg-hologram-cyan/20 hover:border-hologram-cyan/80 transition-all duration-300 shadow-[0_0_15px_rgba(var(--accent-rgb),0.1)] hover:shadow-[0_0_25px_rgba(var(--accent-rgb),0.2)] group"
           >
-            <span className="text-hologram-cyan text-xl font-light mb-0.5 group-hover:scale-110 transition-transform">+</span>
+            <span className="text-hologram-cyan text-xl font-normal mb-0.5 group-hover:scale-110 transition-transform">+</span>
             <span className="text-hologram-cyan text-md font-medium tracking-[0.2em] pt-0.5 group-hover:text-white transition-colors">
               새로운 행성 추가
             </span>

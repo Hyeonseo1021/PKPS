@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAppStore } from '../store/appStore';
+import { getDifficultyColor, useAppStore } from '../store/appStore';
 import { API_BASE } from '../utils/api';
 import { readApiResponse } from '../utils/apiError';
 import { compare, dailySeries, datePosition, understandingChange, type ProgressPoint } from '../utils/stats';
@@ -56,14 +56,14 @@ export const StatsModal = ({ onClose }: { onClose: () => void }) => {
         className="custom-scrollbar max-h-[90vh] w-[760px] max-w-[94vw] overflow-y-auto rounded-3xl border border-white/10 bg-panel p-8 text-white shadow-2xl">
         <div className="flex items-start justify-between">
           <h2 id="stats-title" className="text-xl">학습 통계</h2>
-          <button onClick={onClose} aria-label="닫기" className="h-8 w-8 rounded-full text-white/40 hover:bg-white/10 hover:text-white">✕</button>
+          <button onClick={onClose} aria-label="닫기" className="h-8 w-8 rounded-full text-white/60 hover:bg-white/10 hover:text-white">✕</button>
         </div>
 
         {!period ? (
-          <p className="mt-6 text-white/50">학습 기록을 불러오는 중…</p>
+          <p className="mt-6 text-white/70">학습 기록을 불러오는 중…</p>
         ) : (
           <>
-            <h3 className="mt-6 text-sm text-white/50">최근 {SPAN}일 <span className="text-white/35">(그 전 {SPAN}일과 비교)</span></h3>
+            <h3 className="mt-6 text-sm text-white/70">최근 {SPAN}일 <span className="text-white/55">(그 전 {SPAN}일과 비교)</span></h3>
             <div className="mt-3 grid grid-cols-4 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08]">
               {[
                 ['공부한 날', `${period.now.activeDays}일`, period.now.activeDays - period.before.activeDays],
@@ -72,21 +72,21 @@ export const StatsModal = ({ onClose }: { onClose: () => void }) => {
                 ['공부 시간', `${period.now.minutes}분`, period.now.minutes - period.before.minutes],
               ].map(([label, value, change]) => (
                 <div key={label as string} className="bg-panel p-4">
-                  <p className="text-sm text-white/45">{label}</p>
+                  <p className="text-sm text-white/65">{label}</p>
                   <p className="mt-1 text-2xl">{value}</p>
                   {typeof change === 'number' && change !== 0 && (
-                    <p className={`mt-0.5 text-xs ${change > 0 ? 'text-success' : 'text-white/45'}`}>{signed(change)}{label === '정답률' ? '%p' : ''}</p>
+                    <p className={`mt-0.5 text-xs ${change > 0 ? 'text-success' : 'text-white/65'}`}>{signed(change)}{label === '정답률' ? '%p' : ''}</p>
                   )}
                 </div>
               ))}
             </div>
 
-            <h3 className="mt-8 text-sm text-white/50">날마다 푼 문제와 정답률</h3>
+            <h3 className="mt-8 text-sm text-white/70">날마다 푼 문제와 정답률</h3>
             <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={`최근 ${SPAN}일 푼 문제와 정답률`}>
               {[0, 50, 100].map(v => (
                 <g key={v}>
                   <line x1={PAD} x2={W - PAD} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-white/[0.07]" />
-                  <text x={W - PAD + 4} y={y(v) + 4} fontSize="10" fill="currentColor" className="text-white/35">{v}%</text>
+                  <text x={W - PAD + 4} y={y(v) + 4} fontSize="10" fill="currentColor" className="text-white/55">{v}%</text>
                 </g>
               ))}
               {series.map((p, i) => (
@@ -97,43 +97,43 @@ export const StatsModal = ({ onClose }: { onClose: () => void }) => {
                 </rect>
               ))}
               {accuracyPath && <polyline points={accuracyPath} fill="none" stroke="currentColor" strokeWidth="2" className="text-hologram-cyan" />}
-              <text x={PAD} y={H - 6} fontSize="10" fill="currentColor" className="text-white/35">{shortDate(series[0].date)}</text>
-              <text x={W - PAD} y={H - 6} fontSize="10" fill="currentColor" textAnchor="end" className="text-white/35">오늘</text>
+              <text x={PAD} y={H - 6} fontSize="10" fill="currentColor" className="text-white/55">{shortDate(series[0].date)}</text>
+              <text x={W - PAD} y={H - 6} fontSize="10" fill="currentColor" textAnchor="end" className="text-white/55">오늘</text>
             </svg>
-            <p className="flex gap-4 text-xs text-white/45">
+            <p className="flex gap-4 text-xs text-white/65">
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-hologram-blue/40" />푼 문제(막대)</span>
               <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-hologram-cyan" />정답률(선)</span>
             </p>
           </>
         )}
 
-        <h3 className="mt-8 text-sm text-white/50">과목별 이해도 변화 <span className="text-white/35">(최근 {PROGRESS_SPAN}일)</span></h3>
+        <h3 className="mt-8 text-sm text-white/70">과목별 이해도 변화 <span className="text-white/55">(최근 {PROGRESS_SPAN}일)</span></h3>
         {progress === null ? (
-          <p className="mt-3 text-sm text-white/45">불러오는 중…</p>
+          <p className="mt-3 text-sm text-white/65">불러오는 중…</p>
         ) : subjects.length === 0 || !today ? (
-          <p className="mt-3 text-sm text-white/45">오늘부터 하루 한 번 과목별 이해도를 기록해요. 며칠 지나면 여기에 변화가 그려져요.</p>
+          <p className="mt-3 text-sm text-white/65">오늘부터 하루 한 번 과목별 이해도를 기록해요. 며칠 지나면 여기에 변화가 그려져요.</p>
         ) : (
           <>
             <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label="과목별 평균 이해도 변화">
               {[0, 50, 100].map(v => (
                 <g key={v}>
                   <line x1={PAD} x2={W - PAD} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-white/[0.07]" />
-                  <text x={W - PAD + 4} y={y(v) + 4} fontSize="10" fill="currentColor" className="text-white/35">{v}%</text>
+                  <text x={W - PAD + 4} y={y(v) + 4} fontSize="10" fill="currentColor" className="text-white/55">{v}%</text>
                 </g>
               ))}
               {subjects.map(({ planet, points }) => (
                 <g key={planet.id}>
                   {points.length > 1 && (
-                    <polyline points={points.map(p => `${x(p.date)},${y(p.understanding)}`).join(' ')} fill="none" stroke={planet.color} strokeWidth="2" />
+                    <polyline points={points.map(p => `${x(p.date)},${y(p.understanding)}`).join(' ')} fill="none" stroke={getDifficultyColor(planet.difficulty)} strokeWidth="2" />
                   )}
                   {points.map(p => (
-                    <circle key={p.date} cx={x(p.date)} cy={y(p.understanding)} r="3" fill={planet.color}>
+                    <circle key={p.date} cx={x(p.date)} cy={y(p.understanding)} r="3" fill={getDifficultyColor(planet.difficulty)}>
                       <title>{`${planet.name} · ${p.date} · 이해도 ${p.understanding}%`}</title>
                     </circle>
                   ))}
                 </g>
               ))}
-              <text x={W - PAD} y={H - 6} fontSize="10" fill="currentColor" textAnchor="end" className="text-white/35">오늘</text>
+              <text x={W - PAD} y={H - 6} fontSize="10" fill="currentColor" textAnchor="end" className="text-white/55">오늘</text>
             </svg>
             <ul className="mt-2 grid grid-cols-2 gap-2">
               {subjects.map(({ planet, points }) => {
@@ -141,13 +141,13 @@ export const StatsModal = ({ onClose }: { onClose: () => void }) => {
                 const change = understandingChange(points);
                 return (
                   <li key={planet.id} className="flex items-center gap-3 rounded-xl border border-white/[0.06] px-4 py-3">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: planet.color }} />
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: getDifficultyColor(planet.difficulty) }} />
                     <span className="min-w-0 flex-1 truncate">{planet.name}</span>
-                    <span className="text-sm text-white/70">{last.understanding}%</span>
+                    <span className="text-sm text-white/85">{last.understanding}%</span>
                     {change !== null && change !== 0 && (
-                      <span className={`text-xs ${change > 0 ? 'text-success' : 'text-white/45'}`}>{signed(change)}</span>
+                      <span className={`text-xs ${change > 0 ? 'text-success' : 'text-white/65'}`}>{signed(change)}</span>
                     )}
-                    <span className="text-xs text-white/40">익힘 {last.mastered}/{last.notes}</span>
+                    <span className="text-xs text-white/60">익힘 {last.mastered}/{last.notes}</span>
                   </li>
                 );
               })}

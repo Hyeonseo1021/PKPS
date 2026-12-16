@@ -110,35 +110,35 @@ const SearchPaletteContent = () => {
             onChange={e => setQuery(e.target.value)}
             placeholder="기록, 메모, 용어를 한 번에 찾기"
             aria-label="검색어"
-            className="h-16 flex-1 bg-transparent text-lg text-white outline-none placeholder:text-white/30"
+            className="h-16 flex-1 bg-transparent text-lg text-white outline-none placeholder:text-white/45"
           />
-          {loading && <span className="text-sm text-white/40">찾는 중…</span>}
-          <kbd className="rounded-md border border-white/10 px-2 py-0.5 text-xs text-white/40">Esc</kbd>
+          {loading && <span className="text-sm text-white/60">찾는 중…</span>}
+          <kbd className="rounded-md border border-white/10 px-2 py-0.5 text-xs text-white/60">Esc</kbd>
         </div>
 
         <div ref={listRef} className="custom-scrollbar flex-1 overflow-y-auto p-2">
           {error && <p role="alert" className="px-4 py-3 text-sm text-danger">{error}</p>}
           {!trimmed && (
-            <p className="px-4 py-6 text-sm leading-6 text-white/45">
+            <p className="px-4 py-6 text-sm leading-6 text-white/65">
               제목, 본문, 요약, 용어 뜻까지 모든 행성에서 찾아요. 단어 일부만 쳐도 돼요.
             </p>
           )}
           {shown && total === 0 && (
-            <p className="px-4 py-6 text-sm text-white/45">"{trimmed}"이(가) 들어간 기록이나 용어가 없어요.</p>
+            <p className="px-4 py-6 text-sm text-white/65">"{trimmed}"이(가) 들어간 기록이나 용어가 없어요.</p>
           )}
 
           {shown && shown.records.length > 0 && (
             <section>
-              <h2 className="px-4 pb-1 pt-3 text-xs text-white/40">기록 {shown.records.length}</h2>
+              <h2 className="px-4 pb-1 pt-3 text-xs text-white/60">기록 {shown.records.length}</h2>
               {shown.records.map((hit, index) => (
                 <button key={hit.id} data-index={index} onMouseEnter={() => setActive(index)} onClick={() => openRecordHit(hit)} className={rowClass(index)}>
                   <span className="flex items-center gap-2">
                     <span className="truncate text-white"><Highlighted text={hit.title} query={trimmed} /></span>
-                    {isMemo(hit) && <span className="shrink-0 rounded-md bg-white/[0.08] px-1.5 py-0.5 text-xs text-white/55">메모</span>}
+                    {isMemo(hit) && <span className="shrink-0 rounded-md bg-white/[0.08] px-1.5 py-0.5 text-xs text-white/72">메모</span>}
                     {hit.match === 'meaning' && <span className="shrink-0 rounded-md bg-hologram-blue/15 px-1.5 py-0.5 text-xs text-hologram-blue">뜻이 비슷함</span>}
-                    <span className="ml-auto shrink-0 text-xs text-white/35">{hit.planetName} › {hit.moonName}</span>
+                    <span className="ml-auto shrink-0 text-xs text-white/55">{hit.planetName} › {hit.moonName}</span>
                   </span>
-                  {hit.snippet && <span className="line-clamp-2 text-sm leading-6 text-white/55"><Highlighted text={hit.snippet} query={trimmed} /></span>}
+                  {hit.snippet && <span className="line-clamp-2 text-sm leading-6 text-white/72"><Highlighted text={hit.snippet} query={trimmed} /></span>}
                 </button>
               ))}
             </section>
@@ -146,16 +146,16 @@ const SearchPaletteContent = () => {
 
           {shown && shown.terms.length > 0 && (
             <section>
-              <h2 className="px-4 pb-1 pt-3 text-xs text-white/40">용어 {shown.terms.length}</h2>
+              <h2 className="px-4 pb-1 pt-3 text-xs text-white/60">용어 {shown.terms.length}</h2>
               {shown.terms.map((hit, offset) => {
                 const index = shown.records.length + offset;
                 return (
                   <button key={hit.id} data-index={index} onMouseEnter={() => setActive(index)} onClick={() => openTermHit(hit)} className={rowClass(index)}>
                     <span className="flex items-center gap-2">
                       <span className="text-white"><Highlighted text={hit.term} query={trimmed} /></span>
-                      <span className="ml-auto shrink-0 text-xs text-white/35">{hit.planetName} 용어장</span>
+                      <span className="ml-auto shrink-0 text-xs text-white/55">{hit.planetName} 용어장</span>
                     </span>
-                    <span className="line-clamp-2 text-sm leading-6 text-white/55"><Highlighted text={hit.definition} query={trimmed} /></span>
+                    <span className="line-clamp-2 text-sm leading-6 text-white/72"><Highlighted text={hit.definition} query={trimmed} /></span>
                   </button>
                 );
               })}
@@ -164,7 +164,7 @@ const SearchPaletteContent = () => {
         </div>
 
         {shown && !shown.semantic && total > 0 && (
-          <p className="border-t border-white/[0.07] px-5 py-3 text-xs text-white/35">
+          <p className="border-t border-white/[0.07] px-5 py-3 text-xs text-white/55">
             지금은 단어가 들어간 것만 찾아요. LM Studio에서 한국어를 아는 임베딩 모델(bge-m3, multilingual-e5)을 받으면 뜻이 비슷한 기록도 함께 찾아요.
           </p>
         )}

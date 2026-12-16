@@ -55,7 +55,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </h2>
         </div>
 
-        <div className="text-white/80  text-sm leading-relaxed mb-10 min-h-[60px] break-words">
+        <div className="text-white/90  text-sm leading-relaxed mb-10 min-h-[60px] break-words">
           {message}
         </div>
 
@@ -65,7 +65,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             onClick={(e) => { e.stopPropagation(); onCancel(); }}
             disabled={isSubmitting}
-            className="px-6 py-2 bg-white/5 border border-white/20 text-white/60 hover:text-white hover:bg-white/10 text-xs tracking-widest transition-all relative z-50 pointer-events-auto"
+            className="px-6 py-2 bg-white/5 border border-white/20 text-white/78 hover:text-white hover:bg-white/10 text-xs tracking-widest transition-all relative z-50 pointer-events-auto"
           >
             {cancelText}
           </button>

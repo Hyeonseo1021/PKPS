@@ -23,8 +23,8 @@ const PROVIDER_NAME = { lmstudio: 'LM Studio', claude: 'Claude API' } as const;
 const StatusRow = ({ label, ok, detail }: { label: string; ok: boolean | null; detail: string }) => (
   <div className="flex items-baseline gap-3 py-1.5">
     <span className={`h-2 w-2 shrink-0 translate-y-[-1px] rounded-full ${ok === null ? 'bg-white/25' : ok ? 'bg-success' : 'bg-danger'}`} />
-    <span className="w-20 shrink-0 text-white/55">{label}</span>
-    <span className="min-w-0 break-words text-white/80">{detail}</span>
+    <span className="w-20 shrink-0 text-white/72">{label}</span>
+    <span className="min-w-0 break-words text-white/90">{detail}</span>
   </div>
 );
 
@@ -231,12 +231,12 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
       >
         <div className="flex items-center justify-between">
           <h2 id="settings-title" className="text-2xl text-white">설정</h2>
-          <button onClick={onClose} aria-label="설정 닫기" className="rounded-lg px-2.5 py-1 text-white/45 hover:bg-white/[0.06] hover:text-white">✕</button>
+          <button onClick={onClose} aria-label="설정 닫기" className="rounded-lg px-2.5 py-1 text-white/65 hover:bg-white/[0.06] hover:text-white">✕</button>
         </div>
 
         <section className="mt-8">
           <h3 className="text-white">태양 이름</h3>
-          <p className="mt-1 text-sm text-white/45">태양계 한가운데 표시되는 내 이름이에요.</p>
+          <p className="mt-1 text-sm text-white/65">태양계 한가운데 표시되는 내 이름이에요.</p>
           <div className="mt-3 flex gap-2">
             <input
               value={name}
@@ -248,7 +248,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
             <button
               onClick={() => void saveName()}
               disabled={!name.trim() || name.trim() === username || nameStatus === 'saving'}
-              className="rounded-lg border border-white/15 px-4 text-sm text-white/80 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+              className="rounded-lg border border-white/15 px-4 text-sm text-white/90 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
             >
               {nameStatus === 'saving' ? '저장 중…' : nameStatus === 'saved' ? '저장됨' : '저장'}
             </button>
@@ -259,7 +259,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
           <div className="flex items-center justify-between gap-4">
             <div>
               <h3 className="text-white">우주 이벤트</h3>
-              <p className="mt-1 text-sm leading-6 text-white/45">혜성(돌발 퀴즈), 블랙홀(잊혀가는 기록), 유성우(틀린 문제), 일식(행성 집중)이 가끔 나타나요. 하루 최대 4번.</p>
+              <p className="mt-1 text-sm leading-6 text-white/65">혜성(돌발 퀴즈), 블랙홀(잊혀가는 기록), 유성우(틀린 문제), 일식(행성 집중)이 가끔 나타나요. 하루 최대 4번.</p>
             </div>
             <button
               role="switch"
@@ -271,9 +271,9 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
             </button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-sm text-white/40">미리 보기</span>
+            <span className="text-sm text-white/60">미리 보기</span>
             {PREVIEWS.map(item => (
-              <button key={item.kind} onClick={() => preview(item.kind)} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/[0.06]">{item.label}</button>
+              <button key={item.kind} onClick={() => preview(item.kind)} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/88 transition-colors hover:bg-white/[0.06]">{item.label}</button>
             ))}
           </div>
         </section>
@@ -283,7 +283,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-white">복습 알림</h3>
-                <p className="mt-1 text-sm leading-6 text-white/45">정한 시각에 오늘 복습할 기록·용어 수를 Windows 알림으로 알려 줘요. 앱이 꺼져 있어도 오고, 복습할 게 없으면 조용히 넘어가요.</p>
+                <p className="mt-1 text-sm leading-6 text-white/65">정한 시각에 오늘 복습할 기록·용어 수를 Windows 알림으로 알려 줘요. 앱이 꺼져 있어도 오고, 복습할 게 없으면 조용히 넘어가요.</p>
               </div>
               <button
                 role="switch"
@@ -297,7 +297,7 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
               </button>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label className="text-sm text-white/40" htmlFor="reminder-time">시각</label>
+              <label className="text-sm text-white/60" htmlFor="reminder-time">시각</label>
               <input
                 id="reminder-time"
                 type="time"
@@ -308,16 +308,16 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
               {reminder.enabled && reminderTime !== reminder.time && /^\d{2}:\d{2}$/.test(reminderTime) && (
                 <button onClick={() => void saveReminder(true, reminderTime)} disabled={reminderBusy} className="rounded-lg bg-hologram-cyan px-3 py-1.5 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">시각 바꾸기</button>
               )}
-              <button onClick={() => void testReminder()} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/[0.06]">알림 미리 보기</button>
+              <button onClick={() => void testReminder()} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/88 transition-colors hover:bg-white/[0.06]">알림 미리 보기</button>
             </div>
-            {reminderNote && <p className="mt-2 text-sm text-white/55">{reminderNote}</p>}
+            {reminderNote && <p className="mt-2 text-sm text-white/72">{reminderNote}</p>}
           </section>
         )}
 
         <section className="mt-8 border-t border-white/[0.07] pt-8">
           <h3 className="text-white">연결 상태</h3>
           <div className="mt-3 text-sm">
-            {services === null && <p className="text-white/40">확인하는 중…</p>}
+            {services === null && <p className="text-white/60">확인하는 중…</p>}
             {services === 'failed' && <StatusRow label="백엔드" ok={false} detail="연결할 수 없어요. start-dev.bat으로 다시 켜 보세요." />}
             {services && services !== 'failed' && (
               <>
@@ -330,18 +330,18 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
                 <StatusRow label="받아쓰기" ok={null} detail={`Whisper ${services.speech.model}${services.speech.loaded ? ' · 준비됨' : ' · 처음 말할 때 불러와요'}`} />
               </>
             )}
-            <p className="mt-2 text-xs leading-5 text-white/35">AI 공급자는 backend/.env의 LLM_PROVIDER(lmstudio, claude)와 LLM_GRADING_PROVIDER로 바꿔요.</p>
+            <p className="mt-2 text-xs leading-5 text-white/55">AI 공급자는 backend/.env의 LLM_PROVIDER(lmstudio, claude)와 LLM_GRADING_PROVIDER로 바꿔요.</p>
           </div>
         </section>
 
         <section className="mt-8 border-t border-white/[0.07] pt-8">
           <h3 className="text-white">백업</h3>
-          <p className="mt-1 text-sm leading-6 text-white/45">
+          <p className="mt-1 text-sm leading-6 text-white/65">
             모든 프로필의 행성, 기록, 용어장, 학습 기록과 노트 이미지를 zip 하나로 저장해요.
             {backup && backup.keep > 0 && <> 하루 한 번 자동으로 저장하고 최근 {backup.keep}개를 남겨요.</>}
           </p>
           {backup && (
-            <p className="mt-2 break-all text-xs leading-5 text-white/35">
+            <p className="mt-2 break-all text-xs leading-5 text-white/55">
               {backup.latestAt ? `마지막 자동 백업 ${formatWhen(backup.latestAt)} · ` : '아직 자동 백업이 없어요 · '}{backup.folder}
             </p>
           )}
@@ -349,14 +349,14 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
             <button
               onClick={() => void downloadBackup()}
               disabled={backupBusy !== ''}
-              className="rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/80 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+              className="rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/90 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
             >
               {backupBusy === 'download' ? '만드는 중…' : '백업 파일 받기'}
             </button>
             <button
               onClick={() => fileInput.current?.click()}
               disabled={backupBusy !== ''}
-              className="rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/80 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+              className="rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/90 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
             >
               백업에서 되살리기
             </button>
@@ -370,14 +370,14 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
           </div>
           {restoreFile && (
             <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-4">
-              <p className="text-sm leading-6 text-white/70">
+              <p className="text-sm leading-6 text-white/85">
                 <span className="text-white">{restoreFile.name}</span>의 프로필로 되돌려요. 같은 프로필은 지금 내용이 백업 내용으로 바뀌고, 백업에 없는 프로필은 그대로 남아요. 되살리기 전 상태도 자동으로 저장해 둬요.
               </p>
               <div className="mt-3 flex gap-2">
                 <button onClick={() => void restoreBackup()} disabled={backupBusy !== ''} className="rounded-lg bg-hologram-cyan px-4 py-2 text-sm font-medium text-black disabled:opacity-40">
                   {backupBusy === 'restore' ? '되살리는 중…' : '되살리기'}
                 </button>
-                <button onClick={() => setRestoreFile(null)} disabled={backupBusy !== ''} className="rounded-lg px-4 py-2 text-sm text-white/55 hover:bg-white/[0.06]">취소</button>
+                <button onClick={() => setRestoreFile(null)} disabled={backupBusy !== ''} className="rounded-lg px-4 py-2 text-sm text-white/72 hover:bg-white/[0.06]">취소</button>
               </div>
             </div>
           )}
@@ -386,10 +386,10 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
 
         <section className="mt-8 border-t border-white/[0.07] pt-8">
           <h3 className="text-white">프로필 바꾸기</h3>
-          <p className="mt-1 text-sm text-white/45">다른 프로필로 옮기거나 새 프로필로 처음부터 시작해요. 지금 태양계는 그대로 남아요.</p>
+          <p className="mt-1 text-sm text-white/65">다른 프로필로 옮기거나 새 프로필로 처음부터 시작해요. 지금 태양계는 그대로 남아요.</p>
           <button
             onClick={() => { switchProfile(); onClose(); }}
-            className="mt-3 rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/80 transition-colors hover:bg-white/[0.06]"
+            className="mt-3 rounded-lg border border-white/15 px-4 py-2.5 text-sm text-white/90 transition-colors hover:bg-white/[0.06]"
           >
             프로필 목록으로
           </button>
@@ -398,13 +398,13 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
         <section className="mt-8 rounded-xl border border-danger/25 bg-danger/[0.04] p-5">
           <h3 className="text-danger">태양계 처음부터 다시 만들기</h3>
           {isEmpty ? (
-            <p className="mt-1 text-sm text-white/50">지금은 행성이 하나도 없어서 지울 것이 없어요.</p>
+            <p className="mt-1 text-sm text-white/70">지금은 행성이 하나도 없어서 지울 것이 없어요.</p>
           ) : (
             <>
-              <p className="mt-1 text-sm leading-6 text-white/60">
+              <p className="mt-1 text-sm leading-6 text-white/78">
                 행성 {planets.length}개, 위성 {moonCount}개, 기록 {records.length}개와 복습 기록이 모두 지워져요. 위의 백업 파일이 없으면 되돌릴 수 없어요. 태양 이름은 남아요.
               </p>
-              <label className="mt-4 block text-sm text-white/50" htmlFor="reset-confirm">
+              <label className="mt-4 block text-sm text-white/70" htmlFor="reset-confirm">
                 계속하려면 <span className="text-white">{RESET_WORD}</span>를 입력하세요
               </label>
               <div className="mt-2 flex gap-2">

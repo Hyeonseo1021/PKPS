@@ -79,14 +79,14 @@ export const SpaceEventLayer = ({ hidden }: { hidden: boolean }) => {
       className="space-event-card absolute bottom-8 left-6 z-[60] w-[24rem] rounded-2xl border border-white/10 bg-panel/85 p-6 backdrop-blur-xl pointer-events-auto"
     >
       <div className="flex items-baseline justify-between">
-        <p className="text-sm text-white/45">{LABEL[activeEvent.kind]}</p>
-        {left !== null && <p className={`text-sm tabular-nums ${left < 20 ? 'text-warning' : 'text-white/45'}`}>{formatClock(left)} 남음</p>}
+        <p className="text-sm text-white/65">{LABEL[activeEvent.kind]}</p>
+        {left !== null && <p className={`text-sm tabular-nums ${left < 20 ? 'text-warning' : 'text-white/65'}`}>{formatClock(left)} 남음</p>}
       </div>
       <h2 className="note-serif mt-2 text-2xl text-white">{activeEvent.title}</h2>
-      <p className="mt-3 leading-7 text-white/70">{activeEvent.description}</p>
+      <p className="mt-3 leading-7 text-white/85">{activeEvent.description}</p>
       <div className="mt-5 flex gap-2">
         <button onClick={acceptEvent} className="flex-1 rounded-xl bg-hologram-cyan py-3 font-medium text-black transition-colors hover:bg-white">{ACTION[activeEvent.kind]}</button>
-        <button onClick={() => setActiveEvent(null)} className="rounded-xl border border-white/15 px-5 py-3 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white">다음에</button>
+        <button onClick={() => setActiveEvent(null)} className="rounded-xl border border-white/15 px-5 py-3 text-white/78 transition-colors hover:bg-white/[0.06] hover:text-white">다음에</button>
       </div>
     </section>
   );

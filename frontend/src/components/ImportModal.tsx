@@ -115,11 +115,11 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="import-title" className="text-xl">자료에서 기록 만들기</h2>
-            <p className="mt-1 text-sm text-white/50">
+            <p className="mt-1 text-sm text-white/70">
               {preview ? '저장할 카드를 고르고, 제목은 고쳐도 돼요.' : 'AI가 핵심을 카드로 나눠요. 저장하기 전에 먼저 보여 드려요.'}
             </p>
           </div>
-          <button type="button" onClick={close} aria-label="닫기" className="h-8 w-8 shrink-0 rounded-full text-white/40 transition-colors hover:bg-white/10 hover:text-white">✕</button>
+          <button type="button" onClick={close} aria-label="닫기" className="h-8 w-8 shrink-0 rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white">✕</button>
         </div>
 
         {!preview ? (
@@ -132,7 +132,7 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
                   aria-selected={source === tab.id}
                   onClick={() => { setSource(tab.id); setError(''); }}
                   disabled={Boolean(busy)}
-                  className={`flex-1 rounded-lg py-2 text-sm transition-colors ${source === tab.id ? 'bg-white/[0.1] text-white' : 'text-white/50 hover:text-white'}`}
+                  className={`flex-1 rounded-lg py-2 text-sm transition-colors ${source === tab.id ? 'bg-white/[0.1] text-white' : 'text-white/70 hover:text-white'}`}
                 >
                   {tab.label}
                 </button>
@@ -151,12 +151,12 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
                   {file ? (
                     <>
                       <p className="text-hologram-cyan">{file.name}</p>
-                      <p className="mt-1 text-sm text-white/40">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                      <p className="mt-1 text-sm text-white/60">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
                     </>
                   ) : (
                     <>
-                      <p className="text-white/70">파일을 끌어다 놓거나 눌러서 고르세요</p>
-                      <p className="mt-1 text-sm text-white/40">PDF(논문·강의 자료), TXT, MD · 10MB까지</p>
+                      <p className="text-white/85">파일을 끌어다 놓거나 눌러서 고르세요</p>
+                      <p className="mt-1 text-sm text-white/60">PDF(논문·강의 자료), TXT, MD · 10MB까지</p>
                     </>
                   )}
                 </div>
@@ -169,9 +169,9 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
                     onChange={event => setUrl(event.target.value)}
                     onKeyDown={event => { if (event.key === 'Enter') void makeCards(); }}
                     placeholder="https://..."
-                    className="w-full rounded-xl border border-white/15 bg-transparent px-4 py-3 text-white placeholder:text-white/30 focus:border-hologram-cyan/60 focus:outline-none"
+                    className="w-full rounded-xl border border-white/15 bg-transparent px-4 py-3 text-white placeholder:text-white/45 focus:border-hologram-cyan/60 focus:outline-none"
                   />
-                  <p className="mt-2 text-sm text-white/40">블로그·위키·문서 페이지의 본문을 읽어요. 로그인이 필요한 페이지는 안 돼요.</p>
+                  <p className="mt-2 text-sm text-white/60">블로그·위키·문서 페이지의 본문을 읽어요. 로그인이 필요한 페이지는 안 돼요.</p>
                 </>
               )}
               {source === 'text' && (
@@ -180,13 +180,13 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
                     value={textName}
                     onChange={event => setTextName(event.target.value)}
                     placeholder="출처나 제목 (선택)"
-                    className="w-full rounded-xl border border-white/15 bg-transparent px-4 py-2.5 text-sm text-white placeholder:text-white/30 focus:border-hologram-cyan/60 focus:outline-none"
+                    className="w-full rounded-xl border border-white/15 bg-transparent px-4 py-2.5 text-sm text-white placeholder:text-white/45 focus:border-hologram-cyan/60 focus:outline-none"
                   />
                   <textarea
                     value={text}
                     onChange={event => setText(event.target.value)}
                     placeholder="강의 노트, 책 내용 정리 등을 붙여 넣으세요"
-                    className="custom-scrollbar mt-2 h-48 w-full resize-none rounded-xl border border-white/15 bg-transparent px-4 py-3 text-sm leading-6 text-white placeholder:text-white/30 focus:border-hologram-cyan/60 focus:outline-none"
+                    className="custom-scrollbar mt-2 h-48 w-full resize-none rounded-xl border border-white/15 bg-transparent px-4 py-3 text-sm leading-6 text-white placeholder:text-white/45 focus:border-hologram-cyan/60 focus:outline-none"
                   />
                 </>
               )}
@@ -194,7 +194,7 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
           </>
         ) : (
           <div className="custom-scrollbar mt-6 flex-1 overflow-y-auto pr-1">
-            <p className="text-sm text-white/55">
+            <p className="text-sm text-white/72">
               {preview.name || preview.url || '붙여 넣은 글'} · 카드 {cards.length}개
               {preview.skipped > 0 && ` · ${preview.sections}부분 중 ${preview.skipped}부분은 AI가 정리하지 못했어요`}
               {preview.truncated && ' · 자료가 길어서 앞부분만 썼어요'}
@@ -216,10 +216,10 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
                         onChange={event => update(index, { title: event.target.value })}
                         className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-white hover:border-white/10 focus:border-hologram-cyan/50 focus:outline-none"
                       />
-                      {card.summary && <p className="mt-1 px-2 text-sm text-white/55">{card.summary}</p>}
+                      {card.summary && <p className="mt-1 px-2 text-sm text-white/72">{card.summary}</p>}
                       <details className="mt-1 px-2">
-                        <summary className="cursor-pointer text-xs text-white/40 hover:text-white/70">본문 보기</summary>
-                        <p className="mt-2 whitespace-pre-line text-sm leading-6 text-white/70">{card.content}</p>
+                        <summary className="cursor-pointer text-xs text-white/60 hover:text-white/85">본문 보기</summary>
+                        <p className="mt-2 whitespace-pre-line text-sm leading-6 text-white/85">{card.content}</p>
                       </details>
                     </div>
                   </div>
@@ -232,16 +232,16 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
         {error && <p role="alert" className="mt-4 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
 
         <div className="mt-6 flex items-center justify-end gap-2">
-          {busy === 'reading' && <p className="mr-auto text-sm text-white/50">AI가 카드를 만드는 중… 긴 자료는 1분쯤 걸려요</p>}
+          {busy === 'reading' && <p className="mr-auto text-sm text-white/70">AI가 카드를 만드는 중… 긴 자료는 1분쯤 걸려요</p>}
           {preview ? (
             <>
               {onImported && (
-                <label className="mr-auto flex cursor-pointer items-center gap-2 text-sm text-white/60">
+                <label className="mr-auto flex cursor-pointer items-center gap-2 text-sm text-white/78">
                   <input type="checkbox" checked={withTerms} onChange={event => setWithTerms(event.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
                   저장한 뒤 용어도 뽑기
                 </label>
               )}
-              <button onClick={() => { setPreview(null); setCards([]); setError(''); }} disabled={Boolean(busy)} className="rounded-xl px-4 py-2.5 text-sm text-white/60 transition-colors hover:text-white disabled:opacity-40">다시 고르기</button>
+              <button onClick={() => { setPreview(null); setCards([]); setError(''); }} disabled={Boolean(busy)} className="rounded-xl px-4 py-2.5 text-sm text-white/78 transition-colors hover:text-white disabled:opacity-40">다시 고르기</button>
               <button onClick={() => void save()} disabled={Boolean(busy) || kept.length === 0} className="rounded-xl bg-hologram-cyan px-6 py-2.5 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-40">
                 {busy === 'saving' ? '저장 중…' : `${kept.length}개 저장`}
               </button>

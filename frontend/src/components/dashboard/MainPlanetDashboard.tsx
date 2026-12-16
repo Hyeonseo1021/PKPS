@@ -73,17 +73,17 @@ export const MainPlanetDashboard = () => {
         {/* 헤더 영역 */}
         <div className="flex justify-between items-start mb-8 pb-5 border-b border-white/10">
           <div>
-            <h1 className="text-2xl font-light tracking-[0.15em] text-white/90 uppercase">
+            <h1 className="text-2xl font-normal tracking-[0.15em] text-white/95 uppercase">
               {planet.name}
             </h1>
-            <span className="text-white/40 font-medium text-xs tracking-[0.16em] block mt-2">
+            <span className="text-white/60 font-medium text-xs tracking-[0.16em] block mt-2">
               행성 관리
             </span>
           </div>
           <div className="flex gap-2 mt-1">
             <button
               onClick={() => setShowEditPlanet(true)}
-              className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 hover:text-white transition-all text-xs tracking-[0.16em]"
+              className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/78 hover:bg-white/10 hover:text-white transition-all text-xs tracking-[0.16em]"
             >
               수정
             </button>
@@ -109,18 +109,18 @@ export const MainPlanetDashboard = () => {
         <div className="flex flex-col gap-4 flex-1 overflow-y-auto custom-scrollbar pr-1">
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-2xl border border-white/[0.06] bg-black/20 p-4">
-              <p className="text-sm text-white/45">위성</p>
+              <p className="text-sm text-white/65">위성</p>
               <p className="mt-1 text-3xl text-white">{planet.moons.length}</p>
             </div>
             <button
               onClick={() => openPractice({ kind: 'planet', planetId: planet.id })}
               className="rounded-2xl border border-white/[0.06] bg-black/20 p-4 text-left transition-colors hover:border-white/25"
             >
-              <p className="text-sm text-white/45">복습 대기</p>
+              <p className="text-sm text-white/65">복습 대기</p>
               <p className="mt-1 text-3xl text-white">{recordsLoadError ? '—' : dueCount + dueTermCount}</p>
             </button>
             <div className="rounded-2xl border border-white/[0.06] bg-black/20 p-4">
-              <p className="text-sm text-white/45">이해도</p>
+              <p className="text-sm text-white/65">이해도</p>
               <p className="mt-1 text-3xl text-white">{recordsLoadError || averageUnderstanding === null ? '—' : `${averageUnderstanding}%`}</p>
             </div>
           </div>
@@ -141,7 +141,7 @@ export const MainPlanetDashboard = () => {
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`flex-1 rounded-lg py-2 text-sm transition-colors ${tab === id ? 'bg-white/[0.1] text-white' : 'text-white/50 hover:text-white'}`}
+                className={`flex-1 rounded-lg py-2 text-sm transition-colors ${tab === id ? 'bg-white/[0.1] text-white' : 'text-white/70 hover:text-white'}`}
               >
                 {id === 'moons' ? `위성 ${planet.moons.length}` : `용어장 ${planetTermCount}`}
               </button>
@@ -153,7 +153,7 @@ export const MainPlanetDashboard = () => {
               <OrbitMapPanel />
               <button
                 onClick={() => setShowAddMoon(true)}
-                className="absolute bottom-5 right-5 rounded-full border border-white/20 bg-panel px-5 py-2.5 text-sm text-white/85 transition-colors hover:bg-white/[0.08]"
+                className="absolute bottom-5 right-5 rounded-full border border-white/20 bg-panel px-5 py-2.5 text-sm text-white/92 transition-colors hover:bg-white/[0.08]"
               >
                 + 새로운 위성 띄우기
               </button>

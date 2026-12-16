@@ -33,12 +33,12 @@ export interface Planet {
 }
 
 export const getDifficultyColor = (diff: number) => {
-  // Starlight palette: muted steel blue -> sage -> sand -> clay -> rose.
-  if (diff === 1) return '#9fb8d9';
-  if (diff === 2) return '#a9c7b4';
-  if (diff === 3) return '#d8c98f';
-  if (diff === 4) return '#d9a27f';
-  if (diff >= 5) return '#d97f8a';
+  // Starlight palette, livelier since 12/16: blue -> green -> yellow -> orange -> rose.
+  if (diff === 1) return '#7fb2ff';
+  if (diff === 2) return '#7fd6a0';
+  if (diff === 3) return '#f0d36e';
+  if (diff === 4) return '#f2a66c';
+  if (diff >= 5) return '#ff7f93';
   return '#ffffff';
 };
 
