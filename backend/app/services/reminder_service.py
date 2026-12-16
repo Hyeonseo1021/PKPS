@@ -62,11 +62,19 @@ def term_due_date(term: dict) -> str:
 
 
 def build_snapshot(profiles: list[dict], records: list[dict], terms: list[dict], days: list[dict],
-                   now: datetime | None = None, tz=None) -> dict:
-    """Rows carry `profileId`; the result groups due counts by date for each profile."""
+                   now: datetime | None = None, tz=None, exams: list[dict] | None = None) -> dict:
+    """Rows carry `profileId`; the result groups due counts by date for each profile.
+
+    `exams` (planet, name, date) still ahead are listed too, soonest first, for the D-day line.
+    """
     now = now or datetime.now(timezone.utc)
-    oldest_day = (now.astimezone(tz).date() - timedelta(days=STUDY_DAYS_KEPT)).isoformat()
-    by_profile = {p["id"]: {"id": p["id"], "name": p.get("name") or "", "due": {}, "studyDays": []} for p in profiles}
+    today = now.astimezone(tz).date()
+    oldest_day = (today - timedelta(days=STUDY_DAYS_KEPT)).isoformat()
+    by_profile = {p["id"]: {"id": p["id"], "name": p.get("name") or "", "due": {}, "studyDays": [], "exams": []} for p in profiles}
+    for exam in exams or []:
+        entry = by_profile.get(exam.get("profileId"))
+        if entry is not None and exam.get("date") and str(exam["date"])[:10] >= today.isoformat():
+            entry["exams"].append({"planet": exam.get("planet") or "", "name": exam.get("name") or "시험", "date": str(exam["date"])[:10]})
 
     def count(profile_id: str, due: str | None, kind: str):
         entry = by_profile.get(profile_id)
@@ -88,6 +96,7 @@ def build_snapshot(profiles: list[dict], records: list[dict], terms: list[dict],
     for entry in by_profile.values():
         entry["due"] = sorted(entry["due"].values(), key=lambda slot: slot["date"])
         entry["studyDays"] = sorted(set(entry["studyDays"]))
+        entry["exams"].sort(key=lambda exam: exam["date"])
         result.append(entry)
     return {"version": 1, "writtenAt": now.isoformat(), "profiles": result}
 
@@ -112,7 +121,9 @@ def collect_snapshot() -> dict:
     )
     terms = _rows("MATCH (p:Profile)-[:OWNS]->(:Planet)-[:HAS_TERM]->(t:Term) RETURN p.id AS profileId, t.nextReviewDate AS nextReviewDate")
     days = _rows("MATCH (p:Profile)-[:HAS_DAY]->(d:StudyDay) RETURN p.id AS profileId, d.date AS date, d.items AS items")
-    return build_snapshot(neo4j_service.get_profiles(), records, terms, days)
+    exams = _rows("MATCH (p:Profile)-[:OWNS]->(pl:Planet) WHERE pl.examDate IS NOT NULL "
+                  "RETURN p.id AS profileId, pl.name AS planet, pl.examName AS name, pl.examDate AS date")
+    return build_snapshot(neo4j_service.get_profiles(), records, terms, days, exams=exams)
 
 
 def snapshot_path() -> Path:

@@ -70,7 +70,7 @@ CLAUDE_MODEL=claude-sonnet-5-5
 
 ### 복습 알림
 
-설정 화면의 "복습 알림"을 켜면 Windows 예약 작업(`PKPS Review Reminder`)이 매일 정한 시각에 오늘 복습할 기록·용어 수를 알림으로 띄웁니다. 백엔드가 실행되는 동안 10분마다, 그리고 끌 때 날짜별 복습 수를 `backend/data/review-due.json`에 적어 두고, 알림은 이 파일만 읽으므로(`reminder.vbs` → `reminder.ps1`) 앱과 Docker가 꺼져 있어도 옵니다. 복습할 것이 없으면 알림을 띄우지 않고, 오늘 아직 공부하지 않았으면 연속 학습일도 알려 줍니다. 알림은 Windows PowerShell 이름으로 표시되며, 누르면 `run-app.bat`으로 PKPS를 켭니다.
+설정 화면의 "복습 알림"을 켜면 Windows 예약 작업(`PKPS Review Reminder`)이 매일 정한 시각에 오늘 복습할 기록·용어 수를 알림으로 띄웁니다. 백엔드가 실행되는 동안 10분마다, 그리고 끌 때 날짜별 복습 수를 `backend/data/review-due.json`에 적어 두고, 알림은 이 파일만 읽으므로(`reminder.vbs` → `reminder.ps1`) 앱과 Docker가 꺼져 있어도 옵니다. 복습할 것이 없으면 알림을 띄우지 않고(2주 안의 시험이 사흘 이내로 다가오면 띄움), 오늘 아직 공부하지 않았으면 연속 학습일도, 2주 안에 시험이 있으면 가장 가까운 시험의 D-day도 알려 줍니다. 알림은 Windows PowerShell 이름으로 표시되며, 누르면 `run-app.bat`으로 PKPS를 켭니다.
 
 ## 확인 명령
 

@@ -94,3 +94,16 @@ class TaskTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExamLineTests(unittest.TestCase):
+    def test_upcoming_exams_are_listed_soonest_first(self):
+        exams = [{"profileId": "p1", "planet": "물리", "name": "기말", "date": "2026-12-22"},
+                 {"profileId": "p1", "planet": "화학", "name": None, "date": "2026-12-18"},
+                 {"profileId": "p1", "planet": "옛날", "name": "중간", "date": "2026-10-01"}]
+        snap = rs.build_snapshot(PROFILES[:1], [], [], [], now=NOW, tz=KST, exams=exams)
+        self.assertEqual(snap["profiles"][0]["exams"], [
+            {"planet": "화학", "name": "시험", "date": "2026-12-18"},
+            {"planet": "물리", "name": "기말", "date": "2026-12-22"},
+        ])
+        self.assertEqual(rs.build_snapshot(PROFILES[:1], [], [], [], now=NOW, tz=KST)["profiles"][0]["exams"], [])

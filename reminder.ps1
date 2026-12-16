@@ -13,6 +13,8 @@ function Escape([string]$text) { [System.Security.SecurityElement]::Escape($text
 
 $lines = @()
 $streakLine = $null
+$examLine = $null
+$examSoon = $false
 $total = 0
 if (Test-Path $file) {
     $data = Get-Content -Path $file -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -38,17 +40,29 @@ if (Test-Path $file) {
             while ($studied.ContainsKey($cursor.ToString('yyyy-MM-dd'))) { $streak++; $cursor = $cursor.AddDays(-1) }
             if ($streak -ge 2 -and -not $streakLine) { $streakLine = "연속 $streak일째 공부 중이에요. 오늘도 이어가요!" }
         }
+
+        # The nearest exam within two weeks (the backend lists them soonest first).
+        foreach ($exam in @($entry.exams)) {
+            if (-not $exam -or -not $exam.date -or $examLine) { continue }
+            $left = ([datetime]::ParseExact([string]$exam.date, 'yyyy-MM-dd', $null) - (Get-Date).Date).Days
+            if ($left -lt 0 -or $left -gt 14) { continue }
+            $label = if ($left -eq 0) { 'D-day' } else { "D-$left" }
+            $examLine = "$($exam.planet) $($exam.name) $label"
+            $examSoon = $left -le 3
+        }
     }
 }
 
-if ($total -eq 0 -and -not $Force) { exit 0 }
+# Nothing due: stay quiet, unless an exam is three days away or less.
+if ($total -eq 0 -and -not $Force -and -not $examSoon) { exit 0 }
 
 $title = if ($total -gt 0) { 'PKPS 오늘의 복습' } else { 'PKPS 복습 알림' }
 if ($lines.Count -eq 0) { $lines = @('아직 복습 정보가 없어요. 앱을 한 번 켜 주세요.') }
 $body = ($lines -join "`n")
 if ($total -eq 0 -and (Test-Path $file)) { $body = '오늘은 복습할 기록이 없어요.' }
 $texts = "<text>$(Escape $title)</text><text>$(Escape $body)</text>"
-if ($streakLine) { $texts += "<text>$(Escape $streakLine)</text>" }
+$extra = @($examLine, $streakLine) | Where-Object { $_ }
+if ($extra) { $texts += "<text>$(Escape ($extra -join ' · '))</text>" }
 
 # Clicking the notification starts PKPS (the same launcher as the desktop shortcut).
 $launch = ''
