@@ -3,7 +3,7 @@ import { API_BASE } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { needsKoreanMeaning } from '../utils/languages';
 
-/** "한국어 뜻" under a question asked in a study language; shows nothing for Korean text.
+/** "한국어 뜻" for text in a study language (a question, or an answer in practice); shows nothing for Korean text.
  *  Give it a `key` of the text so a new question starts folded again. */
 export const KoreanMeaning = ({ text, className = '' }: { text: string; className?: string }) => {
   const [state, setState] = useState<'closed' | 'loading' | 'open' | 'error'>('closed');

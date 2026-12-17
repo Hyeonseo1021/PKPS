@@ -492,6 +492,7 @@ const ClozeCard = ({ cloze, title, onAnswer }: { cloze: ClozeItem; title: string
       ) : (
         <div className="mt-10">
           <p className={checked ? 'text-success' : 'text-white/85'}>{checked ? '맞았어요.' : input.trim() ? `"${input.trim()}"이 아니라 "${cloze.answer}"예요.` : `정답은 "${cloze.answer}"예요.`}</p>
+          <KoreanMeaning text={cloze.parts.map(part => (typeof part === 'string' ? part : cloze.answer)).join('')} className="mt-4" />
           <button autoFocus onClick={() => onAnswer(checked)} className={`${primary} mt-6`}>다음</button>
         </div>
       )}
@@ -535,7 +536,6 @@ const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title
     <div>
       <p className="text-sm text-white/65">{isChoice ? '객관식' : '단답형'} · {title}</p>
       <p className="note-serif mt-4 text-3xl leading-snug text-white">{question.question}</p>
-      <KoreanMeaning text={[question.question, ...question.choices.map(choice => `- ${choice}`)].join('\n')} className="mt-4" />
       {isChoice ? (
         <div className="mt-10 flex flex-col gap-2">
           {question.choices.map(choice => {
@@ -576,6 +576,7 @@ const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title
               </>
             )}
           {question.explanation && <p className="mt-2 leading-7 text-white/78">{question.explanation}</p>}
+          <KoreanMeaning text={question.answer} className="mt-4" />
         </div>
       )}
       {picked !== null && <button autoFocus onClick={() => onAnswer(Boolean(correct))} className={`${primary} mt-6`}>다음</button>}

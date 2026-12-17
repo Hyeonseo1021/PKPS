@@ -460,7 +460,9 @@ def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LA
     """Makes up to 4 review questions for one record: multiple choice and short answer.
     `avoid` lists questions already asked, so a fresh set asks about other things or in other ways."""
     language = normalize_language(language)
-    lang_rule = "" if language == DEFAULT_LANGUAGE else f" 문제와 보기와 정답은 {language_name(language)}로, 해설은 한국어로 써라."
+    lang_rule = "" if language == DEFAULT_LANGUAGE else (
+        f" 문제와 보기와 정답은 {language_name(language)}로, 해설은 한국어로 써라."
+        " 학습자가 그 언어를 연습 중이므로 문제는 짧은 한 문장(20단어 안쪽)으로, 보기와 정답도 짧고 쉬운 표현으로 써라.")
     messages = [
         {"role": "system", "content": "너는 복습 퀴즈 출제자이다. 반드시 JSON 배열로만 답하라. 각 문제는 다음 둘 중 하나다.\n"
             "객관식: {\"type\": \"choice\", \"question\": 질문, \"choices\": [보기 4개], \"answer\": 정답 보기와 똑같은 문자열, \"explanation\": 한 문장 해설}\n"
