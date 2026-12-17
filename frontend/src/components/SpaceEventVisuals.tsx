@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { Html, Trail } from '@react-three/drei';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useAppStore } from '../store/appStore';
 import type { SpaceEvent } from '../utils/spaceEvents';
@@ -40,22 +40,30 @@ const Comet = ({ event }: { event: SpaceEvent }) => {
   );
 };
 
-/** Short streaks falling through the system again and again. */
+/** Short streaks falling through the system again and again.
+ *  Each starts above the top edge of the main view and ends below the bottom one, so none
+ *  stops in mid-screen. Its trail starts afresh every pass (the key), or the jump back up
+ *  would draw a line across the screen. */
 const Meteor = ({ seed }: { seed: number }) => {
   const ref = useRef<THREE.Group>(null);
+  const [pass, setPass] = useState(0);
   const path = useMemo(() => {
-    const x = -30 + ((seed * 37) % 60);
+    const x = -34 + ((seed * 37) % 60);
     const z = -25 + ((seed * 53) % 35);
-    return { start: new THREE.Vector3(x, 18, z), end: new THREE.Vector3(x + 10, -6, z + 6), period: 2.6 + (seed % 5) * 0.45, offset: seed * 0.7 };
+    // Checked against the main camera (0, 15, 30), fov 45: every start is just above the view, every end below it.
+    return { start: new THREE.Vector3(x, 16, z), end: new THREE.Vector3(x + 14, -36, z + 12), period: 3.2 + (seed % 5) * 0.5, offset: seed * 0.7 };
   }, [seed]);
   useFrame(({ clock }) => {
     if (!ref.current) return;
-    const t = ((clock.elapsedTime + path.offset) % path.period) / path.period;
+    const elapsed = clock.elapsedTime + path.offset;
+    const t = (elapsed % path.period) / path.period;
     ref.current.position.lerpVectors(path.start, path.end, t);
+    const current = Math.floor(elapsed / path.period);
+    if (current !== pass) setPass(current);
   });
   return (
-    <group ref={ref}>
-      <Trail width={1} length={5} color="#f2e3b6" attenuation={t => t * t}>
+    <group ref={ref} position={path.start}>
+      <Trail key={pass} width={1} length={5} color="#f2e3b6" attenuation={t => t * t}>
         <mesh>
           <sphereGeometry args={[0.08, 8, 8]} />
           <meshBasicMaterial color="#fff6dc" toneMapped={false} />
