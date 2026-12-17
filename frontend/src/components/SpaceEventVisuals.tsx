@@ -79,11 +79,11 @@ const MeteorShower = () => (
 );
 
 /** Scene pieces for the current space event. The eclipse itself is drawn on its planet. */
-export const SpaceEventVisuals = () => {
+export const SpaceEventVisuals = ({ sceneTime }: { sceneTime: { current: number } }) => {
   const activeEvent = useAppStore(s => s.activeEvent);
   if (!activeEvent) return null;
   if (activeEvent.kind === 'comet') return <Comet key={activeEvent.id} event={activeEvent} />;
   if (activeEvent.kind === 'meteor') return <MeteorShower />;
-  if (activeEvent.kind === 'blackhole') return <BlackHole key={activeEvent.id} event={activeEvent} />;
+  if (activeEvent.kind === 'blackhole') return <BlackHole key={activeEvent.id} event={activeEvent} sceneTime={sceneTime} />;
   return null;
 };

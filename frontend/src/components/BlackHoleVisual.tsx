@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Billboard, Html } from '@react-three/drei';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -8,7 +8,7 @@ import type { SpaceEvent } from '../utils/spaceEvents';
 const setCursor = (value: string) => { document.body.style.cursor = value; };
 
 /** Size of the square the black hole is drawn on, in world units. The shader works in -1..1. */
-const SIZE = 14;
+const SIZE = 8;
 const HALF = SIZE / 2;
 // Kept in step with the shader: shadow radius, disc edges and how far the disc is tipped toward us.
 const RS = 0.15;
@@ -113,7 +113,7 @@ const spiralPoint = (t: number, startAngle: number) => {
 const FALL_SECONDS = 9;
 
 /** One forgotten record drifting into the black hole again and again, with its title on it. */
-const FallingRecord = ({ title, index, count }: { title: string; index: number; count: number }) => {
+const FallingRecord = ({ title, index, count, source }: { title: string; index: number; count: number; source: THREE.Vector3 }) => {
   const group = useRef<THREE.Group>(null);
   const card = useRef<THREE.Mesh>(null);
   const label = useRef<HTMLDivElement>(null);
@@ -126,7 +126,13 @@ const FallingRecord = ({ title, index, count }: { title: string; index: number; 
     if (!group.current || !card.current || !material.current) return;
     const t = ((clock.elapsedTime + offset) % FALL_SECONDS) / FALL_SECONDS;
     const pos = spiralPoint(t, startAngle);
-    group.current.position.set(pos.x, pos.y, pos.z);
+    // Torn off the planet first, then caught by the disc.
+    const pull = THREE.MathUtils.smoothstep(t, 0, 0.3);
+    group.current.position.set(
+      THREE.MathUtils.lerp(source.x, pos.x, pull),
+      THREE.MathUtils.lerp(source.y, pos.y, pull),
+      THREE.MathUtils.lerp(source.z, pos.z, pull),
+    );
     // Stretched along its path and squeezed as it nears the middle, then gone.
     const near = Math.pow(t, 2.5);
     const shrink = 1 - 0.85 * near;
@@ -146,10 +152,10 @@ const FallingRecord = ({ title, index, count }: { title: string; index: number; 
   return (
     <group ref={group}>
       <mesh ref={card} raycast={() => null}>
-        <planeGeometry args={[0.8, 0.56]} />
+        <planeGeometry args={[0.44, 0.3]} />
         <meshBasicMaterial ref={material} color="#fff4e6" transparent toneMapped={false} depthWrite={false} />
       </mesh>
-      <Html center position={[0, 0.55, 0]} style={{ pointerEvents: 'none' }}>
+      <Html center position={[0, 0.32, 0]} style={{ pointerEvents: 'none' }}>
         <div ref={label} style={{ color: '#ffe6cf', fontSize: '12px', whiteSpace: 'nowrap', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: '0 0 6px #000, 0 0 2px #000' }}>{title}</div>
       </Html>
     </group>
@@ -181,45 +187,84 @@ const Dust = () => {
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[initial, 3]} />
       </bufferGeometry>
-      <pointsMaterial color="#ffc79a" size={0.09} transparent opacity={0.7} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      <pointsMaterial color="#ffc79a" size={0.05} transparent opacity={0.7} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </points>
   );
 };
 
-/** The black hole event: drawn facing the camera, with the forgotten records being pulled in.
- *  Clicking it takes the event. */
-export const BlackHole = ({ event }: { event: SpaceEvent }) => {
+const PLANET_GAP = 2.9;
+
+/** The black hole event: it opens right beside the planet that holds the most forgotten records,
+ *  follows it round its orbit and pulls those records off it. Clicking it takes the event. */
+export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: { current: number } }) => {
   const acceptEvent = useAppStore(s => s.acceptEvent);
   const records = useAppStore(s => s.knowledgeRecords);
-  const titles = useMemo(() => {
-    const byId = new Map(records.map(r => [r.id, r.title]));
-    const list = event.recordIds.map(id => byId.get(id)).filter((t): t is string => Boolean(t));
-    return list.length > 0 ? list.slice(0, 6) : ['기록'];
-  }, [records, event.recordIds]);
+  const planets = useAppStore(s => s.planets);
+  const { camera } = useThree();
+  const holder = useRef<THREE.Group>(null);
   const shader = useRef<THREE.ShaderMaterial>(null);
   const uniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
-  useFrame(({ clock }) => { if (shader.current) shader.current.uniforms.uTime.value = clock.elapsedTime; });
+  /** The victim planet as seen from the black hole, in the black hole's camera-facing frame. */
+  const source = useMemo(() => new THREE.Vector3(-HALF * 0.6, 0, 0), []);
+  const scratch = useMemo(() => ({ planet: new THREE.Vector3(), right: new THREE.Vector3(), back: new THREE.Vector3(), q: new THREE.Quaternion() }), []);
+
+  const { titles, planet } = useMemo(() => {
+    const byId = new Map(records.map(r => [r.id, r]));
+    const picked = event.recordIds.map(id => byId.get(id)).filter((r): r is NonNullable<typeof r> => Boolean(r));
+    const count = new Map<string, number>();
+    for (const r of picked) {
+      const owner = planets.find(p => p.moons.some(m => m.id === r.moonId));
+      if (owner) count.set(owner.id, (count.get(owner.id) ?? 0) + 1);
+    }
+    const best = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return {
+      titles: picked.length > 0 ? picked.slice(0, 6).map(r => r.title) : ['기록'],
+      planet: planets.find(p => p.id === best) ?? planets[0] ?? null,
+    };
+  }, [records, planets, event.recordIds]);
+
+  useFrame(({ clock }) => {
+    if (shader.current) shader.current.uniforms.uTime.value = clock.elapsedTime;
+    if (!holder.current) return;
+    const { planet: at, right, back, q } = scratch;
+    if (planet) {
+      const angle = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
+      at.set(Math.cos(angle) * planet.orbitRadius, 0, -Math.sin(angle) * planet.orbitRadius);
+    } else {
+      at.set(-16, 2, -20);
+    }
+    // Beside the planet on screen, on the side away from the sun, and a little behind it so the planet stays in front.
+    right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    const side = at.dot(right) < 0 ? -1 : 1;
+    back.subVectors(at, camera.position).normalize();
+    holder.current.position.copy(at).addScaledVector(right, side * PLANET_GAP).addScaledVector(back, 1.2);
+    holder.current.position.y += 0.3;
+    source.subVectors(at, holder.current.position).applyQuaternion(q.copy(camera.quaternion).invert());
+  });
+
   return (
-    <Billboard position={[-22, 3, -26]}>
-      <mesh raycast={() => null}>
-        <planeGeometry args={[SIZE, SIZE]} />
-        <shaderMaterial
-          ref={shader} vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms}
-          transparent depthWrite={false} toneMapped={false}
-          blending={THREE.CustomBlending} blendSrc={THREE.OneFactor} blendDst={THREE.OneMinusSrcAlphaFactor}
-        />
-      </mesh>
-      <Dust />
-      {titles.map((title, i) => <FallingRecord key={`${i}-${title}`} title={title} index={i} count={titles.length} />)}
-      <mesh
-        onClick={e => { e.stopPropagation(); setCursor(''); acceptEvent(); }}
-        onPointerOver={() => setCursor('pointer')}
-        onPointerOut={() => setCursor('')}
-      >
-        <circleGeometry args={[RS * HALF * 2.2, 32]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-      <Html position={[0, RS * HALF + 2.4, 0]} center style={{ color: '#f0d2bc', fontSize: '16px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>블랙홀</Html>
-    </Billboard>
+    <group ref={holder}>
+      <Billboard>
+        <mesh raycast={() => null}>
+          <planeGeometry args={[SIZE, SIZE]} />
+          <shaderMaterial
+            ref={shader} vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms}
+            transparent depthWrite={false} toneMapped={false}
+            blending={THREE.CustomBlending} blendSrc={THREE.OneFactor} blendDst={THREE.OneMinusSrcAlphaFactor}
+          />
+        </mesh>
+        <Dust />
+        {titles.map((title, i) => <FallingRecord key={`${i}-${title}`} title={title} index={i} count={titles.length} source={source} />)}
+        <mesh
+          onClick={e => { e.stopPropagation(); setCursor(''); acceptEvent(); }}
+          onPointerOver={() => setCursor('pointer')}
+          onPointerOut={() => setCursor('')}
+        >
+          <circleGeometry args={[RS * HALF * 3, 32]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+        <Html position={[0, RS * HALF + 1.2, 0]} center style={{ color: '#f0d2bc', fontSize: '15px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>블랙홀</Html>
+      </Billboard>
+    </group>
   );
 };

@@ -337,7 +337,7 @@ const SceneContent = () => {
         <Html position={[0, 3.5, 0]} center style={{ color: 'white', fontSize: '23px', whiteSpace: 'nowrap', pointerEvents: 'none' }}>{username}</Html>
         
         {planets.map(p => <PlanetMesh key={p.id} planet={p} sceneTime={sceneTime} />)}
-        {!selectedPlanetId && <SpaceEventVisuals />}
+        {!selectedPlanetId && <SpaceEventVisuals sceneTime={sceneTime} />}
 
     </>
   );
