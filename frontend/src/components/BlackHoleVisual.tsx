@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { Billboard, Html } from '@react-three/drei';
+import { Billboard, Html, useFBO } from '@react-three/drei';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useAppStore } from '../store/appStore';
@@ -8,7 +8,7 @@ import type { SpaceEvent } from '../utils/spaceEvents';
 const setCursor = (value: string) => { document.body.style.cursor = value; };
 
 /** Size of the square the black hole is drawn on, in world units. The shader works in -1..1. */
-const SIZE = 8;
+const SIZE = 12;
 const HALF = SIZE / 2;
 // Kept in step with the shader: shadow radius, disc edges and how far the disc is tipped toward us.
 const RS = 0.15;
@@ -29,6 +29,11 @@ const vertexShader = /* glsl */ `
  *  brighter and whiter. Output is premultiplied, so the dark halo also dims the stars behind it. */
 const fragmentShader = /* glsl */ `
   uniform float uTime;
+  uniform sampler2D uScene;
+  uniform vec2 uCenter;
+  uniform float uShadowPx;
+  uniform vec2 uResolution;
+  uniform float uExposure;
   varying vec2 vP;
   const float RS = ${RS.toFixed(3)};
   const float RIN = ${RIN.toFixed(3)};
@@ -46,6 +51,15 @@ const fragmentShader = /* glsl */ `
     float v = 0.0, a = 0.5;
     for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
     return v;
+  }
+
+  // The scene behind is captured before tone mapping, so it gets the same ACES curve and sRGB step here.
+  vec3 rrtOdt(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+  vec3 toScreen(vec3 c) {
+    const mat3 inM = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+    const mat3 outM = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+    c = clamp(outM * rrtOdt(inM * (c * uExposure / 0.6)), 0.0, 1.0);
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   }
 
   vec3 disc(float rad, float dx, float dz) {
@@ -90,12 +104,20 @@ const fragmentShader = /* glsl */ `
 
     col += exp(-r * 5.0) * (1.0 - shadow) * vec3(1.0, 0.55, 0.25) * 0.12;
     col = col / (1.0 + col * 0.35);
+    float a = clamp(max(shadow, max(col.r, max(col.g, col.b))), 0.0, 1.0);
 
-    float alpha = max(0.92 * (1.0 - smoothstep(RS, 0.55, r)), max(col.r, max(col.g, col.b)));
-    alpha = clamp(max(alpha, shadow), 0.0, 1.0);
-    // Fade out well before the square's edge.
-    float edge = 1.0 - smoothstep(0.85, 1.0, r);
-    gl_FragColor = vec4(col * edge, alpha * edge);
+    // Gravitational lensing: light from behind is bent round the hole, so stars and the planet
+    // next to it smear into arcs, with a mirrored image just outside the shadow.
+    vec2 d = gl_FragCoord.xy - uCenter;
+    float rp = max(length(d), 1.0);
+    float einstein = uShadowPx * 2.0;
+    float lens = 1.0 - smoothstep(0.5, 0.95, r);
+    vec2 bent = uCenter + d * (1.0 - einstein * einstein / (rp * rp));
+    vec2 src = clamp(mix(gl_FragCoord.xy, bent, lens), vec2(0.5), uResolution - 0.5);
+    vec3 behind = toScreen(texture2D(uScene, src / uResolution).rgb);
+    // A little dimmer close in, where the bent light is spread thin.
+    behind *= 0.55 + 0.45 * smoothstep(RS, 0.45, r);
+    gl_FragColor = vec4(col + (1.0 - a) * lens * behind, 1.0 - (1.0 - a) * (1.0 - lens));
   }
 `;
 
@@ -152,7 +174,7 @@ const FallingRecord = ({ title, index, count, source }: { title: string; index: 
   return (
     <group ref={group}>
       <mesh ref={card} raycast={() => null}>
-        <planeGeometry args={[0.44, 0.3]} />
+        <planeGeometry args={[0.5, 0.34]} />
         <meshBasicMaterial ref={material} color="#fff4e6" transparent toneMapped={false} depthWrite={false} />
       </mesh>
       <Html center position={[0, 0.32, 0]} style={{ pointerEvents: 'none' }}>
@@ -192,7 +214,7 @@ const Dust = () => {
   );
 };
 
-const PLANET_GAP = 2.9;
+const PLANET_GAP = 3.2;
 
 /** The black hole event: it opens right beside the planet that holds the most forgotten records,
  *  follows it round its orbit and pulls those records off it. Clicking it takes the event. */
@@ -203,10 +225,14 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
   const { camera } = useThree();
   const holder = useRef<THREE.Group>(null);
   const shader = useRef<THREE.ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const fbo = useFBO();
+  const uniforms = useMemo(() => ({
+    uTime: { value: 0 }, uScene: { value: null as THREE.Texture | null }, uCenter: { value: new THREE.Vector2() },
+    uShadowPx: { value: 1 }, uResolution: { value: new THREE.Vector2(1, 1) }, uExposure: { value: 1 },
+  }), []);
   /** The victim planet as seen from the black hole, in the black hole's camera-facing frame. */
   const source = useMemo(() => new THREE.Vector3(-HALF * 0.6, 0, 0), []);
-  const scratch = useMemo(() => ({ planet: new THREE.Vector3(), right: new THREE.Vector3(), back: new THREE.Vector3(), q: new THREE.Quaternion() }), []);
+  const scratch = useMemo(() => ({ planet: new THREE.Vector3(), right: new THREE.Vector3(), back: new THREE.Vector3(), q: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3() }), []);
 
   const { titles, planet } = useMemo(() => {
     const byId = new Map(records.map(r => [r.id, r]));
@@ -223,9 +249,10 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
     };
   }, [records, planets, event.recordIds]);
 
-  useFrame(({ clock }) => {
-    if (shader.current) shader.current.uniforms.uTime.value = clock.elapsedTime;
-    if (!holder.current) return;
+  useFrame(({ clock, gl, scene }) => {
+    if (!holder.current || !shader.current) return;
+    const u = shader.current.uniforms;
+    u.uTime.value = clock.elapsedTime;
     const { planet: at, right, back, q } = scratch;
     if (planet) {
       const angle = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
@@ -240,17 +267,36 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
     holder.current.position.copy(at).addScaledVector(right, side * PLANET_GAP).addScaledVector(back, 1.2);
     holder.current.position.y += 0.3;
     source.subVectors(at, holder.current.position).applyQuaternion(q.copy(camera.quaternion).invert());
+
+    // Where the hole sits on screen and how big its shadow is there, in drawing-buffer pixels.
+    gl.getDrawingBufferSize(u.uResolution.value);
+    const res = u.uResolution.value as THREE.Vector2;
+    const { a: center, b: edge } = scratch;
+    center.copy(holder.current.position).project(camera);
+    edge.copy(holder.current.position).addScaledVector(right, RS * HALF).project(camera);
+    u.uCenter.value.set((center.x + 1) * 0.5 * res.x, (center.y + 1) * 0.5 * res.y);
+    u.uShadowPx.value = Math.hypot((edge.x - center.x) * 0.5 * res.x, (edge.y - center.y) * 0.5 * res.y);
+    u.uExposure.value = gl.toneMappingExposure;
+
+    // Capture everything else (the hole hidden) for the lens to bend.
+    if (fbo.width !== res.x || fbo.height !== res.y) fbo.setSize(res.x, res.y);
+    holder.current.visible = false;
+    gl.setRenderTarget(fbo);
+    gl.render(scene, camera);
+    gl.setRenderTarget(null);
+    holder.current.visible = true;
+    u.uScene.value = fbo.texture;
   });
 
   return (
     <group ref={holder}>
       <Billboard>
-        <mesh raycast={() => null}>
+        <mesh raycast={() => null} renderOrder={-10}>
           <planeGeometry args={[SIZE, SIZE]} />
           <shaderMaterial
             ref={shader} vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms}
             transparent depthWrite={false} toneMapped={false}
-            blending={THREE.CustomBlending} blendSrc={THREE.OneFactor} blendDst={THREE.OneMinusSrcAlphaFactor}
+            blending={THREE.CustomBlending} blendSrc={THREE.OneFactor} blendDst={THREE.OneMinusSrcAlphaFactor} blendSrcAlpha={THREE.OneFactor} blendDstAlpha={THREE.OneMinusSrcAlphaFactor}
           />
         </mesh>
         <Dust />
