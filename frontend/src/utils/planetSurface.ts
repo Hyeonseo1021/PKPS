@@ -1,8 +1,12 @@
 // Procedural planet surfaces. Everything is derived from a seed (the planet id), so a
-// planet keeps the same look across launches, and from its difficulty colour, so the
-// colour still tells you how hard the subject is.
+// planet keeps the same look across launches.
+//
+// Each kind of world has its own natural colours (since 12/16: tinting whole surfaces with
+// the difficulty colour made every planet the same ball in another colour, and pink or
+// orange veins and craters looked like skin). The difficulty colour now only lights the
+// atmosphere, rings and orbit, so how hard a subject is still shows at a glance.
 
-export type PlanetKind = 'gas' | 'rocky' | 'terran' | 'ice';
+export type PlanetKind = 'gas' | 'terran' | 'desert' | 'ocean' | 'lava' | 'ice' | 'rocky';
 
 export interface SurfacePixels {
   width: number;
@@ -17,8 +21,12 @@ export interface PlanetLook {
   tilt: number;
   hasRings: boolean;
   hasClouds: boolean;
-  /** Atmosphere glow colour as #rrggbb, or null for airless bodies. */
+  /** Atmosphere glow colour as #rrggbb (the difficulty colour), or null for airless bodies. */
   atmosphere: string | null;
+  /** Size relative to the usual planet: gas giants are bigger. */
+  scale: number;
+  /** Glowing cracks (lava worlds): use generateGlow as an emissive map. */
+  glows: boolean;
 }
 
 export function hashString(text: string): number {
@@ -105,70 +113,88 @@ export function hexToHsl(hex: string): [number, number, number] {
   return [h / 6, s, l];
 }
 
-function hsl(h: number, s: number, l: number): RGB {
-  h = ((h % 1) + 1) % 1;
-  s = Math.min(1, Math.max(0, s));
-  l = Math.min(1, Math.max(0, l));
-  if (s === 0) return [l, l, l];
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const channel = (t: number) => {
-    t = ((t % 1) + 1) % 1;
-    if (t < 1 / 6) return p + (q - p) * 6 * t;
-    if (t < 1 / 2) return q;
-    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-    return p;
-  };
-  return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)];
-}
+const rgb = (hex: string): RGB => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
 
 const mix = (a: RGB, b: RGB, t: number): RGB => {
   t = Math.min(1, Math.max(0, t));
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 };
+const scaleRgb = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
-const toHex = (c: RGB) => '#' + c.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
+/** Several colour stops spread over 0..1. */
+const ramp = (stops: RGB[], t: number): RGB => {
+  t = Math.min(1, Math.max(0, t)) * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(t));
+  return mix(stops[i], stops[i + 1], t - i);
+};
 
-/** Which kind of world a seed makes, plus its tilt, rings and atmosphere. */
+// Natural palettes, darkest first. A seed picks one where a kind has several.
+const GAS_PALETTES: RGB[][] = [
+  ['#7a4e34', '#b5865c', '#dcc39c', '#efe4cf'].map(rgb), // banded, Jupiter-like
+  ['#9a7a45', '#c8a965', '#e3cf98', '#f3ead0'].map(rgb), // pale gold, Saturn-like
+  ['#1f3f9a', '#3a6ad0', '#78a2ee', '#c9dcff'].map(rgb), // deep blue, Neptune-like
+  ['#4f9aa8', '#7cc3cc', '#a9e0e2', '#dff6f5'].map(rgb), // soft cyan, Uranus-like
+  ['#6d4a7f', '#9a74a8', '#c8a9cf', '#eadff0'].map(rgb), // lilac haze
+];
+const ROCK_TONES: RGB[][] = [
+  ['#4a4744', '#6f6a65', '#9b958e', '#c4bdb4'].map(rgb), // grey
+  ['#4c4038', '#76665a', '#a2917f', '#c9b9a6'].map(rgb), // warm grey-brown
+  ['#3f4348', '#626870', '#8d949c', '#b8bec4'].map(rgb), // cool slate
+];
+const DESERT_TONES: RGB[][] = [
+  ['#6e2f1d', '#a84f2e', '#cf7a4a', '#e6a676'].map(rgb), // rust, Mars-like
+  ['#7a5a32', '#b48a52', '#d8b47a', '#efdcae'].map(rgb), // sand dunes
+];
+
+/** Which kind of world a seed makes, plus its tilt, size, rings and atmosphere. */
 export function planetLook(seed: string, color: string): PlanetLook {
   const random = seededRandom(hashString(seed) ^ 0x9e3779b9);
   const roll = random();
-  const kind: PlanetKind = roll < 0.35 ? 'gas' : roll < 0.6 ? 'terran' : roll < 0.82 ? 'rocky' : 'ice';
-  const [h, s] = hexToHsl(color);
-  const atmosphere =
-    kind === 'rocky' ? null :
-    kind === 'terran' ? toHex(hsl(h + 0.05, Math.max(0.5, s), 0.65)) :
-    kind === 'ice' ? toHex(hsl(h, 0.4, 0.8)) :
-    toHex(hsl(h, Math.max(0.4, s * 0.8), 0.6));
+  const kind: PlanetKind =
+    roll < 0.24 ? 'gas' : roll < 0.4 ? 'terran' : roll < 0.55 ? 'desert' : roll < 0.67 ? 'ocean'
+      : roll < 0.77 ? 'lava' : roll < 0.88 ? 'ice' : 'rocky';
+  const size = random();
   return {
     kind,
     tilt: (random() - 0.5) * (kind === 'gas' ? 0.9 : 0.7),
-    hasRings: kind === 'gas' ? random() < 0.6 : kind === 'ice' ? random() < 0.3 : false,
-    hasClouds: kind === 'terran',
-    atmosphere,
+    scale: kind === 'gas' ? 1.15 + size * 0.25 : 0.8 + size * 0.25,
+    hasRings: kind === 'gas' ? random() < 0.55 : kind === 'ice' ? random() < 0.25 : kind === 'rocky' ? random() < 0.12 : false,
+    hasClouds: kind === 'terran' || kind === 'ocean',
+    atmosphere: kind === 'rocky' ? null : color,
+    glows: kind === 'lava',
   };
 }
 
-/** Equirectangular surface texture; sampled on the sphere so there is no seam. */
+const pick = <T,>(list: T[], random: () => number) => list[Math.floor(random() * list.length) % list.length];
+
+/** Equirectangular surface texture; sampled on the sphere so there is no seam.
+ *  `color` is kept for callers; surfaces use their kind's own palette. */
 export function generateSurface(seed: string, color: string, kind: PlanetKind, width = 512, height = 256): SurfacePixels {
+  void color;
   const random = seededRandom(hashString(seed));
   const noise = new Noise3(random);
-  const [h, s] = hexToHsl(color);
   const data = new Uint8ClampedArray(width * height * 4);
 
-  // Crater centres for rocky/ice worlds, as unit vectors with a radius in radians.
-  const craters = kind === 'rocky' || kind === 'ice'
-    ? Array.from({ length: kind === 'rocky' ? 38 : 14 }, () => {
+  const gas = pick(GAS_PALETTES, random);
+  const rock = pick(ROCK_TONES, random);
+  const desert = pick(DESERT_TONES, random);
+  // A few soft craters on airless worlds: a slightly darker floor and a faint lit edge, no bright ring.
+  const craters = kind === 'rocky'
+    ? Array.from({ length: 9 }, () => {
         const z = random() * 2 - 1, a = random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
-        return { x: r * Math.cos(a), y: z, z: r * Math.sin(a), size: 0.03 + Math.pow(random(), 3) * 0.22 };
+        return { x: r * Math.cos(a), y: z, z: r * Math.sin(a), size: 0.05 + Math.pow(random(), 2) * 0.18 };
       })
     : [];
-  const stormLat = (random() - 0.5) * 0.9, stormLon = random() * Math.PI * 2;
-  const bandFrequency = 9 + random() * 10;
-  const seaLevel = -0.02 + random() * 0.08;
+  const stormLat = (random() - 0.5) * 0.8, stormLon = random() * Math.PI * 2;
+  const hasStorm = gas === GAS_PALETTES[0] || gas === GAS_PALETTES[2];
+  const bandFrequency = 7 + random() * 7;
+  const seaLevel = kind === 'ocean' ? 0.22 + random() * 0.06 : -0.02 + random() * 0.08;
 
   for (let j = 0; j < height; j++) {
     const lat = (0.5 - (j + 0.5) / height) * Math.PI;
@@ -179,53 +205,94 @@ export function generateSurface(seed: string, color: string, kind: PlanetKind, w
       let c: RGB;
 
       if (kind === 'gas') {
-        // Bands at two scales, bent by turbulence, so they read as cloud belts not stripes.
-        const warp = noise.fbm(x * 2.2, y * 2.2, z * 2.2, 5);
-        const yy = y + warp * 0.12;
-        const fine = noise.fbm(x * 6, y * 30, z * 6, 4);
-        const band = Math.sin(yy * bandFrequency) * 0.35 + Math.sin(yy * bandFrequency * 2.7 + 1.3) * 0.2
-          + noise.fbm(0, yy * 14, 0.5, 3) * 0.6 + 0.5;
-        const dark = hsl(h + 0.03, s * 0.5, 0.3);
-        const mid = hsl(h, s * 0.6, 0.5);
-        const light = hsl(h - 0.05, s * 0.3, 0.76);
-        c = band < 0.5 ? mix(dark, mid, band * 2) : mix(mid, light, (band - 0.5) * 2);
-        c = mix(c, band > 0.5 ? dark : light, Math.abs(fine) * 0.35);
-        // One large oval storm.
-        const dLat = (lat - stormLat) / 0.12, dLon = Math.atan2(Math.sin(lon - stormLon), Math.cos(lon - stormLon)) / 0.22;
-        const storm = 1 - smooth(0.6, 1, Math.sqrt(dLat * dLat + dLon * dLon));
-        c = mix(c, hsl(h + 0.03, Math.min(1, s * 1.1), 0.62), storm * 0.75);
-      } else if (kind === 'terran') {
-        const height_ = noise.fbm(x * 1.7, y * 1.7, z * 1.7, 6);
-        // Real-looking blue oceans; the land carries the planet's colour, muted toward earth tones.
-        const ocean = mix(hsl(0.6, 0.7, 0.1), hsl(0.57, 0.6, 0.3), smooth(-0.5, seaLevel, height_));
-        const earth = mix(hsl(0.09, 0.35, 0.3), hsl(h, s * 0.55, 0.35), 0.55);
-        const highland = mix(hsl(0.08, 0.2, 0.55), hsl(h, s * 0.3, 0.6), 0.4);
-        const land = mix(earth, highland, smooth(seaLevel + 0.05, 0.45, height_) + noise.fbm(x * 8, y * 8, z * 8, 3) * 0.3);
-        const coast = smooth(seaLevel - 0.01, seaLevel + 0.015, height_);
-        c = mix(ocean, land, coast);
-        const ice = smooth(0.78, 0.9, Math.abs(y) + noise.fbm(x * 4, y * 4, z * 4, 3) * 0.12);
-        c = mix(c, [0.93, 0.96, 1], ice);
+        // Soft belts with a little turbulence: clouds, not marble.
+        const warp = noise.fbm(x * 1.8, y * 1.8, z * 1.8, 4);
+        const yy = y + warp * 0.07;
+        const band = Math.sin(yy * bandFrequency) * 0.3 + Math.sin(yy * bandFrequency * 2.3 + 1.1) * 0.15
+          + noise.fbm(0.3, yy * 9, 0.7, 3) * 0.45 + 0.5;
+        c = ramp(gas, band);
+        c = mix(c, ramp(gas, band + 0.15), Math.abs(noise.fbm(x * 5, y * 22, z * 5, 3)) * 0.4);
+        if (hasStorm) {
+          const dLat = (lat - stormLat) / 0.1, dLon = Math.atan2(Math.sin(lon - stormLon), Math.cos(lon - stormLon)) / 0.2;
+          const storm = 1 - smooth(0.55, 1, Math.sqrt(dLat * dLat + dLon * dLon));
+          c = mix(c, gas === GAS_PALETTES[2] ? scaleRgb(gas[0], 0.7) : rgb('#b0583a'), storm * 0.7);
+        }
+      } else if (kind === 'terran' || kind === 'ocean') {
+        const h = noise.fbm(x * 1.7, y * 1.7, z * 1.7, 6);
+        const deep = rgb(kind === 'ocean' ? '#0b2a5c' : '#0d2f5e'), shallow = rgb(kind === 'ocean' ? '#2f9fb0' : '#2a6fa8');
+        const water = mix(deep, shallow, smooth(seaLevel - 0.35, seaLevel, h));
+        const lowland = mix(rgb('#3f6f34'), rgb('#7d8f45'), smooth(-0.2, 0.4, noise.fbm(x * 3, y * 3, z * 3, 3)));
+        const dry = rgb('#b89a64'), mountain = rgb('#8a7c6c');
+        let land = mix(lowland, dry, smooth(0.15, 0.45, noise.fbm(x * 2.2 + 5, y * 2.2, z * 2.2, 3)) * (1 - Math.abs(y)));
+        land = mix(land, mountain, smooth(seaLevel + 0.2, seaLevel + 0.45, h));
+        const beach = kind === 'ocean' ? mix(rgb('#b9ad84'), land, smooth(seaLevel + 0.004, seaLevel + 0.02, h)) : land;
+        c = mix(water, beach, smooth(seaLevel - 0.005, seaLevel + 0.012, h));
+        const ice = smooth(0.82, 0.92, Math.abs(y) + noise.fbm(x * 4, y * 4, z * 4, 3) * 0.1);
+        c = mix(c, rgb('#eef4fa'), ice);
+      } else if (kind === 'desert') {
+        const base = noise.fbm(x * 2.2, y * 2.2, z * 2.2, 6) * 0.6 + 0.5;
+        const dunes = Math.sin((x * 9 + noise.fbm(x * 3, y * 3, z * 3, 3) * 4) * 2.2) * 0.5 + 0.5;
+        c = ramp(desert, base * 0.85 + dunes * 0.15);
+        // A few faint canyons; dark patches instead of a web of lines.
+        const canyon = 1 - Math.abs(noise.fbm(x * 1.6 + 9, y * 1.6, z * 1.6, 3));
+        c = mix(c, scaleRgb(desert[0], 0.85), smooth(0.97, 0.995, canyon) * 0.35);
+        c = mix(c, scaleRgb(desert[1], 0.8), smooth(0.15, 0.5, noise.fbm(x * 1.3 + 3, y * 1.3, z * 1.3, 4)) * 0.5);
+        c = mix(c, rgb('#f2ede4'), smooth(0.9, 0.96, Math.abs(y) + noise.fbm(x * 5, y * 5, z * 5, 2) * 0.05));
+      } else if (kind === 'lava') {
+        const base = noise.fbm(x * 2.5, y * 2.5, z * 2.5, 5) * 0.6 + 0.5;
+        c = mix(rgb('#1a1514'), rgb('#3d302b'), base);
+        const crack = lavaCrack(noise, x, y, z);
+        c = mix(c, rgb('#d9561c'), crack);
+        c = mix(c, rgb('#ffc266'), crack * crack * 0.5);
       } else if (kind === 'ice') {
-        const base = noise.fbm(x * 2, y * 2, z * 2, 5);
-        const ridges = 1 - Math.abs(noise.fbm(x * 3.5, y * 3.5, z * 3.5, 3));
-        c = mix(hsl(h, s * 0.3, 0.62), hsl(h, s * 0.12, 0.9), base * 0.6 + 0.5);
-        c = mix(c, hsl(h + 0.02, s * 0.5, 0.48), smooth(0.93, 0.985, ridges) * 0.55);
+        const base = noise.fbm(x * 2, y * 2, z * 2, 5) * 0.6 + 0.5;
+        c = mix(rgb('#b8d0e4'), rgb('#f1f6fb'), base);
+        // Faint wide streaks, a shade bluer: frost, not veins.
+        const streak = 1 - Math.abs(noise.fbm(x * 2.6, y * 2.6, z * 2.6, 3));
+        c = mix(c, rgb('#9dbdd8'), smooth(0.86, 0.98, streak) * 0.35);
       } else {
         const base = noise.fbm(x * 2.5, y * 2.5, z * 2.5, 6);
-        const detail = noise.fbm(x * 12, y * 12, z * 12, 3);
-        c = mix(hsl(h, s * 0.3, 0.2), hsl(h + 0.03, s * 0.25, 0.58), base * 0.6 + 0.5 + detail * 0.15);
+        const detail = noise.fbm(x * 10, y * 10, z * 10, 3);
+        c = ramp(rock, base * 0.6 + 0.5 + detail * 0.12);
       }
 
       for (const crater of craters) {
         const dot = x * crater.x + y * crater.y + z * crater.z;
-        if (dot < Math.cos(crater.size * 1.3)) continue;
+        if (dot < Math.cos(crater.size * 1.25)) continue;
         const d = Math.acos(Math.min(1, dot)) / crater.size;
-        const floor = 1 - smooth(0.75, 1, d);
-        const rim = Math.max(0, 1 - Math.abs(d - 1) / 0.25);
-        c = mix(c, [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55], floor * 0.7);
-        c = mix(c, [Math.min(1, c[0] * 1.5), Math.min(1, c[1] * 1.5), Math.min(1, c[2] * 1.5)], rim * 0.6);
+        c = mix(c, scaleRgb(c, 0.8), (1 - smooth(0.6, 1, d)) * 0.6);
+        c = mix(c, scaleRgb(c, 1.12), Math.max(0, 1 - Math.abs(d - 1.02) / 0.18) * 0.35);
       }
 
+      const k = (j * width + i) * 4;
+      data[k] = Math.min(1, c[0]) * 255;
+      data[k + 1] = Math.min(1, c[1]) * 255;
+      data[k + 2] = Math.min(1, c[2]) * 255;
+      data[k + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+/** How much a point of a lava world is a glowing crack, 0..1. */
+function lavaCrack(noise: Noise3, x: number, y: number, z: number): number {
+  // Thin rivers of light between dark plates; a wider threshold read as leopard spots.
+  const ridge = 1 - Math.abs(noise.fbm(x * 2.2, y * 2.2, z * 2.2, 5));
+  return smooth(0.955, 0.993, ridge);
+}
+
+/** Emissive map for lava worlds: only the cracks light up. */
+export function generateGlow(seed: string, width = 512, height = 256): SurfacePixels {
+  const random = seededRandom(hashString(seed));
+  const noise = new Noise3(random); // the same noise as generateSurface, so the cracks line up
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let j = 0; j < height; j++) {
+    const lat = (0.5 - (j + 0.5) / height) * Math.PI;
+    const cosLat = Math.cos(lat), y = Math.sin(lat);
+    for (let i = 0; i < width; i++) {
+      const lon = ((i + 0.5) / width) * Math.PI * 2;
+      const crack = lavaCrack(noise, cosLat * Math.cos(lon), y, cosLat * Math.sin(lon));
+      const c = mix([0, 0, 0], [0.85, 0.36, 0.1], crack);
       const k = (j * width + i) * 4;
       data[k] = c[0] * 255;
       data[k + 1] = c[1] * 255;
@@ -236,8 +303,8 @@ export function generateSurface(seed: string, color: string, kind: PlanetKind, w
   return { width, height, data };
 }
 
-/** Wispy cloud layer (white with alpha) for terran worlds. */
-export function generateClouds(seed: string, width = 512, height = 256): SurfacePixels {
+/** Wispy cloud layer (white with alpha) for terran and ocean worlds. */
+export function generateClouds(seed: string, width = 512, height = 256, cover = 0.45): SurfacePixels {
   const noise = new Noise3(seededRandom(hashString(seed) ^ 0x51ed270b));
   const data = new Uint8ClampedArray(width * height * 4);
   for (let j = 0; j < height; j++) {
@@ -250,25 +317,27 @@ export function generateClouds(seed: string, width = 512, height = 256): Surface
       const n = noise.fbm(x * 2.5 + warp, y * 5, z * 2.5 + warp, 6);
       const k = (j * width + i) * 4;
       data[k] = data[k + 1] = data[k + 2] = 255;
-      data[k + 3] = smooth(0.08, 0.45, n) * 200;
+      data[k + 3] = smooth(0.08 + (0.45 - cover) * 0.6, cover, n) * 190;
     }
   }
   return { width, height, data };
 }
 
-/** Radial ring bands: one row, u goes from the inner edge to the outer edge. */
+/** Radial ring bands: one row, u goes from the inner edge to the outer edge.
+ *  Natural ice-and-dust tones with a touch of the difficulty colour. */
 export function generateRings(seed: string, color: string, width = 256): SurfacePixels {
   const random = seededRandom(hashString(seed) ^ 0x2545f491);
-  const [h, s] = hexToHsl(color);
+  const tint = rgb(color);
   const data = new Uint8ClampedArray(width * 4);
   const gaps = Array.from({ length: 3 }, () => ({ at: 0.2 + random() * 0.7, width: 0.01 + random() * 0.04 }));
   let phase = random() * 100;
   for (let i = 0; i < width; i++) {
     const u = i / (width - 1);
     phase += 0.35 + random() * 0.4;
-    let alpha = (0.35 + 0.45 * (Math.sin(phase) * 0.5 + 0.5)) * smooth(0, 0.08, u) * (1 - smooth(0.9, 1, u));
+    let alpha = (0.3 + 0.45 * (Math.sin(phase) * 0.5 + 0.5)) * smooth(0, 0.08, u) * (1 - smooth(0.9, 1, u));
     for (const gap of gaps) alpha *= smooth(0, 1, Math.abs(u - gap.at) / gap.width);
-    const c = hsl(h, s * 0.35, 0.55 + 0.25 * Math.sin(phase * 0.37));
+    const dust = mix(rgb('#b9a98f'), rgb('#ece4d4'), Math.sin(phase * 0.37) * 0.5 + 0.5);
+    const c = mix(dust, tint, 0.3);
     data[i * 4] = c[0] * 255;
     data[i * 4 + 1] = c[1] * 255;
     data[i * 4 + 2] = c[2] * 255;

@@ -2,7 +2,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls, Stars, Ring, Html } from '@react-three/drei';
 import { getDifficultyColor, useAppStore, type Planet, type Moon } from '../store/appStore';
 import { useEffect, useMemo, useRef } from 'react';
-import { generateClouds, generateRings, generateSunSurface, generateSurface, planetLook, type SurfacePixels } from '../utils/planetSurface';
+import { generateClouds, generateGlow, generateRings, generateSunSurface, generateSurface, planetLook, type SurfacePixels } from '../utils/planetSurface';
 import * as THREE from 'three';
 import { SpaceEventVisuals } from './SpaceEventVisuals';
 
@@ -112,7 +112,7 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
   const setSelectedMoonId = useAppStore(s => s.setSelectedMoonId);
   // Colour follows difficulty and the current palette, not the colour stored when the moon was created.
   const moonColor = getDifficultyColor(moon.difficulty);
-  // Moons are airless: cratered rock, or ice for the occasional icy one.
+  // Moons are airless: grey rock, or ice for the occasional icy one. The orbit carries the difficulty colour.
   const surface = useMemo(() => {
     const kind = planetLook(moon.id, moonColor).kind === 'ice' ? 'ice' : 'rocky';
     return textureFrom(generateSurface(moon.id, moonColor, kind, 256, 128));
@@ -127,7 +127,7 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
   return (
     <group ref={ref}>
       <Ring args={[moon.orbitRadius - 0.01, moon.orbitRadius + 0.01, 128]} rotation={[-Math.PI / 2, 0, 0]}>
-        <meshBasicMaterial color={moonColor} opacity={0.15} transparent side={THREE.DoubleSide} />
+        <meshBasicMaterial color={moonColor} opacity={0.3} transparent side={THREE.DoubleSide} />
       </Ring>
       <group position={[moon.orbitRadius, 0, 0]}>
         <mesh
@@ -158,15 +158,17 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
 
   const look = useMemo(() => planetLook(planet.id, planetColor), [planet.id, planetColor]);
   const surface = useMemo(() => textureFrom(generateSurface(planet.id, planetColor, look.kind)), [planet.id, planetColor, look.kind]);
-  const clouds = useMemo(() => (look.hasClouds ? textureFrom(generateClouds(planet.id)) : null), [planet.id, look.hasClouds]);
+  const clouds = useMemo(() => (look.hasClouds ? textureFrom(generateClouds(planet.id, 512, 256, look.kind === 'ocean' ? 0.5 : 0.45)) : null), [planet.id, look.hasClouds, look.kind]);
+  const glow = useMemo(() => (look.glows ? textureFrom(generateGlow(planet.id)) : null), [planet.id, look.glows]);
   const rings = useMemo(() => (look.hasRings ? textureFrom(generateRings(planet.id, planetColor), THREE.ClampToEdgeWrapping) : null), [planet.id, planetColor, look.hasRings]);
   const ringGeometry = useMemo(() => (look.hasRings ? radialRingGeometry(PLANET_RADIUS * 1.35, PLANET_RADIUS * 2.3) : null), [look.hasRings]);
   useEffect(() => () => {
     surface.dispose();
     clouds?.dispose();
+    glow?.dispose();
     rings?.dispose();
     ringGeometry?.dispose();
-  }, [surface, clouds, rings, ringGeometry]);
+  }, [surface, clouds, glow, rings, ringGeometry]);
 
   useFrame((_, delta) => {
     if (ref.current) ref.current.rotation.y = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
@@ -177,11 +179,12 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
   return (
     <group ref={ref}>
       <Ring args={[planet.orbitRadius - 0.02, planet.orbitRadius + 0.02, 256]} rotation={[-Math.PI / 2, 0, 0]}>
-        <meshBasicMaterial color={planetColor} opacity={0.1} transparent side={THREE.DoubleSide} />
+        {/* The surface keeps its own colours; the orbit and the glow carry the difficulty colour. */}
+        <meshBasicMaterial color={planetColor} opacity={0.22} transparent side={THREE.DoubleSide} />
       </Ring>
       <group position={[planet.orbitRadius, 0, 0]}>
-        {/* Axial tilt: surface, clouds and rings share it. */}
-        <group rotation={[0, 0, look.tilt]}>
+        {/* Axial tilt and size: surface, clouds and rings share them. */}
+        <group rotation={[0, 0, look.tilt]} scale={look.scale}>
           <mesh
             ref={surfaceRef}
             onClick={(e) => {
@@ -195,7 +198,14 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
             }}
           >
             <sphereGeometry args={[PLANET_RADIUS, 96, 96]} />
-            <meshStandardMaterial map={surface} roughness={look.kind === 'gas' ? 0.75 : 0.9} metalness={0} />
+            <meshStandardMaterial
+              map={surface}
+              roughness={look.kind === 'gas' ? 0.75 : look.kind === 'ocean' ? 0.6 : 0.9}
+              metalness={0}
+              emissiveMap={glow ?? undefined}
+              emissive={glow ? '#ffffff' : '#000000'}
+              emissiveIntensity={glow ? 1.4 : 0}
+            />
           </mesh>
           {clouds && (
             <mesh ref={cloudRef} scale={1.015} raycast={() => null}>
@@ -220,7 +230,7 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
             </mesh>
           )}
         </group>
-        <Html position={[0, 1.6, 0]} center style={{ color: 'white', fontSize: '19px', fontWeight: 500, whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>{planet.name}</Html>
+        <Html position={[0, 1.6 * Math.max(1, look.scale), 0]} center style={{ color: 'white', fontSize: '19px', fontWeight: 500, whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>{planet.name}</Html>
         {planet.moons.map(moon => <MoonMesh key={moon.id} moon={moon} sceneTime={sceneTime} />)}
       </group>
     </group>
