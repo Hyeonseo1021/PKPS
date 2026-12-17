@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-const WIDTH = 800;
-const HEIGHT = 500;
+// Drawn at twice the old pad's size so it stays sharp when shown large.
+const WIDTH = 1600;
+const HEIGHT = 1000;
 const UNDO_LIMIT = 30;
-const SIZES = [{ label: '가늘게', pen: 2, eraser: 12 }, { label: '보통', pen: 4, eraser: 26 }, { label: '굵게', pen: 8, eraser: 50 }];
+const SIZES = [{ label: '가늘게', pen: 4, eraser: 24 }, { label: '보통', pen: 8, eraser: 52 }, { label: '굵게', pen: 16, eraser: 100 }];
 const themeColor = (name: string, fallback: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
@@ -109,11 +110,11 @@ export const DrawingPad = ({ onInsert, onCancel }: { onInsert: (dataUrl: string)
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md">
-      <div className="flex max-w-[95vw] flex-col rounded-2xl border border-white/10 bg-panel p-6 shadow-2xl">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="flex max-w-[97vw] flex-col rounded-2xl border border-white/10 bg-panel p-5 shadow-2xl">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <h3 className="note-serif mr-3 text-xl text-white">손그림</h3>
-          <button onClick={() => setTool('pen')} className={chip(tool === 'pen')}>✏️ 펜</button>
-          <button onClick={() => setTool('eraser')} className={chip(tool === 'eraser')} title="E 키로도 바꿀 수 있어요">🧽 지우개</button>
+          <button onClick={() => setTool('pen')} className={chip(tool === 'pen')}>펜</button>
+          <button onClick={() => setTool('eraser')} className={chip(tool === 'eraser')} title="E 키로도 바꿀 수 있어요">지우개</button>
           <span className="mx-1 h-5 w-px bg-white/15" />
           {SIZES.map((s, i) => <button key={s.label} onClick={() => setSize(i)} className={chip(size === i)}>{s.label}</button>)}
           <span className="mx-1 h-5 w-px bg-white/15" />
@@ -138,10 +139,11 @@ export const DrawingPad = ({ onInsert, onCancel }: { onInsert: (dataUrl: string)
           onPointerMove={move}
           onPointerUp={end}
           onPointerCancel={end}
-          className={`w-[800px] max-w-full touch-none rounded-xl border border-white/10 bg-base ${tool === 'eraser' ? 'cursor-cell' : 'cursor-crosshair'}`}
-          style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
+          className={`touch-none rounded-xl border border-white/10 bg-base ${tool === 'eraser' ? 'cursor-cell' : 'cursor-crosshair'}`}
+          // As big as the window allows, leaving room for the tool bar and buttons.
+          style={{ aspectRatio: `${WIDTH} / ${HEIGHT}`, width: `min(94vw, calc((100vh - 190px) * ${WIDTH / HEIGHT}))` }}
         />
-        <div className="mt-6 flex w-full justify-end gap-4">
+        <div className="mt-4 flex w-full justify-end gap-4">
           <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-white/70 transition-colors hover:text-white">취소</button>
           <button onClick={insert} className="rounded-lg bg-hologram-cyan px-5 py-2 text-sm font-medium text-black transition-colors hover:bg-white">
             기록에 넣기
