@@ -20,7 +20,8 @@ export function pickVoice<T extends VoiceLike>(voices: readonly T[], speechTag: 
 }
 
 /** Speaks text with the OS voices, lowered a little so it sounds like the alien. */
-export function useAlienVoice(speechTag: string) {
+/** Speech in a study language. The alien speaks low (pitch 0.7); pronunciation practice uses `{ pitch: 1 }`. */
+export function useAlienVoice(speechTag: string, { pitch = 0.7, rate = 0.95 }: { pitch?: number; rate?: number } = {}) {
   const [speaking, setSpeaking] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() =>
     typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis.getVoices() : []);
@@ -39,20 +40,20 @@ export function useAlienVoice(speechTag: string) {
 
   const voice = pickVoice(voices, speechTag);
 
-  const speak = useCallback((text: string) => {
+  const speak = useCallback((text: string, slow = false) => {
     if (!('speechSynthesis' in window) || !text.trim()) return;
     const synth = window.speechSynthesis;
     synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = speechTag;
     if (voice) utterance.voice = voice;
-    utterance.pitch = 0.7;
-    utterance.rate = 0.95;
+    utterance.pitch = pitch;
+    utterance.rate = slow ? rate * 0.7 : rate;
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
     synth.speak(utterance);
-  }, [speechTag, voice]);
+  }, [speechTag, voice, pitch, rate]);
 
   const stop = useCallback(() => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();

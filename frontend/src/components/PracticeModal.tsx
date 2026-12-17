@@ -6,6 +6,8 @@ import { boldPhrases, buildCloze, htmlToText, isClozeCorrect, type ClozeItem } f
 import { type SpaceEvent } from '../utils/spaceEvents';
 import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../utils/practice';
 import { KoreanMeaning } from './KoreanMeaning';
+import { ListenButton } from './ListenButton';
+import { DEFAULT_LANGUAGE, getStudyLanguage, needsKoreanMeaning } from '../utils/languages';
 
 
 // quick: no AI, starts at once (used by space events).
@@ -86,6 +88,14 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     }
   })();
   const planetIdOfRecord = (record: KnowledgeRecord) => planets.find(p => p.moons.some(m => m.id === record.moonId))?.id;
+  /** Voice tag for listening to an item, or null on Korean planets. */
+  const speechOf = (item: Item): string | null => {
+    const recordId = recordIdOf(item);
+    const planetId = item.kind === 'term' ? item.term.planetId
+      : recordId ? planets.find(p => p.moons.some(m => m.id === records.find(r => r.id === recordId)?.moonId))?.id : undefined;
+    const language = getStudyLanguage(planets.find(p => p.id === planetId)?.language);
+    return language.code === DEFAULT_LANGUAGE ? null : language.speechTag;
+  };
 
   const buildClozes = (list: KnowledgeRecord[], perRecord: number) => list.flatMap(record => {
     const planetId = planetIdOfRecord(record);
@@ -345,10 +355,10 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
         {phase === 'running' && current && (
           <div className="mx-auto w-full max-w-[56rem] px-10 pt-14 pb-20">
             {notice && <p className="mb-6 text-sm text-white/70">{notice}</p>}
-            {current.kind === 'term' && <TermCard key={current.key} term={current.term} onGrade={gradeTerm} />}
+            {current.kind === 'term' && <TermCard key={current.key} term={current.term} speech={speechOf(current)} onGrade={gradeTerm} />}
             {current.kind === 'recall' && <RecallCard key={current.key} record={current.record} onAnswer={answer} />}
-            {current.kind === 'cloze' && <ClozeCard key={current.key} cloze={current.cloze} title={current.title} onAnswer={answer} />}
-            {current.kind === 'quiz' && <QuizCard key={current.key} question={current.question} title={current.title} onAnswer={answer} />}
+            {current.kind === 'cloze' && <ClozeCard key={current.key} cloze={current.cloze} title={current.title} speech={speechOf(current)} onAnswer={answer} />}
+            {current.kind === 'quiz' && <QuizCard key={current.key} question={current.question} title={current.title} speech={speechOf(current)} onAnswer={answer} />}
           </div>
         )}
 
@@ -416,11 +426,12 @@ const Prompt = ({ label, children }: { label: string; children: React.ReactNode 
 const primary = 'rounded-xl bg-hologram-cyan px-6 py-3 text-sm font-medium text-black transition-colors hover:bg-white';
 const secondary = 'rounded-xl border border-white/15 px-5 py-3 text-sm text-white/90 transition-colors hover:bg-white/[0.06]';
 
-const TermCard = ({ term, onGrade }: { term: Term; onGrade: (grade: FlashGrade) => void }) => {
+const TermCard = ({ term, speech, onGrade }: { term: Term; speech: string | null; onGrade: (grade: FlashGrade) => void }) => {
   const [flipped, setFlipped] = useState(false);
   return (
     <div>
       <Prompt label="용어 카드">{term.term}</Prompt>
+      {speech && <ListenButton text={term.term} speechTag={speech} className="mt-4" />}
       {!flipped ? (
         <button autoFocus onClick={() => setFlipped(true)} className={`${primary} mt-12`}>뜻 보기</button>
       ) : (
@@ -428,6 +439,7 @@ const TermCard = ({ term, onGrade }: { term: Term; onGrade: (grade: FlashGrade) 
           <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
             <p className="text-xl leading-9 text-white/95">{term.definition}</p>
             {term.example && <p className="mt-3 leading-7 text-white/72">{term.example}</p>}
+            {speech && term.example && needsKoreanMeaning(term.example) && <ListenButton text={term.example} speechTag={speech} className="mt-3" />}
           </div>
           <p className="mt-8 text-sm text-white/65">얼마나 잘 떠올렸나요?</p>
           <div className="mt-3 grid grid-cols-4 gap-2">
@@ -464,7 +476,7 @@ const RecallCard = ({ record, onAnswer }: { record: KnowledgeRecord; onAnswer: (
   );
 };
 
-const ClozeCard = ({ cloze, title, onAnswer }: { cloze: ClozeItem; title: string; onAnswer: (correct: boolean) => void }) => {
+const ClozeCard = ({ cloze, title, speech, onAnswer }: { cloze: ClozeItem; title: string; speech: string | null; onAnswer: (correct: boolean) => void }) => {
   const [input, setInput] = useState('');
   const [checked, setChecked] = useState<boolean | null>(null);
   const check = () => { if (input.trim()) setChecked(isClozeCorrect(input, cloze.answer)); };
@@ -492,6 +504,7 @@ const ClozeCard = ({ cloze, title, onAnswer }: { cloze: ClozeItem; title: string
       ) : (
         <div className="mt-10">
           <p className={checked ? 'text-success' : 'text-white/85'}>{checked ? '맞았어요.' : input.trim() ? `"${input.trim()}"이 아니라 "${cloze.answer}"예요.` : `정답은 "${cloze.answer}"예요.`}</p>
+          {speech && <ListenButton text={cloze.parts.map(part => (typeof part === 'string' ? part : cloze.answer)).join('')} speechTag={speech} className="mt-4" />}
           <KoreanMeaning text={cloze.parts.map(part => (typeof part === 'string' ? part : cloze.answer)).join('')} className="mt-4" />
           <button autoFocus onClick={() => onAnswer(checked)} className={`${primary} mt-6`}>다음</button>
         </div>
@@ -502,7 +515,7 @@ const ClozeCard = ({ cloze, title, onAnswer }: { cloze: ClozeItem; title: string
 
 type ShortVerdict = { correct: boolean; reason: string; by: 'match' | 'ai' } | { correct: null; reason: string; by: 'self' };
 
-const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title: string; onAnswer: (correct: boolean) => void }) => {
+const QuizCard = ({ question, title, speech, onAnswer }: { question: QuizQuestion; title: string; speech: string | null; onAnswer: (correct: boolean) => void }) => {
   const profileId = useAppStore(s => s.profileId);
   const [picked, setPicked] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -536,6 +549,7 @@ const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title
     <div>
       <p className="text-sm text-white/65">{isChoice ? '객관식' : '단답형'} · {title}</p>
       <p className="note-serif mt-4 text-3xl leading-snug text-white">{question.question}</p>
+      {speech && <ListenButton text={question.question} speechTag={speech} className="mt-4" />}
       {isChoice ? (
         <div className="mt-10 flex flex-col gap-2">
           {question.choices.map(choice => {
@@ -576,6 +590,7 @@ const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title
               </>
             )}
           {question.explanation && <p className="mt-2 leading-7 text-white/78">{question.explanation}</p>}
+          {speech && <ListenButton text={question.answer} speechTag={speech} className="mt-4" />}
           <KoreanMeaning text={question.answer} className="mt-4" />
         </div>
       )}
