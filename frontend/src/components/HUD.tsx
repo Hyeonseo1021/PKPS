@@ -110,7 +110,8 @@ export const HUD = ({ children }: { children: ReactNode }) => {
           placeholder="행성명"
           showLanguage
           onClose={() => setShowAddModal(false)}
-          onSubmit={(name, difficulty, language) => addPlanet(name, difficulty, language)}
+          showSurface
+          onSubmit={(name, difficulty, language, surface) => addPlanet(name, difficulty, language, surface)}
         />
       )}
 

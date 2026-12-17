@@ -3,6 +3,7 @@ import { ApiRequestError, readApiResponse, requireApiSuccess } from '../utils/ap
 import { API_BASE } from '../utils/api.ts';
 import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
+import type { PlanetKind } from '../utils/planetSurface';
 
 export type RecordTarget = { id: string; moonId: string; planetId: string };
 
@@ -29,6 +30,8 @@ export interface Planet {
   moons: Moon[];
   /** Exam mode: reviews in this subject are kept before this date (YYYY-MM-DD). */
   examDate?: string | null;
+  /** The kind of world drawn for it; null lets its id decide. */
+  surfaceKind?: PlanetKind | null;
   examName?: string | null;
 }
 
@@ -121,8 +124,8 @@ interface AppState {
   planets: Planet[];
   planetsLoadError: boolean;
   fetchPlanets: () => Promise<void>;
-  addPlanet: (name: string, difficulty: number, language?: string) => Promise<void>;
-  updatePlanet: (id: string, name: string, difficulty: number, language?: string) => Promise<void>;
+  addPlanet: (name: string, difficulty: number, language?: string, surfaceKind?: PlanetKind | 'auto') => Promise<void>;
+  updatePlanet: (id: string, name: string, difficulty: number, language?: string, surfaceKind?: PlanetKind | 'auto') => Promise<void>;
   /** Sets (or clears, with null) a subject's exam; returns how many reviews were moved before it. */
   setExam: (planetId: string, examDate: string | null, examName: string) => Promise<number>;
   deletePlanet: (id: string) => Promise<void>;
@@ -281,7 +284,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (get().profileId === profileId) set({ planetsLoadError: true });
     }
   },
-  addPlanet: async (name, difficulty, language = DEFAULT_LANGUAGE) => {
+  addPlanet: async (name, difficulty, language = DEFAULT_LANGUAGE, surfaceKind = 'auto') => {
     const profileId = get().profileId;
     if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
     const { planets, fetchPlanets } = get();
@@ -290,6 +293,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       name,
       difficulty,
       language,
+      surfaceKind: surfaceKind === 'auto' ? null : surfaceKind,
       color: getDifficultyColor(difficulty),
       orbitRadius: radius,
       orbitSpeed: 0.02 + Math.random() * 0.03,
@@ -525,13 +529,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { fetchRecords } = get();
       await fetchRecords();
   },
-  updatePlanet: async (id, name, difficulty, language) => {
+  updatePlanet: async (id, name, difficulty, language, surfaceKind) => {
     const profileId = get().profileId;
     if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
       await sendMutation(`${API_BASE}/planets/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId },
-        body: JSON.stringify(language ? { name, difficulty, language } : { name, difficulty })
+        body: JSON.stringify({ name, difficulty, ...(language ? { language } : {}), ...(surfaceKind ? { surfaceKind } : {}) })
       }, '행성을 수정하지 못했습니다. 다시 시도해 주세요.');
       await get().fetchPlanets();
   },

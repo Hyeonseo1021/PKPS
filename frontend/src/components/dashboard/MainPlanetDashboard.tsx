@@ -182,8 +182,10 @@ export const MainPlanetDashboard = () => {
           initialDifficulty={planet.difficulty}
           showLanguage
           initialLanguage={planet.language}
+          showSurface
+          initialSurface={planet.surfaceKind ?? null}
           onClose={() => setShowEditPlanet(false)}
-          onSubmit={(name, difficulty, language) => updatePlanet(planet.id, name, difficulty, language)}
+          onSubmit={(name, difficulty, language, surface) => updatePlanet(planet.id, name, difficulty, language, surface)}
         />
       )}
 

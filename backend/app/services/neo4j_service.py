@@ -103,7 +103,8 @@ class Neo4jService:
             orbitSpeed: $orbitSpeed,
             initialAngle: $initialAngle,
             color: $color,
-            language: $language
+            language: $language,
+            surfaceKind: $surfaceKind
         })
         CREATE (profile)-[:OWNS]->(p)
         RETURN p
@@ -133,15 +134,18 @@ class Neo4jService:
         with neo4j_client.get_session() as session:
             return session.run(query, profileId=profile_id, id=planet_id).single()["deleted"] > 0
 
-    def update_planet(self, profile_id: str, planet_id: str, name: str, difficulty: int, language: str | None = None):
+    def update_planet(self, profile_id: str, planet_id: str, name: str, difficulty: int, language: str | None = None,
+                      surface_kind: str | None = None):
         query = """
         MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $id})
-        SET p.name = $name, p.difficulty = $difficulty, p.language = coalesce($language, p.language)
+        SET p.name = $name, p.difficulty = $difficulty, p.language = coalesce($language, p.language),
+            p.surfaceKind = CASE WHEN $surfaceKind IS NULL THEN p.surfaceKind WHEN $surfaceKind = 'auto' THEN null ELSE $surfaceKind END
         OPTIONAL MATCH (p)-[:HAS_MOON]->(m:Moon)
         RETURN p, collect(m) AS moons
         """
         with neo4j_client.get_session() as session:
-            record = session.run(query, profileId=profile_id, id=planet_id, name=name, difficulty=difficulty, language=language).single()
+            record = session.run(query, profileId=profile_id, id=planet_id, name=name, difficulty=difficulty, language=language,
+                                 surfaceKind=surface_kind).single()
             if not record:
                 return None
             planet = dict(record["p"])

@@ -32,6 +32,9 @@ class Moon(MoonBase):
         from_attributes = True
 
 # PLANET SCHEMAS
+SURFACE_KIND_PATTERN = r"^(gas|terran|desert|ocean|lava|ice|rocky)$"
+
+
 class PlanetBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=120)
@@ -42,6 +45,8 @@ class PlanetBase(BaseModel):
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
     # Planets created before languages existed have no value and read as Korean.
     language: str = Field(default=DEFAULT_LANGUAGE, pattern=LANGUAGE_PATTERN)
+    # The kind of world drawn for it; None lets the planet's id decide (see planetSurface.ts).
+    surfaceKind: Optional[str] = Field(default=None, pattern=SURFACE_KIND_PATTERN)
 
 class PlanetCreate(PlanetBase):
     pass
@@ -51,6 +56,8 @@ class PlanetUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     difficulty: int = Field(ge=1, le=5)
     language: Optional[str] = Field(default=None, pattern=LANGUAGE_PATTERN)
+    # Left out: unchanged. "auto": back to the look the planet's id picks.
+    surfaceKind: Optional[str] = Field(default=None, pattern=SURFACE_KIND_PATTERN + "|^auto$")
 
 class Planet(PlanetBase):
     id: str

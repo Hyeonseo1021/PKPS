@@ -156,7 +156,7 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
   const eclipsed = useAppStore(s => s.activeEvent?.kind === 'eclipse' && s.activeEvent.planetId === planet.id);
   const planetColor = getDifficultyColor(planet.difficulty);
 
-  const look = useMemo(() => planetLook(planet.id, planetColor), [planet.id, planetColor]);
+  const look = useMemo(() => planetLook(planet.id, planetColor, planet.surfaceKind), [planet.id, planetColor, planet.surfaceKind]);
   const surface = useMemo(() => textureFrom(generateSurface(planet.id, planetColor, look.kind)), [planet.id, planetColor, look.kind]);
   const clouds = useMemo(() => (look.hasClouds ? textureFrom(generateClouds(planet.id, 512, 256, look.kind === 'ocean' ? 0.5 : 0.45)) : null), [planet.id, look.hasClouds, look.kind]);
   const glow = useMemo(() => (look.glows ? textureFrom(generateGlow(planet.id)) : null), [planet.id, look.glows]);

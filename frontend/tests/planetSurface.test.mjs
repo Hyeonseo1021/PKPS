@@ -50,3 +50,12 @@ test('lava glow lines up with the surface and is dark away from the cracks', asy
   for (let i = 0; i < glow.data.length; i += 4) if (glow.data[i] > 40) lit++;
   assert.ok(lit > 0 && lit < (64 * 32) / 3);
 });
+
+test('a chosen kind wins, and the rest of the look stays the same', () => {
+  const auto = planetLook('planet-z', '#7fb2ff');
+  const chosen = planetLook('planet-z', '#7fb2ff', 'lava');
+  assert.equal(chosen.kind, 'lava');
+  assert.equal(chosen.glows, true);
+  assert.equal(chosen.tilt, auto.tilt);
+  assert.equal(planetLook('planet-z', '#7fb2ff', null).kind, auto.kind);
+});

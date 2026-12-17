@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { difficultyLabel, getDifficultyColor } from '../store/appStore';
 import { requestErrorMessage } from '../utils/apiError';
 import { DEFAULT_LANGUAGE, STUDY_LANGUAGES } from '../utils/languages';
+import { PLANET_KINDS, type PlanetKind } from '../utils/planetSurface';
 
 interface Props {
   title: string;
@@ -11,8 +12,11 @@ interface Props {
   /** Shows the study-language picker (planets only). */
   showLanguage?: boolean;
   initialLanguage?: string;
+  /** Shows the planet-look picker (planets only). null: chosen by the planet's id. */
+  showSurface?: boolean;
+  initialSurface?: PlanetKind | null;
   onClose: () => void;
-  onSubmit: (name: string, difficulty: number, language: string) => Promise<void>;
+  onSubmit: (name: string, difficulty: number, language: string, surface: PlanetKind | 'auto') => Promise<void>;
 }
 
 const DIFF_LABELS = [1, 2, 3, 4, 5].map(level => ({ level, label: difficultyLabel(level) }));
@@ -41,9 +45,10 @@ const colorAt = (value: number, stops: string[]) => {
   return mixHex(stops[lower], stops[upper], idx - lower);
 };
 
-export const AddSubjectModal = ({ title, placeholder, initialName = '', initialDifficulty = 1, showLanguage = false, initialLanguage = DEFAULT_LANGUAGE, onClose, onSubmit }: Props) => {
+export const AddSubjectModal = ({ title, placeholder, initialName = '', initialDifficulty = 1, showLanguage = false, initialLanguage = DEFAULT_LANGUAGE, showSurface = false, initialSurface = null, onClose, onSubmit }: Props) => {
   const [name, setName] = useState(initialName);
   const [language, setLanguage] = useState(initialLanguage);
+  const [surface, setSurface] = useState<PlanetKind | 'auto'>(initialSurface ?? 'auto');
   const [difficulty, setDifficulty] = useState(initialDifficulty); // 1.00 ~ 5.00 연속값
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -64,7 +69,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
     setIsSaving(true);
     setError('');
     try {
-      await onSubmit(name.trim(), Math.round(difficulty), language);
+      await onSubmit(name.trim(), Math.round(difficulty), language, surface);
       onClose();
     } catch (cause) {
       setError(requestErrorMessage(cause, '저장하지 못했습니다. 백엔드 연결을 확인하고 다시 시도해 주세요.'));
@@ -132,6 +137,35 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
                       : { color: 'rgba(255,255,255,0.5)', borderColor: 'rgba(255,255,255,0.1)' }}
                   >
                     {lang.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 행성 모습: 자동(행성마다 정해짐) 또는 7가지 중 하나 */}
+        {showSurface && (
+          <div className="mb-8">
+            <p className="mb-3 px-1 text-white/60 text-xs tracking-[0.2em] font-medium">행성 모습</p>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="행성 모습">
+              {[{ kind: 'auto' as const, label: '자동', swatch: null as string | null }, ...PLANET_KINDS].map(option => {
+                const active = option.kind === surface;
+                return (
+                  <button
+                    key={option.kind}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={isSaving}
+                    onClick={() => setSurface(option.kind)}
+                    className="flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs transition-all"
+                    style={active
+                      ? { color: liveColor, borderColor: `${liveColor}80`, backgroundColor: `${liveColor}15` }
+                      : { color: 'rgba(255,255,255,0.6)', borderColor: 'rgba(255,255,255,0.1)' }}
+                  >
+                    {option.swatch && <span className="h-2.5 w-2.5 rounded-full" style={{ background: option.swatch }} />}
+                    {option.label}
                   </button>
                 );
               })}

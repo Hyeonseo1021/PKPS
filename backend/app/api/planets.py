@@ -22,7 +22,7 @@ def create_planet(planet: PlanetCreate, x_profile_id: str = Header(alias="X-Prof
 
 @router.put("/{planet_id}", response_model=Planet)
 def update_planet(planet_id: str, payload: PlanetUpdate, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
-    updated = neo4j_service.update_planet(x_profile_id, planet_id, payload.name, payload.difficulty, payload.language)
+    updated = neo4j_service.update_planet(x_profile_id, planet_id, payload.name, payload.difficulty, payload.language, payload.surfaceKind)
     if not updated:
         raise HTTPException(status_code=404, detail="Planet not found")
     return updated

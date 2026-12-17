@@ -8,6 +8,17 @@
 
 export type PlanetKind = 'gas' | 'terran' | 'desert' | 'ocean' | 'lava' | 'ice' | 'rocky';
 
+/** The kinds a planet can be set to, with a word and a typical colour for the picker. */
+export const PLANET_KINDS: { kind: PlanetKind; label: string; swatch: string }[] = [
+  { kind: 'gas', label: '가스 거인', swatch: '#c8a965' },
+  { kind: 'terran', label: '지구형', swatch: '#4f8f45' },
+  { kind: 'desert', label: '사막', swatch: '#cf7a4a' },
+  { kind: 'ocean', label: '바다', swatch: '#2a6fb0' },
+  { kind: 'lava', label: '용암', swatch: '#ff7a2a' },
+  { kind: 'ice', label: '얼음', swatch: '#dfeaf4' },
+  { kind: 'rocky', label: '바위', swatch: '#8d949c' },
+];
+
 export interface SurfacePixels {
   width: number;
   height: number;
@@ -152,13 +163,13 @@ const DESERT_TONES: RGB[][] = [
   ['#7a5a32', '#b48a52', '#d8b47a', '#efdcae'].map(rgb), // sand dunes
 ];
 
-/** Which kind of world a seed makes, plus its tilt, size, rings and atmosphere. */
-export function planetLook(seed: string, color: string): PlanetLook {
+/** Which kind of world a seed makes (or the one chosen for it), plus its tilt, size, rings and atmosphere. */
+export function planetLook(seed: string, color: string, chosen?: PlanetKind | null): PlanetLook {
   const random = seededRandom(hashString(seed) ^ 0x9e3779b9);
-  const roll = random();
-  const kind: PlanetKind =
+  const roll = random(); // drawn even when a kind is chosen, so tilt and size stay the same
+  const kind: PlanetKind = chosen ?? (
     roll < 0.24 ? 'gas' : roll < 0.4 ? 'terran' : roll < 0.55 ? 'desert' : roll < 0.67 ? 'ocean'
-      : roll < 0.77 ? 'lava' : roll < 0.88 ? 'ice' : 'rocky';
+      : roll < 0.77 ? 'lava' : roll < 0.88 ? 'ice' : 'rocky');
   const size = random();
   return {
     kind,
