@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore, type FlashGrade, type KnowledgeRecord, type PracticeScope, type Term } from '../store/appStore';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { API_BASE, profileHeaders } from '../utils/api';
@@ -8,16 +8,19 @@ import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../u
 import { KoreanMeaning } from './KoreanMeaning';
 import { ListenButton } from './ListenButton';
 import { DEFAULT_LANGUAGE, getStudyLanguage, needsKoreanMeaning } from '../utils/languages';
+import { SHADOW_PASS, compareShadow, shadowSentences, type ShadowResult, type ShadowSentence } from '../utils/shadowing';
+import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
 
 
 // quick: no AI, starts at once (used by space events).
-type Mode = 'mixed' | 'flash' | 'cloze' | 'quiz' | 'quick';
+type Mode = 'mixed' | 'flash' | 'cloze' | 'quiz' | 'quick' | 'shadow';
 interface QuizQuestion { id: string; recordId: string; type: 'choice' | 'short'; question: string; choices: string[]; answer: string; explanation?: string }
 type Item =
   | { key: string; kind: 'term'; term: Term }
   | { key: string; kind: 'recall'; record: KnowledgeRecord }
   | { key: string; kind: 'cloze'; cloze: ClozeItem; title: string }
-  | { key: string; kind: 'quiz'; question: QuizQuestion; title: string };
+  | { key: string; kind: 'quiz'; question: QuizQuestion; title: string }
+  | { key: string; kind: 'shadow'; sentence: ShadowSentence; speech: string; language: string };
 interface Result { item: Item; correct: boolean }
 
 const shuffle = <T,>(list: T[]) => {
@@ -29,7 +32,8 @@ const shuffle = <T,>(list: T[]) => {
   return copy;
 };
 const recordIdOf = (item: Item) =>
-  item.kind === 'recall' ? item.record.id : item.kind === 'cloze' ? item.cloze.recordId : item.kind === 'quiz' ? item.question.recordId : null;
+  item.kind === 'recall' ? item.record.id : item.kind === 'cloze' ? item.cloze.recordId : item.kind === 'quiz' ? item.question.recordId
+    : item.kind === 'shadow' ? item.sentence.recordId ?? null : null;
 
 /** Practice: one place for flashcards, fill-in-the-blank, quizzes and a mix, over any scope. */
 
@@ -88,8 +92,13 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     }
   })();
   const planetIdOfRecord = (record: KnowledgeRecord) => planets.find(p => p.moons.some(m => m.id === record.moonId))?.id;
+  const languageOfPlanet = (planetId?: string) => getStudyLanguage(planets.find(p => p.id === planetId)?.language);
+  const languageOfRecord = (record?: KnowledgeRecord) => languageOfPlanet(record ? planetIdOfRecord(record) : undefined);
+  const hasForeign = scopeRecords.some(r => languageOfRecord(r).code !== DEFAULT_LANGUAGE)
+    || scopeTerms.some(t => languageOfPlanet(t.planetId).code !== DEFAULT_LANGUAGE);
   /** Voice tag for listening to an item, or null on Korean planets. */
   const speechOf = (item: Item): string | null => {
+    if (item.kind === 'shadow') return item.speech;
     const recordId = recordIdOf(item);
     const planetId = item.kind === 'term' ? item.term.planetId
       : recordId ? planets.find(p => p.moons.some(m => m.id === records.find(r => r.id === recordId)?.moonId))?.id : undefined;
@@ -152,6 +161,15 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     } else if (mode === 'flash') {
       const recallCards = scopeRecords.filter(r => r.summary.trim()).slice(0, 10).map((record): Item => ({ key: `recall-${record.id}`, kind: 'recall', record }));
       built = interleave(shuffle(termCards), recallCards);
+    } else if (mode === 'shadow') {
+      // Sentences in the study language, each with its planet's voice and speech-to-text language.
+      built = shadowSentences(scopeRecords.filter(r => languageOfRecord(r).code !== DEFAULT_LANGUAGE),
+        scopeTerms.filter(t => languageOfPlanet(t.planetId).code !== DEFAULT_LANGUAGE)).map((sentence, i): Item => {
+        const language = sentence.termId
+          ? languageOfPlanet(scopeTerms.find(t => t.id === sentence.termId)?.planetId)
+          : languageOfRecord(scopeRecords.find(r => r.id === sentence.recordId));
+        return { key: `shadow-${i}`, kind: 'shadow', sentence, speech: language.speechTag, language: language.code };
+      });
     } else if (mode === 'cloze') {
       built = shuffle(buildClozes(scopeRecords.slice(0, 12), 3));
     } else if (mode === 'quiz') {
@@ -179,6 +197,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
 
   const emptyReason = (mode: Mode) => {
     if (mode === 'flash') return '카드로 만들 용어나 요약이 없어요. 행성의 용어장에 용어를 넣거나, 기록에 한 줄 요약을 적어 보세요.';
+    if (mode === 'shadow') return '따라 말할 문장이 없어요. 외국어 행성의 기록이나 용어 예문에 3~22단어짜리 문장이 있어야 해요.';
     if (mode === 'cloze') return '빈칸으로 만들 단어가 없어요. 기록에서 핵심어를 굵게 쓰거나, 태그나 용어장에 넣으면 그 단어가 빈칸이 돼요.';
     if (mode === 'quiz') return '퀴즈를 만들지 못했어요. 기록이 있는지, LM Studio 서버가 켜져 있는지 확인해 보세요.';
     return scope.kind === 'today' ? '오늘 복습할 것이 없어요. 행성이나 위성에서 골라서 연습해 보세요.' : '연습할 재료가 없어요. 기록을 정리하거나 용어장을 채워 보세요.';
@@ -211,6 +230,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     // Missed items come back later (meteor shower, weak spots); ones answered right are cleared.
     const outcomes = all.flatMap(({ item, correct }): { kind: 'record' | 'term'; id: string; correct: boolean }[] => {
       if (item.kind === 'term') return [{ kind: 'term', id: item.term.id, correct }];
+      if (item.kind === 'shadow' && item.sentence.termId) return [{ kind: 'term', id: item.sentence.termId, correct }];
       const recordId = recordIdOf(item);
       return recordId ? [{ kind: 'record', id: recordId, correct }] : [];
     });
@@ -333,6 +353,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
             <div className="mt-10 grid gap-3 md:grid-cols-2">
               <ModeButton featured title="섞어서 풀기" description="용어 카드, 빈칸, 퀴즈를 번갈아 내요. 매일 하기 좋아요." onClick={() => void start('mixed')} />
               <ModeButton title="플래시카드" description="용어장의 용어와 기록 요약을 카드로 넘겨요." onClick={() => void start('flash')} />
+              {hasForeign && <ModeButton title="따라 말하기" description="외국어 문장을 듣고 그대로 따라 말하면, 받아쓴 말과 비교해 빠진 단어를 보여 줘요." onClick={() => void start('shadow')} />}
               <ModeButton title="빈칸 채우기" description="기록 속 핵심어(용어, 굵은 글씨, 태그)를 가리고 맞혀요." onClick={() => void start('cloze')} />
               <ModeButton title="복습 퀴즈" description="AI가 기록으로 객관식과 단답형 문제를 내요. 문제는 저장돼서 다음엔 바로 나오고, 끝난 뒤 새 문제로 바꿀 수 있어요." onClick={() => void start('quiz')} />
               <ModeButton title="백지 회상" description="주제만 보고 3분 동안 기억나는 대로 써요." onClick={openRecall} />
@@ -358,6 +379,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
             {current.kind === 'term' && <TermCard key={current.key} term={current.term} speech={speechOf(current)} onGrade={gradeTerm} />}
             {current.kind === 'recall' && <RecallCard key={current.key} record={current.record} onAnswer={answer} />}
             {current.kind === 'cloze' && <ClozeCard key={current.key} cloze={current.cloze} title={current.title} speech={speechOf(current)} onAnswer={answer} />}
+            {current.kind === 'shadow' && <ShadowCard key={current.key} sentence={current.sentence.text} speechTag={current.speech} language={current.language} onAnswer={answer} />}
             {current.kind === 'quiz' && <QuizCard key={current.key} question={current.question} title={current.title} speech={speechOf(current)} onAnswer={answer} />}
           </div>
         )}
@@ -404,6 +426,65 @@ function eventOutcome(event: SpaceEvent, correct: number, total: number) {
     case 'eclipse': return '일식이 지나갔어요.';
   }
 }
+
+/** Shadowing: hear the sentence, say it back, see which words came through. */
+const ShadowCard = ({ sentence, speechTag, language, onAnswer }: { sentence: string; speechTag: string; language: string; onAnswer: (correct: boolean) => void }) => {
+  const [hidden, setHidden] = useState(false);
+  const [result, setResult] = useState<{ heard: string; check: ShadowResult } | null>(null);
+  const { speak } = useAlienVoice(speechTag, { pitch: 1, rate: 0.95 });
+  const handleHeard = useCallback((heard: Transcription) => setResult({ heard: heard.text, check: compareShadow(sentence, heard.text) }), [sentence]);
+  const recorder = useVoiceRecorder(language, handleHeard);
+  // Play it once when the card comes up.
+  const played = useRef(false);
+  useEffect(() => {
+    if (played.current) return;
+    played.current = true;
+    const timer = window.setTimeout(() => speak(sentence), 300);
+    return () => window.clearTimeout(timer);
+  }, [speak, sentence]);
+
+  const passed = result ? result.check.score >= SHADOW_PASS : false;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <p className="text-sm text-white/65">따라 말하기</p>
+        <button onClick={() => setHidden(h => !h)} className="text-sm text-white/60 hover:text-white">{hidden ? '글자 보기' : '글자 숨기고 듣기'}</button>
+      </div>
+      <p className="note-serif mt-4 text-3xl leading-snug text-white">
+        {result
+          ? result.check.words.map((w, i) => <span key={i} className={w.said ? 'text-success' : 'text-danger underline decoration-2 underline-offset-4'}>{w.word}{' '}</span>)
+          : hidden ? <span className="text-white/45">들리는 대로 따라 말해 보세요</span> : sentence}
+      </p>
+      <ListenButton text={sentence} speechTag={speechTag} className="mt-5" />
+
+      {!result ? (
+        <div className="mt-10">
+          <button
+            onClick={() => (recorder.state === 'recording' ? recorder.stop() : void recorder.start())}
+            disabled={recorder.state === 'transcribing'}
+            className={`rounded-xl px-6 py-3 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-50 ${recorder.state === 'recording' ? 'border border-danger/60 bg-danger/20 text-danger' : 'bg-hologram-cyan text-black hover:bg-white'}`}
+          >
+            {recorder.state === 'recording' ? '다 말했어요' : recorder.state === 'transcribing' ? '받아쓰는 중…' : '🎙 따라 말하기'}
+          </button>
+          {recorder.error && <p role="alert" className="mt-3 text-sm text-danger">{recorder.error}</p>}
+        </div>
+      ) : (
+        <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
+          <p className={passed ? 'text-success' : 'text-white/90'}>
+            {passed ? `잘했어요. ${result.check.score}% 맞았어요.` : `${result.check.score}% 들렸어요. 빨간 단어를 다시 들어 보세요.`}
+          </p>
+          <p className="mt-2 text-white/72">들린 말: {result.heard}</p>
+          {result.check.extra.length > 0 && <p className="mt-1 text-sm text-white/60">문장에 없는 말: {result.check.extra.join(', ')}</p>}
+          <KoreanMeaning text={sentence} className="mt-4" />
+          <div className="mt-6 flex gap-2">
+            <button onClick={() => setResult(null)} className={secondary}>다시 말하기</button>
+            <button autoFocus onClick={() => onAnswer(passed)} className={primary}>다음</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const ModeButton = ({ title, description, onClick, featured = false, disabled = false }: { title: string; description: string; onClick: () => void; featured?: boolean; disabled?: boolean }) => (
   <button
