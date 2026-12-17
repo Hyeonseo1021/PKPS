@@ -1,7 +1,14 @@
+import logging
 import threading
 
 from neo4j import GraphDatabase
 from app.core.config import settings
+
+
+# Neo4j reports a property that no node has yet (examDate before any exam is set, missCount
+# before anything was missed) as a WARNING on every query. That is expected here, and it
+# buried real errors in backend.log.
+logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
 
 class DatabaseUnavailable(Exception):

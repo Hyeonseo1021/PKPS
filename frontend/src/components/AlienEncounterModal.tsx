@@ -227,7 +227,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-4 bg-white/5 backdrop-blur-xl px-6 py-3 rounded-full border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
               <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444] animate-pulse shadow-[0_0_12px_rgba(var(--danger-rgb),0.9)]" />
-              <span className="text-white/95 tracking-[0.2em] text-sm font-medium pt-px uppercase">LIVE SECURE SIGNAL</span>
+              <span className="text-white/95 tracking-[0.2em] text-sm font-medium pt-px uppercase">통화 중</span>
             </div>
             <div className="bg-hologram-cyan/10 backdrop-blur-md px-5 py-2 rounded-full border border-hologram-cyan/20 self-start">
               <p className="text-hologram-cyan/90 text-xs tracking-[0.2em] font-medium uppercase">
@@ -287,7 +287,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
               {status === 'finished' && score > 0 && (
                 <div className="mt-8 flex items-center">
                   <div className="bg-hologram-cyan/10 px-6 py-3 border border-hologram-cyan/30 text-hologram-cyan text-sm font-bold tracking-[0.2em] rounded-full flex items-center gap-3">
-                    <span>MASTERY SCORE</span>
+                    <span>이해도 점수</span>
                     <span className="text-white/45">|</span>
                     <span className="text-lg text-white">{score} <span className="text-hologram-cyan/50 text-sm">/ 5</span></span>
                   </div>
@@ -362,7 +362,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                 onClick={handleClose}
                 className="px-12 py-4 rounded-full bg-hologram-cyan/10 border border-hologram-cyan/30 text-hologram-cyan hover:bg-hologram-cyan hover:text-black transition-all font-bold tracking-[0.2em] text-sm shadow-[0_0_20px_rgba(var(--accent-rgb),0.2)] hover:shadow-[0_0_30px_rgba(var(--accent-rgb),0.5)]"
               >
-                MISSION ACCOMPLISHED
+                통화 마치기
               </button>
             </div>
           )}

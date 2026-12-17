@@ -135,6 +135,7 @@ export const KnowledgeRecordModal = () => {
 
   const [showEditMoon, setShowEditMoon] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showRecordDeleteConfirm, setShowRecordDeleteConfirm] = useState(false);
   const [showDrawingPad, setShowDrawingPad] = useState(false);
   const [isIngestModalOpen, setIsIngestModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -680,7 +681,7 @@ export const KnowledgeRecordModal = () => {
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={startEdit} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">수정</button>
-                  <button onClick={handleDelete} disabled={isMutating} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/72 transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-40">삭제</button>
+                  <button onClick={() => setShowRecordDeleteConfirm(true)} disabled={isMutating} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/72 transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-40">삭제</button>
                 </div>
               </div>
               {isMemo(selectedRecord) ? (
@@ -821,12 +822,24 @@ export const KnowledgeRecordModal = () => {
         />
       )}
 
+      {showRecordDeleteConfirm && selectedRecord && (
+        <ConfirmModal
+          title={isMemo(selectedRecord) ? '메모 삭제' : '기록 삭제'}
+          message={`'${selectedRecord.title}'을(를) 지우면 되돌릴 수 없어요. 이 기록의 스케치 이미지와 퀴즈도 함께 지워져요. 지울까요?`}
+          confirmText="삭제"
+          cancelText="취소"
+          isDestructive={true}
+          onConfirm={async () => { setShowRecordDeleteConfirm(false); handleDelete(); }}
+          onCancel={() => setShowRecordDeleteConfirm(false)}
+        />
+      )}
+
       {showDeleteConfirm && (
         <ConfirmModal
-          title="지식 노드 삭제 경고"
-          message={`이 지식 노드를 파괴하면 안에 포함된 ${moonRecords.length}개의 아카이브 기록이 영구적으로 손실됩니다. 정말로 삭제하시겠습니까?`}
-          confirmText="DESTROY NODE"
-          cancelText="ABORT"
+          title="위성 삭제"
+          message={`이 위성을 지우면 안의 기록·메모 ${moonRecords.length}개도 함께 지워지고 되돌릴 수 없어요. 지울까요?`}
+          confirmText="위성 삭제"
+          cancelText="취소"
           isDestructive={true}
           onConfirm={handleDeleteMoon}
           onCancel={() => setShowDeleteConfirm(false)}

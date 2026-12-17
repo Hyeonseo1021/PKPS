@@ -89,7 +89,7 @@ export const MainPlanetDashboard = () => {
             </button>
             <button
               onClick={() => {
-                if (totalRecords > 0) {
+                if (totalRecords > 0 || planetTermCount > 0) {
                   setShowDeleteConfirm(true);
                 } else {
                   void handleDeletePlanet().catch(cause => setOperationError(requestErrorMessage(cause, '행성을 삭제하지 못했습니다. 백엔드 연결을 확인해 주세요.')));
@@ -189,10 +189,10 @@ export const MainPlanetDashboard = () => {
 
       {showDeleteConfirm && (
         <ConfirmModal
-          title="행성계 삭제 경고"
-          message={`이 행성을 삭제하면 포함된 위성들과 총 ${totalRecords}개의 지식 노드가 영구적으로 파괴됩니다. 정말 삭제하시겠습니까?`}
-          confirmText="DESTROY PLANET"
-          cancelText="ABORT"
+          title="행성 삭제"
+          message={`이 행성을 지우면 안의 위성과 기록 ${totalRecords}개, 용어 ${planetTermCount}개도 함께 지워지고 되돌릴 수 없어요. 지울까요?`}
+          confirmText="행성 삭제"
+          cancelText="취소"
           isDestructive={true}
           onConfirm={handleDeletePlanet}
           onCancel={() => setShowDeleteConfirm(false)}

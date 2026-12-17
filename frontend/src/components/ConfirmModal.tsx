@@ -14,8 +14,8 @@ interface ConfirmModalProps {
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   title,
   message,
-  confirmText = 'CONFIRM',
-  cancelText = 'CANCEL',
+  confirmText = '확인',
+  cancelText = '취소',
   isDestructive = true,
   onConfirm,
   onCancel
