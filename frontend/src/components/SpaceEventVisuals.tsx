@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useAppStore } from '../store/appStore';
 import type { SpaceEvent } from '../utils/spaceEvents';
+import { BlackHole } from './BlackHoleVisual';
 
 const setCursor = (value: string) => { document.body.style.cursor = value; };
 
@@ -77,42 +78,12 @@ const MeteorShower = () => (
   <>{[1, 2, 3, 4, 5, 6, 7].map(seed => <Meteor key={seed} seed={seed} />)}</>
 );
 
-/** A black hole at the edge of the system with a slowly turning accretion disc; clicking it takes the event. */
-const BlackHole = () => {
-  const discRef = useRef<THREE.Mesh>(null);
-  const acceptEvent = useAppStore(s => s.acceptEvent);
-  useFrame((_, delta) => {
-    if (discRef.current) discRef.current.rotation.z += delta * 0.6;
-  });
-  return (
-    <group position={[-22, 3, -26]} rotation={[0.5, 0, 0.2]}>
-      <mesh
-        onClick={e => { e.stopPropagation(); setCursor(''); acceptEvent(); }}
-        onPointerOver={() => setCursor('pointer')}
-        onPointerOut={() => setCursor('')}
-      >
-        <sphereGeometry args={[1.6, 48, 48]} />
-        <meshBasicMaterial color="#000000" />
-      </mesh>
-      <mesh ref={discRef} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-        <ringGeometry args={[1.9, 4.2, 96]} />
-        <meshBasicMaterial color="#d9a27f" transparent opacity={0.45} side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-        <ringGeometry args={[1.62, 1.85, 96]} />
-        <meshBasicMaterial color="#ffe2c4" transparent opacity={0.8} side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-      <Html position={[0, 3.2, 0]} center style={{ color: '#f0d2bc', fontSize: '16px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>블랙홀</Html>
-    </group>
-  );
-};
-
 /** Scene pieces for the current space event. The eclipse itself is drawn on its planet. */
 export const SpaceEventVisuals = () => {
   const activeEvent = useAppStore(s => s.activeEvent);
   if (!activeEvent) return null;
   if (activeEvent.kind === 'comet') return <Comet key={activeEvent.id} event={activeEvent} />;
   if (activeEvent.kind === 'meteor') return <MeteorShower />;
-  if (activeEvent.kind === 'blackhole') return <BlackHole />;
+  if (activeEvent.kind === 'blackhole') return <BlackHole key={activeEvent.id} event={activeEvent} />;
   return null;
 };
