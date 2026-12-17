@@ -474,7 +474,8 @@ export const KnowledgeRecordModal = () => {
           </button>
           <button
             onClick={() => guardLeave(() => { setSelectedRecordId(null); setIsAddingNew(false); setIsEditing(false); })}
-            className="note-serif mt-5 block text-left text-3xl leading-tight text-white"
+            title="위성 첫 화면으로"
+            className="note-serif mt-5 block text-left text-3xl leading-tight text-white underline-offset-4 transition-colors hover:text-hologram-cyan hover:underline"
           >
             {currentMoon.name}
           </button>
@@ -647,6 +648,12 @@ export const KnowledgeRecordModal = () => {
         ) : selectedRecord ? (
           <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_22rem] gap-x-16 px-16 pt-14 pb-24">
             <article className="min-w-0">
+              <button
+                onClick={() => setSelectedRecordId(null)}
+                className="mb-6 text-sm text-white/65 transition-colors hover:text-white"
+              >
+                ← {currentMoon.name} 첫 화면
+              </button>
               <h1 className="note-serif text-[2.8rem] leading-tight text-white">{selectedRecord.title}</h1>
               {selectedRecord.summary && <p className="mt-4 text-xl leading-9 text-white/85">{selectedRecord.summary}</p>}
               <div className="mt-8 border-t border-white/[0.07] pt-8">
