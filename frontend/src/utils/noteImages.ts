@@ -21,3 +21,8 @@ export function withImageSize(className: string, size: ImageSize): string {
   const rest = className.split(/\s+/).filter(c => c && !Object.values(CLASS).includes(c));
   return (size === 'full' ? rest : [...rest, CLASS[size]]).join(' ');
 }
+
+/** Blank lines at the end of a note (left by clicking low on the page and not writing) are dropped. */
+export function trimTrailingBlankLines(html: string): string {
+  return html.replace(/(?:\s*<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>)+\s*$/i, '');
+}

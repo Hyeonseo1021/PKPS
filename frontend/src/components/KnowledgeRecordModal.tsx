@@ -11,6 +11,7 @@ import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
 import { NoteImageTools } from './NoteImageTools';
+import { trimTrailingBlankLines } from '../utils/noteImages';
 import { PastSessions } from './PastSessions';
 import { EMPTY_DRAFT, draftChanged, type DraftFields } from '../utils/recordDraft';
 import type { RecordTarget } from '../store/appStore';
@@ -174,7 +175,7 @@ export const KnowledgeRecordModal = () => {
 
   const currentDraft = (): DraftFields => ({
     title, summary, tags, understandingLevel,
-    content: assetsForStorage(sanitizeHtml(editorRef.current?.innerHTML || '')),
+    content: assetsForStorage(trimTrailingBlankLines(sanitizeHtml(editorRef.current?.innerHTML || ''))),
   });
   const hasUnsavedChanges = () => draftChanged(currentDraft(), initialDraft.current);
   const leaveDraftAndOpen = (target: RecordTarget) => {
@@ -268,7 +269,7 @@ export const KnowledgeRecordModal = () => {
         if (editorRef.current) {
           editorRef.current.innerHTML = sanitizeHtml(assetsForDisplay(selectedRecord.content));
           // Compare later edits with the editor's own form of the content, not the stored HTML.
-          initialDraft.current = { ...start, content: assetsForStorage(sanitizeHtml(editorRef.current.innerHTML)) };
+          initialDraft.current = { ...start, content: assetsForStorage(trimTrailingBlankLines(sanitizeHtml(editorRef.current.innerHTML))) };
           editorRef.current.focus();
         }
       }, 0);
@@ -293,7 +294,7 @@ export const KnowledgeRecordModal = () => {
 
   /** `after` runs once the save succeeds (or right away when there is nothing to save). */
   const handleSave = (after?: () => void) => {
-    const content = assetsForStorage(sanitizeHtml(editorRef.current?.innerHTML || ''));
+    const content = assetsForStorage(trimTrailingBlankLines(sanitizeHtml(editorRef.current?.innerHTML || '')));
     if (!title.trim() && !content.trim()) { after?.(); return; }
 
     if (isEditing && selectedRecordId) {
@@ -400,6 +401,31 @@ export const KnowledgeRecordModal = () => {
     } catch (cause) {
       setOperationError(requestErrorMessage(cause, '스케치를 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.'));
     }
+  };
+
+  /** Clicking the empty page below the last line starts writing there, as on paper:
+   *  blank lines are added down to the click (unused ones are trimmed on save). */
+  const writeWhereClicked = (e: React.MouseEvent<HTMLDivElement>) => {
+    const editor = e.currentTarget;
+    if (e.button !== 0 || e.target !== editor || isMutating) return;
+    const last = editor.lastElementChild;
+    if (last && e.clientY <= last.getBoundingClientRect().bottom) return;
+    e.preventDefault();
+    let line = last as HTMLElement | null;
+    for (let i = 0; i < 60; i++) {
+      if (line && line.getBoundingClientRect().bottom >= e.clientY - 8 && line !== last) break;
+      line = document.createElement('p');
+      line.appendChild(document.createElement('br'));
+      editor.appendChild(line);
+    }
+    editor.focus();
+    if (!line) return;
+    const range = document.createRange();
+    range.setStart(line, 0);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
   };
 
   const isWriting = isAddingNew || isEditing;
@@ -604,6 +630,7 @@ export const KnowledgeRecordModal = () => {
                   className="note-body note-serif min-h-[55vh] outline-none"
                   style={{ wordBreak: 'keep-all', overflowWrap: 'anywhere' }}
                   onFocus={(e) => { if (e.currentTarget.innerHTML === '') e.currentTarget.innerHTML = '<p><br></p>'; }}
+                  onMouseDown={writeWhereClicked}
                 />
                 <NoteImageTools editorRef={editorRef} disabled={isMutating} />
               </div>
