@@ -11,10 +11,9 @@ const setCursor = (value: string) => { document.body.style.cursor = value; };
 const SIZE = 12;
 const HALF = SIZE / 2;
 // Kept in step with the shader: shadow radius, disc edges and how far the disc is tipped toward us.
-const RS = 0.15;
-const RIN = 0.22;
-const ROUT = 0.95;
-const TILT = 0.21;
+const RS = 0.23;
+const ROUT = 0.97;
+const TILT = 0.1;
 
 const vertexShader = /* glsl */ `
   varying vec2 vP;
@@ -24,9 +23,9 @@ const vertexShader = /* glsl */ `
   }
 `;
 
-/** A black hole seen from just above its disc: the shadow, a thin photon ring, the disc in front,
- *  and the far side of the disc bent up over the top by gravity. The side turning toward us is
- *  brighter and whiter. Output is premultiplied, so the dark halo also dims the stars behind it. */
+/** A black hole after the scientists' renderings: a dark shadow inside a glowing golden halo
+ *  (the far side of the disc bent round by gravity) and a thin fiery disc crossing in front.
+ *  Output is premultiplied; the scene behind is bent round the hole (lensing). */
 const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform sampler2D uScene;
@@ -36,7 +35,6 @@ const fragmentShader = /* glsl */ `
   uniform float uExposure;
   varying vec2 vP;
   const float RS = ${RS.toFixed(3)};
-  const float RIN = ${RIN.toFixed(3)};
   const float ROUT = ${ROUT.toFixed(3)};
   const float TILT = ${TILT.toFixed(3)};
 
@@ -49,7 +47,7 @@ const fragmentShader = /* glsl */ `
   }
   float fbm(vec2 p) {
     float v = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+    for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
     return v;
   }
 
@@ -62,55 +60,64 @@ const fragmentShader = /* glsl */ `
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   }
 
-  vec3 disc(float rad, float dx, float dz) {
-    float x = (rad - RIN) / (ROUT - RIN);
-    if (x <= 0.0 || x >= 1.0) return vec3(0.0);
-    float glow = pow(1.0 - x, 1.7) * smoothstep(0.0, 0.05, x);
-    // Inner gas turns faster than outer gas.
-    float phi = atan(dz, dx) + uTime * 0.35 / pow(max(rad, 0.2), 1.5);
-    float n = fbm(vec2(rad * 18.0 + cos(phi) * 1.3, sin(phi) * 1.3 + rad * 2.0));
-    float streak = 0.45 + 0.9 * pow(n, 1.5);
-    float dop = pow(clamp(1.0 - 0.62 * dx / max(rad, 0.001), 0.25, 1.8), 2.2);
-    float k = (1.0 - x) * (1.0 - x);
-    vec3 col = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.97, 0.9), k);
-    col += clamp(dop - 1.0, 0.0, 1.0) * vec3(-0.08, 0.0, 0.12);
-    return col * glow * streak * dop * 1.7;
-  }
+  float sq(float v) { return v * v; }
+
+  // Heat to colour: deep orange, then gold, then white-hot.
+  vec3 fire(float h) { return vec3(clamp(h * 1.15, 0.0, 1.0), clamp(h * 0.78 - 0.16, 0.0, 1.0), clamp(h * 0.55 - 0.5, 0.0, 1.0)); }
 
   void main() {
     vec2 p = vP;
     float r = length(p);
-    vec3 col = vec3(0.0);
+    float phi = atan(p.y, p.x);
+    float heat = 0.0;
 
-    // The far side of the disc, bent into a ring around the shadow (bright on top, faint below).
-    float lr = r - RS * 1.06;
-    if (lr > 0.0) {
-      float radL = RIN + lr * 2.6;
-      float ang = atan(p.y, p.x);
-      float w = (0.22 + 0.95 * smoothstep(-0.35, 0.75, p.y / max(r, 0.001))) * exp(-lr / 0.12);
-      col += disc(radL, radL * cos(ang), radL * sin(ang)) * w;
+    // The far side and underside of the disc, bent by gravity into a full halo round the shadow,
+    // sitting a little high; tangled wisps flow round it.
+    float u = (length(vec2(p.x, p.y - RS * 0.06)) - RS * 1.02) / (RS * 0.78);
+    if (u > 0.0) {
+      float prof = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.55, 1.0, u)) * (1.0 - 0.35 * clamp(u, 0.0, 1.0));
+      vec2 c = vec2(cos(phi + uTime * 0.25), sin(phi + uTime * 0.25));
+      float q = fbm(c * 3.0 + vec2(u * 6.0, u * 2.0));
+      float n = fbm(c * 2.6 + vec2(u * 12.0 + q * 1.8, u * 3.0 + q * 1.2));
+      float wisps = 0.12 + 5.76 * pow(n, 3.2);
+      heat += prof * (wisps * (0.8 + 0.2 * abs(sin(phi))) * 1.6 + 0.25);
+      heat += exp(-max(u - 0.7, 0.0) / 0.25) * 0.12 * step(RS, r);
     }
+    heat += exp(-sq((r - RS) / 0.004)) * 1.6;
+    // Inside the shadow: almost black, with one faint inner ring.
+    if (r < RS * 0.97) heat = exp(-sq((r - RS * 0.88) / 0.003)) * 0.35 + 0.06;
+    float shadow = 1.0 - smoothstep(RS * 0.97, RS, r);
 
-    float shadow = 1.0 - smoothstep(RS * 0.97, RS * 1.03, r);
-    col *= 1.0 - shadow;
-
-    float ring = exp(-pow((r - RS * 1.04) / 0.007, 2.0)) * (1.0 - 0.45 * p.x / max(r, 0.001));
-    col += ring * vec3(1.0, 0.88, 0.72) * 1.1;
-
-    // The near side of the disc passes in front of the shadow; the far side only where it isn't behind it.
+    // The thin disc seen almost edge-on; its near side crosses in front of the shadow.
     float dz = -p.y / TILT;
     float rad = length(vec2(p.x, dz));
-    if (dz > 0.0 || r > RS * 1.03) col += disc(rad, p.x, dz);
+    float x = (rad - RS * 1.15) / (ROUT - RS * 1.15);
+    if (x > 0.0 && x < 1.0 && (dz > 0.0 || r > RS)) {
+      float prof = pow(1.0 - x, 1.4) * smoothstep(0.0, 0.03, x);
+      // Inner gas turns faster than outer gas.
+      float pd = atan(dz, p.x) + uTime * 0.3 / pow(max(rad, 0.2), 1.5);
+      vec2 c = vec2(cos(pd), sin(pd));
+      float dq = fbm(c * 3.0 + vec2(rad * 5.0, 0.0));
+      float n = fbm(vec2(rad * 16.0, rad * 2.5) + c * 2.2 + vec2(dq * 1.6, dq));
+      float wisps = 0.2 + 5.4 * pow(n, 3.0);
+      float dop = 1.0 - 0.3 * p.x / max(rad, 0.001);
+      heat += prof * wisps * dop * 2.3 * (1.0 + 1.2 * exp(-(rad - RS) / 0.15));
+    }
 
-    col += exp(-r * 5.0) * (1.0 - shadow) * vec3(1.0, 0.55, 0.25) * 0.12;
-    col = col / (1.0 + col * 0.35);
+    float outside = step(RS * 0.98, r);
+    heat += exp(-max(r - RS, 0.0) / 0.12) * 0.3 * outside
+          + exp(-abs(p.y) / 0.025) * exp(-abs(p.x) / 0.5) * 0.25
+          + exp(-max(r - RS, 0.0) / 0.3) * 0.12 * outside;
+    vec3 col = fire(heat);
+    col = col / (1.0 + col * 0.15);
+    col *= 1.0 - smoothstep(0.9, 1.0, r);
     float a = clamp(max(shadow, max(col.r, max(col.g, col.b))), 0.0, 1.0);
 
     // Gravitational lensing: light from behind is bent round the hole, so stars and the planet
     // next to it smear into arcs, with a mirrored image just outside the shadow.
     vec2 d = gl_FragCoord.xy - uCenter;
     float rp = max(length(d), 1.0);
-    float einstein = uShadowPx * 2.0;
+    float einstein = uShadowPx * 1.6;
     float lens = 1.0 - smoothstep(0.5, 0.95, r);
     vec2 bent = uCenter + d * (1.0 - einstein * einstein / (rp * rp));
     vec2 src = clamp(mix(gl_FragCoord.xy, bent, lens), vec2(0.5), uResolution - 0.5);
