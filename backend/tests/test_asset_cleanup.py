@@ -57,6 +57,24 @@ class AssetCleanupTests(unittest.TestCase):
         self.assertFalse(mine.exists())
         self.assertTrue(shared.exists() and stranger.exists())
 
+    def test_images_taken_out_of_a_note_go_when_saved(self):
+        kept, dropped, shared = self.make("kept.png", 0), self.make("dropped.png", 0), self.make("shared.png", 0)
+        client = fake_session(['<img src="/assets/kept.png">', '<img src="/assets/shared.png">'])
+        with patch.object(asset_cleanup, "neo4j_client", client):
+            removed = asset_cleanup.remove_dropped_assets(
+                '<img src="/assets/kept.png"><img src="/assets/dropped.png"><img src="/assets/shared.png">',
+                '<img class="img-s" src="/assets/kept.png">',
+            )
+        self.assertEqual(removed, ["dropped.png"])
+        self.assertTrue(kept.exists() and shared.exists())
+        self.assertFalse(dropped.exists())
+
+    def test_edit_without_dropped_images_does_not_touch_the_database(self):
+        client = MagicMock()
+        with patch.object(asset_cleanup, "neo4j_client", client):
+            self.assertEqual(asset_cleanup.remove_dropped_assets('<img src="/assets/a.png">', '<p>글</p><img src="/assets/a.png">'), [])
+        client.get_session.assert_not_called()
+
     def test_record_without_images_does_not_touch_the_database(self):
         client = fake_session([])
         with patch.object(asset_cleanup, "neo4j_client", client):

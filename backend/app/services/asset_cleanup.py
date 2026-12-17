@@ -1,7 +1,7 @@
 """Removes note images (sketches) that no record uses any more.
 
-A deleted record's own images go right away. Everything else (images dropped from a note
-while editing, sketches in a draft that was never saved, images of deleted moons, planets
+A deleted record's own images go right away, and so do images taken out of a note when the
+edit is saved. Everything else (sketches in a draft that was never saved, images of deleted moons, planets
 or profiles) is swept once a day, after the automatic backup, and only when the file is
 at least a day old, so a sketch in a note being written now is never touched.
 """
@@ -64,12 +64,21 @@ def remove_unused_assets(only: set[str] | None = None, min_age_seconds: float = 
 
 def remove_record_assets(html: str | None) -> list[str]:
     """After a record is deleted: its images go now, unless another record uses them too."""
-    names = asset_names(html)
+    return _remove_now(asset_names(html))
+
+
+def remove_dropped_assets(old_html: str | None, new_html: str | None) -> list[str]:
+    """After an edit is saved: images that were in the note and no longer are go now,
+    unless another record uses them too."""
+    return _remove_now(asset_names(old_html) - asset_names(new_html))
+
+
+def _remove_now(names: set[str]) -> list[str]:
     if not names:
         return []
     try:
         return remove_unused_assets(only=names, min_age_seconds=0)
     except Exception:
-        # The record is already gone; the daily sweep will try again.
-        logger.exception("Could not clean up images of a deleted record")
+        # The record is already saved or gone; the daily sweep will try again.
+        logger.exception("Could not clean up images no record uses")
         return []

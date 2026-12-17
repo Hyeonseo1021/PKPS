@@ -2,7 +2,7 @@ from fastapi import APIRouter, Header, HTTPException
 from typing import List
 from app.models.schemas import KnowledgeRecord, KnowledgeRecordCreate, KnowledgeRecordUpdate
 from app.services.neo4j_service import neo4j_service
-from app.services.asset_cleanup import remove_record_assets
+from app.services.asset_cleanup import remove_dropped_assets, remove_record_assets
 
 router = APIRouter()
 
@@ -19,9 +19,13 @@ def create_record(record: KnowledgeRecordCreate, x_profile_id: str = Header(alia
 
 @router.put("/{record_id}", response_model=KnowledgeRecord)
 def update_record(record_id: str, updates: KnowledgeRecordUpdate, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
+    existing = neo4j_service.get_record(record_id) if updates.content is not None else None
     updated = neo4j_service.update_record(x_profile_id, record_id, updates)
     if not updated:
         raise HTTPException(status_code=404, detail="Record not found")
+    if existing:
+        # Sketches deleted from the note go with the save.
+        remove_dropped_assets(existing.get("content"), updates.content)
     return updated
 
 @router.delete("/{record_id}")

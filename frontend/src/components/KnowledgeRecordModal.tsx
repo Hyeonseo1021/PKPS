@@ -10,6 +10,7 @@ import { getReviewDueType } from '../utils/reviewSchedule';
 import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
+import { NoteImageTools } from './NoteImageTools';
 import { PastSessions } from './PastSessions';
 import { EMPTY_DRAFT, draftChanged, type DraftFields } from '../utils/recordDraft';
 import type { RecordTarget } from '../store/appStore';
@@ -594,15 +595,18 @@ export const KnowledgeRecordModal = () => {
                 disabled={isMutating}
                 className="mt-4 w-full border-b border-white/[0.07] bg-transparent pb-6 text-xl text-white/85 outline-none placeholder:text-white/45"
               />
-              <div
-                ref={editorRef}
-                contentEditable={!isMutating}
-                suppressContentEditableWarning
-                data-placeholder="여기에 배운 내용을 자유롭게 적어 보세요."
-                className="note-body note-serif mt-8 min-h-[55vh] outline-none"
-                style={{ wordBreak: 'keep-all', overflowWrap: 'anywhere' }}
-                onFocus={(e) => { if (e.currentTarget.innerHTML === '') e.currentTarget.innerHTML = '<p><br></p>'; }}
-              />
+              <div className="relative mt-8">
+                <div
+                  ref={editorRef}
+                  contentEditable={!isMutating}
+                  suppressContentEditableWarning
+                  data-placeholder="여기에 배운 내용을 자유롭게 적어 보세요."
+                  className="note-body note-serif min-h-[55vh] outline-none"
+                  style={{ wordBreak: 'keep-all', overflowWrap: 'anywhere' }}
+                  onFocus={(e) => { if (e.currentTarget.innerHTML === '') e.currentTarget.innerHTML = '<p><br></p>'; }}
+                />
+                <NoteImageTools editorRef={editorRef} disabled={isMutating} />
+              </div>
             </div>
 
             {/* Properties rail */}
