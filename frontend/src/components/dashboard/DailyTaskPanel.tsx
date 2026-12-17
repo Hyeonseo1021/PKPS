@@ -84,7 +84,6 @@ export const DailyTaskPanel = () => {
               >
                 {nothingDue ? '연습 화면 열기' : '복습 시작하기'}
               </button>
-              <p className="mt-2 text-center text-xs text-white/55">태양을 눌러도 열려요</p>
             </>
           )}
         </section>

@@ -104,10 +104,6 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         <div className="border-b border-white/10 pb-5 mb-8">
           <div className="flex items-center mb-3">
             <div className={`px-3 py-1 rounded-full text-xs tracking-[0.2em] font-medium transition-colors duration-300 ${isLocked ? 'bg-success/10 text-success' : 'bg-white/5 text-white/60'}`}>
-              <div className="flex items-center gap-2">
-                {isLocked && <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />}
-                {isLocked ? 'TARGET LOCKED' : 'AWAITING TARGET'}
-              </div>
             </div>
           </div>
           <h2 className="text-2xl font-normal text-white/95 tracking-[0.15em]">{title}</h2>
@@ -129,7 +125,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 학습 언어: 외계인이 이 언어로 묻고 듣고 말한다 */}
         {showLanguage && (
           <div className="mb-8">
-            <p className="mb-3 px-1 text-white/60 text-xs tracking-[0.2em] font-medium">LANGUAGE · 외계인 통화 언어</p>
+            <p className="mb-3 px-1 text-white/60 text-xs tracking-[0.2em] font-medium">언어</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="학습 언어">
               {STUDY_LANGUAGES.map(lang => {
                 const active = lang.code === language;
@@ -157,7 +153,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 난이도 슬라이더 */}
         <div className="mb-10">
           <div className="flex items-end justify-between mb-4 px-1">
-            <p className="text-white/60 text-xs tracking-[0.2em] font-medium">DIFFICULTY LEVEL</p>
+            <p className="text-white/60 text-xs tracking-[0.2em] font-medium">난이도</p>
             <p
               className="text-xs tracking-[0.2em] font-medium transition-colors duration-150"
               style={{ color: liveColor, textShadow: `0 0 15px ${liveColor}80` }}
@@ -220,7 +216,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
               boxShadow: `0 0 20px ${liveColor}10`
             }}
           >
-            {isSaving ? '저장 중...' : initialName ? 'UPDATE ORBIT' : 'INITIALIZE ORBIT'}
+            {isSaving ? '저장 중...' : initialName ? '업데이트' : '생성'}
           </button>
         </div>
       </form>

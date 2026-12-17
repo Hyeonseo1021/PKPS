@@ -231,7 +231,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
             </div>
             <div className="bg-hologram-cyan/10 backdrop-blur-md px-5 py-2 rounded-full border border-hologram-cyan/20 self-start">
               <p className="text-hologram-cyan/90 text-xs tracking-[0.2em] font-medium uppercase">
-                TARGET: {planet.name} NATIVE · {studyLanguage.label}
+                행성: {planet.name} | 언어: {studyLanguage.label}
               </p>
             </div>
           </div>
@@ -241,7 +241,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
               onClick={handleClose}
               className="px-8 py-3.5 bg-danger/10 border border-danger/20 text-danger hover:bg-danger/20 hover:text-white hover:border-danger/40 transition-all text-sm tracking-[0.2em] rounded-full backdrop-blur-xl font-bold shadow-[0_0_20px_rgba(var(--danger-rgb),0.1)]"
             >
-              END CALL
+              종료
             </button>
           </div>
         </div>
@@ -254,7 +254,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
             <div className="p-10 bg-white/5 border border-white/10 rounded-[40px] backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] flex flex-col transition-all duration-500">
               <div className="flex items-center gap-3 mb-5">
                 <div className="w-2 h-2 rounded-full bg-hologram-cyan shadow-[0_0_8px_var(--accent)] animate-pulse" />
-                <p className="text-white/60 text-xs tracking-[0.2em] font-medium uppercase">NATIVE TRANSMISSION</p>
+                <p className="text-white/60 text-xs tracking-[0.2em] font-medium uppercase">연결됨</p>
                 {inFollowUp && (status === 'questioning' || status === 'answering') && (
                   <span className="ml-auto rounded-full border border-hologram-blue/30 bg-hologram-blue/10 px-4 py-1 text-xs font-medium text-hologram-blue">
                     꼬리 질문 {followUps.length + 1} / {MAX_FOLLOW_UPS}

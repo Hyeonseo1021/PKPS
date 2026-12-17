@@ -11,7 +11,7 @@ export const OrbitMapPanel = () => {
     <div className="p-8 bg-black/40 backdrop-blur-3xl border border-white/5 rounded-xl shadow-2xl h-full relative overflow-hidden">
       <div className="absolute top-0 left-0 w-full h-1 bg-white/20" />
 
-      <h2 className="text-white/78 font-medium tracking-[0.2em] mb-6 text-sm">SATELLITE NETWORK</h2>
+      <h2 className="text-white/78 font-medium tracking-[0.2em] mb-6 text-sm">위성 탐색</h2>
 
       <div className="flex space-x-4 overflow-x-auto pb-4 custom-scrollbar">
         {planet.moons.map(sat => (
@@ -25,7 +25,7 @@ export const OrbitMapPanel = () => {
         ))}
         {planet.moons.length === 0 && (
           <div className="w-full text-center text-white/45 text-sm py-8 font-normal tracking-widest">
-            NO SATELLITES DETECTED
+            위성이 탐지되지 않습니다.
           </div>
         )}
       </div>

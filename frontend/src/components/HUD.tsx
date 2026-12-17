@@ -68,8 +68,6 @@ export const HUD = ({ children }: { children: ReactNode }) => {
               <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
               <span className="text-white/90">SYSTEM <span className="text-white font-medium">ON</span></span>
             </div>
-            <span className="w-px h-3 bg-white/20"></span>
-            <span className="text-white/78">ORBIT <span className="text-hologram-cyan">STABLE</span></span>
           </div>
         </div>
 
@@ -108,8 +106,8 @@ export const HUD = ({ children }: { children: ReactNode }) => {
       {/* Modals & Overlays */}
       {showAddModal && (
         <AddSubjectModal
-          title="새로운 탐사 목표 (행성) 추가"
-          placeholder="목표명"
+          title="행성 추가"
+          placeholder="행성명"
           showLanguage
           onClose={() => setShowAddModal(false)}
           onSubmit={(name, difficulty, language) => addPlanet(name, difficulty, language)}
