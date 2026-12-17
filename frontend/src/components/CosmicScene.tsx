@@ -2,9 +2,10 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls, Stars, Ring, Html } from '@react-three/drei';
 import { getDifficultyColor, useAppStore, type Planet, type Moon } from '../store/appStore';
 import { useEffect, useMemo, useRef } from 'react';
-import { generateClouds, generateGlow, generateRings, generateSunSurface, generateSurface, planetLook, type SurfacePixels } from '../utils/planetSurface';
+import { PLANET_KINDS, generateClouds, generateGlow, generateRings, generateSunSurface, generateSurface, planetLook, type SurfacePixels } from '../utils/planetSurface';
 import * as THREE from 'three';
 import { SpaceEventVisuals } from './SpaceEventVisuals';
+import { useLazyTexture } from './lazyTexture';
 
 type SceneTime = { current: number };
 
@@ -113,11 +114,9 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
   // Colour follows difficulty and the current palette, not the colour stored when the moon was created.
   const moonColor = getDifficultyColor(moon.difficulty);
   // Moons are airless: grey rock, or ice for the occasional icy one. The orbit carries the difficulty colour.
-  const surface = useMemo(() => {
-    const kind = planetLook(moon.id, moonColor).kind === 'ice' ? 'ice' : 'rocky';
-    return textureFrom(generateSurface(moon.id, moonColor, kind, 256, 128));
-  }, [moon.id, moonColor]);
-  useEffect(() => () => surface.dispose(), [surface]);
+  const moonKind = planetLook(moon.id, moonColor).kind === 'ice' ? 'ice' : 'rocky';
+  const surface = useLazyTexture(`moon:${moon.id}`, `moon:${moon.id}:${moonKind}`,
+    () => textureFrom(generateSurface(moon.id, moonColor, moonKind, 256, 128)));
 
   useFrame((_, delta) => {
     if (ref.current) ref.current.rotation.y = moon.initialAngle + sceneTime.current * moon.orbitSpeed;
@@ -138,7 +137,8 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
           }}
         >
           <sphereGeometry args={[0.25, 48, 48]} />
-          <meshStandardMaterial map={surface} roughness={0.95} metalness={0} />
+          {/* Grey until its surface is drawn (see lazyTexture). */}
+          <meshStandardMaterial key={surface ? 'textured' : 'plain'} map={surface} color={surface ? '#ffffff' : '#8d949c'} roughness={0.95} metalness={0} />
         </mesh>
         <Html position={[0, 0.6, 0]} center style={{ color: 'white', fontSize: '15px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 6px #000' }}>{moon.name}</Html>
       </group>
@@ -157,18 +157,19 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
   const planetColor = getDifficultyColor(planet.difficulty);
 
   const look = useMemo(() => planetLook(planet.id, planetColor, planet.surfaceKind), [planet.id, planetColor, planet.surfaceKind]);
-  const surface = useMemo(() => textureFrom(generateSurface(planet.id, planetColor, look.kind)), [planet.id, planetColor, look.kind]);
-  const clouds = useMemo(() => (look.hasClouds ? textureFrom(generateClouds(planet.id, 512, 256, look.kind === 'ocean' ? 0.5 : 0.45)) : null), [planet.id, look.hasClouds, look.kind]);
-  const glow = useMemo(() => (look.glows ? textureFrom(generateGlow(planet.id)) : null), [planet.id, look.glows]);
-  const rings = useMemo(() => (look.hasRings ? textureFrom(generateRings(planet.id, planetColor), THREE.ClampToEdgeWrapping) : null), [planet.id, planetColor, look.hasRings]);
+  // Drawn one at a time between frames (lazyTexture); until then the planet is its kind's plain colour.
+  const surface = useLazyTexture(`surface:${planet.id}`, `surface:${planet.id}:${look.kind}`,
+    () => textureFrom(generateSurface(planet.id, planetColor, look.kind)));
+  const clouds = useLazyTexture(`clouds:${planet.id}`, look.hasClouds ? `clouds:${planet.id}:${look.kind}` : null,
+    () => textureFrom(generateClouds(planet.id, 512, 256, look.kind === 'ocean' ? 0.5 : 0.45)));
+  const glow = useLazyTexture(`glow:${planet.id}`, look.glows ? `glow:${planet.id}` : null, () => textureFrom(generateGlow(planet.id)));
+  const rings = useLazyTexture(`rings:${planet.id}`, look.hasRings ? `rings:${planet.id}:${planetColor}` : null,
+    () => textureFrom(generateRings(planet.id, planetColor), THREE.ClampToEdgeWrapping));
+  const placeholder = PLANET_KINDS.find(k => k.kind === look.kind)?.swatch ?? '#8d949c';
   const ringGeometry = useMemo(() => (look.hasRings ? radialRingGeometry(PLANET_RADIUS * 1.35, PLANET_RADIUS * 2.3) : null), [look.hasRings]);
   useEffect(() => () => {
-    surface.dispose();
-    clouds?.dispose();
-    glow?.dispose();
-    rings?.dispose();
     ringGeometry?.dispose();
-  }, [surface, clouds, glow, rings, ringGeometry]);
+  }, [ringGeometry]);
 
   useFrame((_, delta) => {
     if (ref.current) ref.current.rotation.y = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
@@ -198,11 +199,14 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
             }}
           >
             <sphereGeometry args={[PLANET_RADIUS, 96, 96]} />
+            {/* Rebuilt when a map arrives: three.js compiles a material for the maps it has. */}
             <meshStandardMaterial
+              key={`${surface ? 'map' : 'plain'}-${glow ? 'glow' : 'dark'}`}
               map={surface}
+              color={surface ? '#ffffff' : placeholder}
               roughness={look.kind === 'gas' ? 0.75 : look.kind === 'ocean' ? 0.6 : 0.9}
               metalness={0}
-              emissiveMap={glow ?? undefined}
+              emissiveMap={glow}
               emissive={glow ? '#ffffff' : '#000000'}
               emissiveIntensity={glow ? 1.4 : 0}
             />
