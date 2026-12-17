@@ -66,7 +66,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
           <div className="h-12 px-5 flex items-center gap-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm tracking-[0.2em]">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
-              <span className="text-white/90">SYSTEM <span className="text-white font-medium">ON</span></span>
+              <span className="text-white/90">학습 우주 <span className="text-white font-medium">켜짐</span></span>
             </div>
           </div>
         </div>

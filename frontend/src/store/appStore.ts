@@ -32,6 +32,9 @@ export interface Planet {
   examName?: string | null;
 }
 
+/** Words for difficulty 1-5, as on the slider when making a planet or moon. */
+export const difficultyLabel = (diff: number) => ['쉬움', '보통', '어려움', '매우 어려움', '최고'][Math.min(5, Math.max(1, Math.round(diff))) - 1];
+
 export const getDifficultyColor = (diff: number) => {
   // Starlight palette, livelier since 12/16: blue -> green -> yellow -> orange -> rose.
   if (diff === 1) return '#7fb2ff';

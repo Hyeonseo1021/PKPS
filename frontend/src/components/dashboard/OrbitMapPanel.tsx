@@ -1,4 +1,4 @@
-import { getDifficultyColor, useAppStore } from '../../store/appStore';
+import { difficultyLabel, getDifficultyColor, useAppStore } from '../../store/appStore';
 
 export const OrbitMapPanel = () => {
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
@@ -19,7 +19,7 @@ export const OrbitMapPanel = () => {
             <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity" style={{ backgroundColor: getDifficultyColor(sat.difficulty) }} />
             <span className="text-white/95 font-normal tracking-wider text-sm mb-2">{sat.name}</span>
             <span className="text-xs tracking-widest " style={{ color: getDifficultyColor(sat.difficulty) }}>
-              Lvl.{sat.difficulty}
+              난이도 {sat.difficulty} · {difficultyLabel(sat.difficulty)}
             </span>
           </div>
         ))}

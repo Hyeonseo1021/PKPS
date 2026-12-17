@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { getDifficultyColor } from '../store/appStore';
+import { difficultyLabel, getDifficultyColor } from '../store/appStore';
 import { requestErrorMessage } from '../utils/apiError';
 import { DEFAULT_LANGUAGE, STUDY_LANGUAGES } from '../utils/languages';
 
@@ -15,13 +15,7 @@ interface Props {
   onSubmit: (name: string, difficulty: number, language: string) => Promise<void>;
 }
 
-const DIFF_LABELS = [
-  { level: 1, label: 'LOW' },
-  { level: 2, label: 'MID' },
-  { level: 3, label: 'HIGH' },
-  { level: 4, label: 'EXT' },
-  { level: 5, label: 'MAX' },
-];
+const DIFF_LABELS = [1, 2, 3, 4, 5].map(level => ({ level, label: difficultyLabel(level) }));
 
 // --- 색상 보간 유틸: getDifficultyColor(1~5)의 5개 색을 % 위치에 맞게 부드럽게 섞는다 ---
 const hexToRgb = (hex: string) => {
@@ -80,7 +74,6 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
     }
   };
 
-  const isLocked = name.trim().length > 0;
 
   return (
     <div className="absolute inset-0 z-[300] bg-base/60 backdrop-blur-md flex items-center justify-center pointer-events-auto transition-all" onMouseDown={() => { if (!submitInFlight.current) onClose(); }}>
@@ -102,10 +95,6 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
 
         {/* 헤더 */}
         <div className="border-b border-white/10 pb-5 mb-8">
-          <div className="flex items-center mb-3">
-            <div className={`px-3 py-1 rounded-full text-xs tracking-[0.2em] font-medium transition-colors duration-300 ${isLocked ? 'bg-success/10 text-success' : 'bg-white/5 text-white/60'}`}>
-            </div>
-          </div>
           <h2 className="text-2xl font-normal text-white/95 tracking-[0.15em]">{title}</h2>
         </div>
 
@@ -158,7 +147,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
               className="text-xs tracking-[0.2em] font-medium transition-colors duration-150"
               style={{ color: liveColor, textShadow: `0 0 15px ${liveColor}80` }}
             >
-              LV.{nearestLevel} <span className="mx-1 text-white/35">|</span> {nearestLabel} <span className="mx-1 text-white/35">|</span> {Math.round(percent)}%
+              난이도 {nearestLevel} <span className="mx-1 text-white/35">|</span> {nearestLabel} <span className="mx-1 text-white/35">|</span> {Math.round(percent)}%
             </p>
           </div>
 
@@ -190,7 +179,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
                       style={{ height: active ? 6 : 3, backgroundColor: active ? c : 'rgba(255,255,255,0.2)' }}
                     />
                     <span
-                      className="text-xs tracking-[0.1em] font-medium transition-colors duration-300"
+                      className="whitespace-nowrap text-xs font-medium transition-colors duration-300"
                       style={{ color: active ? c : 'rgba(255,255,255,0.3)' }}
                     >
                       {d.label}
