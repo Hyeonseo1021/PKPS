@@ -4,6 +4,7 @@ import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/
 import { API_BASE } from '../utils/api';
 import { HologramAlien } from './HologramAlien';
 import { getStudyLanguage } from '../utils/languages';
+import { KoreanMeaning } from './KoreanMeaning';
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
 import { speakingFeedback, type SpeakingFeedback } from '../utils/speakingFeedback';
 import { SpeakingFeedbackPanel } from './SpeakingFeedbackPanel';
@@ -277,6 +278,9 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                 >
                   {speaking ? '■ 음성 멈추기' : '▶ 질문 다시 듣기'}
                 </button>
+              )}
+              {(status === 'questioning' || status === 'answering') && question && (
+                <KoreanMeaning key={question} text={question} className="mt-3" />
               )}
 
               {/*[cite: 5] Mastery Score Badge */}

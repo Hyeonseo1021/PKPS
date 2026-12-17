@@ -5,7 +5,7 @@ from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.services import progress_service
-from app.services.ai_service import AIServiceError, generate_quiz_questions, grade_short_answer
+from app.services.ai_service import AIServiceError, generate_quiz_questions, grade_short_answer, translate_to_korean
 from app.services.practice_service import practice_service, study_streak
 from app.services.srs import local_today
 
@@ -108,6 +108,16 @@ class Outcomes(BaseModel):
 def save_outcomes(payload: Outcomes, x_profile_id: str = ProfileHeader) -> dict:
     """Remembers what was missed in a session (and forgets what was answered right)."""
     return {"changed": practice_service.record_outcomes(x_profile_id, [o.model_dump() for o in payload.outcomes])}
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/translate")
+def translate(payload: TranslateRequest) -> dict:
+    """Korean meaning of a question asked in the study language (alien call, quiz, talk)."""
+    return {"korean": translate_to_korean(payload.text)}
 
 
 @router.get("/progress")

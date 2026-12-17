@@ -5,6 +5,7 @@ import { API_BASE, profileHeaders } from '../utils/api';
 import { boldPhrases, buildCloze, htmlToText, isClozeCorrect, type ClozeItem } from '../utils/cloze';
 import { type SpaceEvent } from '../utils/spaceEvents';
 import { interleave, recordsInScope, scoreFromResults, termsInScope } from '../utils/practice';
+import { KoreanMeaning } from './KoreanMeaning';
 
 
 // quick: no AI, starts at once (used by space events).
@@ -534,6 +535,7 @@ const QuizCard = ({ question, title, onAnswer }: { question: QuizQuestion; title
     <div>
       <p className="text-sm text-white/65">{isChoice ? '객관식' : '단답형'} · {title}</p>
       <p className="note-serif mt-4 text-3xl leading-snug text-white">{question.question}</p>
+      <KoreanMeaning text={[question.question, ...question.choices.map(choice => `- ${choice}`)].join('\n')} className="mt-4" />
       {isChoice ? (
         <div className="mt-10 flex flex-col gap-2">
           {question.choices.map(choice => {

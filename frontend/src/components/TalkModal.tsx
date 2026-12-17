@@ -3,6 +3,7 @@ import { useAppStore } from '../store/appStore';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { API_BASE } from '../utils/api';
 import { getStudyLanguage } from '../utils/languages';
+import { KoreanMeaning } from './KoreanMeaning';
 import { isMemo } from '../utils/records';
 import { speakingFeedback } from '../utils/speakingFeedback';
 import {
@@ -348,6 +349,7 @@ const TalkContent = ({ moonId, recordId }: { moonId: string; recordId?: string }
               <p className="text-sm text-white/65">청중 질문 {qaIndex + 1} / {questions.length}</p>
               <p className="text-2xl leading-relaxed text-white">{questions[qaIndex]}</p>
               <button onClick={() => speak(questions[qaIndex])} className="self-start text-sm text-white/65 hover:text-white">질문 다시 듣기</button>
+              <KoreanMeaning key={questions[qaIndex]} text={questions[qaIndex]} />
               <textarea
                 value={answers[qaIndex] ?? ''}
                 onChange={e => setAnswers(list => list.map((a, i) => (i === qaIndex ? e.target.value : a)))}

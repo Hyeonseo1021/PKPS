@@ -19,3 +19,12 @@ test('other images and links are left alone', () => {
   assert.equal(assetsForDisplay(html), html);
   assert.equal(assetsForStorage(html), html);
 });
+
+test('a Korean meaning is offered only for questions without Hangul', async () => {
+  const { needsKoreanMeaning } = await import('../src/utils/languages.ts');
+  assert.equal(needsKoreanMeaning('What is overfitting?'), true);
+  assert.equal(needsKoreanMeaning('¿Qué es el sobreajuste?'), true);
+  assert.equal(needsKoreanMeaning('과적합이란 무엇인가요?'), false);
+  assert.equal(needsKoreanMeaning('Dropout은 왜 쓰나요?'), false);
+  assert.equal(needsKoreanMeaning('1 + 1 = ?'), false);
+});

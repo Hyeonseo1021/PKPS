@@ -20,3 +20,6 @@ export const DEFAULT_LANGUAGE = 'ko';
 
 export const getStudyLanguage = (code?: string | null): StudyLanguage =>
   STUDY_LANGUAGES.find(lang => lang.code === code) ?? STUDY_LANGUAGES[0];
+
+/** True for text with letters but no Hangul: a question asked in a study language. */
+export const needsKoreanMeaning = (text: string) => /\p{L}/u.test(text) && !/[\u3131-\u318e\uac00-\ud7a3]/.test(text);

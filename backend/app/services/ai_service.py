@@ -321,6 +321,34 @@ def generate_moon_summary(moon_name: str, records: list) -> str:
     ]
     return _call_lm_studio(messages)
 
+_TRANSLATIONS: dict[str, str] = {}
+_TRANSLATIONS_KEPT = 300
+
+
+def translate_to_korean(text: str) -> str:
+    """A natural Korean rendering of a question (and its choices) asked in a study language.
+
+    Kept in memory, so opening the same question's meaning again costs nothing.
+    """
+    text = text.strip()
+    if text in _TRANSLATIONS:
+        return _TRANSLATIONS[text]
+    messages = [
+        {"role": "system", "content": (
+            "너는 외국어 학습자를 돕는 번역가이다. 주어진 글을 자연스러운 한국어로 옮겨라. "
+            "줄 나눔은 그대로 지키고, 설명이나 따옴표 없이 번역문만 답하라. 전문 용어는 한국어 뒤 괄호에 원문을 적어도 된다."
+        )},
+        {"role": "user", "content": text},
+    ]
+    korean = _call_lm_studio(messages, GRADING).strip().strip('"')
+    if not korean:
+        raise AIFormatError("번역을 받지 못했습니다. 다시 시도해 주세요.")
+    if len(_TRANSLATIONS) >= _TRANSLATIONS_KEPT:
+        _TRANSLATIONS.pop(next(iter(_TRANSLATIONS)))
+    _TRANSLATIONS[text] = korean
+    return korean
+
+
 CARD_LIMITS = {"title": 240, "summary": 5000, "content": 50000}
 
 
