@@ -11,84 +11,11 @@ import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
 import { NoteImageTools } from './NoteImageTools';
+import { DrawingPad } from './DrawingPad';
 import { trimTrailingBlankLines } from '../utils/noteImages';
 import { PastSessions } from './PastSessions';
 import { EMPTY_DRAFT, draftChanged, type DraftFields } from '../utils/recordDraft';
 import type { RecordTarget } from '../store/appStore';
-
-// --- 드로잉 패드 모달 컴포넌트 ---
-const DrawingPadModal = ({ onInsert, onCancel }: { onInsert: (dataUrl: string) => void, onCancel: () => void }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
-    setIsDrawing(true);
-  };
-
-  const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
-    // Canvas can't use CSS variables directly, so read the theme's accent colour.
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#bfe0ff';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-  };
-
-  const stopDrawing = () => {
-    setIsDrawing(false);
-  };
-
-  return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md">
-      <div className="bg-panel border border-white/10 p-6 rounded-2xl flex flex-col shadow-2xl">
-        <h3 className="note-serif text-white text-xl mb-4">손그림</h3>
-        <canvas
-          ref={canvasRef}
-          width={800}
-          height={500}
-          onMouseDown={startDrawing}
-          onMouseMove={draw}
-          onMouseUp={stopDrawing}
-          onMouseOut={stopDrawing}
-          className="bg-base border border-white/10 rounded-xl cursor-crosshair"
-        />
-        <div className="flex gap-4 mt-6 w-full justify-end">
-          <button onClick={onCancel} className="px-4 py-2 rounded-lg text-white/70 hover:text-white transition-colors text-sm">취소</button>
-          <button onClick={() => {
-            if (canvasRef.current) {
-               // 투명 배경을 검은색으로 채워서 변환
-               const tmpCanvas = document.createElement('canvas');
-               tmpCanvas.width = 800; tmpCanvas.height = 500;
-               const tCtx = tmpCanvas.getContext('2d');
-               if (tCtx) {
-                 tCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0a0b0d';
-                 tCtx.fillRect(0,0,800,500);
-                 tCtx.drawImage(canvasRef.current, 0, 0);
-                 onInsert(tmpCanvas.toDataURL('image/png'));
-               }
-            }
-          }} className="px-5 py-2 rounded-lg bg-hologram-cyan text-black font-medium text-sm hover:bg-white transition-colors">
-            기록에 넣기
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 
 const understandingLabel = (level: number) =>
   level < 30 ? '막 배운 단계' : level < 60 ? '대략 설명할 수 있음' : level < 85 ? '거의 익힘' : '완전히 내 것';
@@ -837,7 +764,7 @@ export const KnowledgeRecordModal = () => {
       )}
 
       {showDrawingPad && (
-        <DrawingPadModal onInsert={(dataUrl) => void insertSketch(dataUrl)} onCancel={() => setShowDrawingPad(false)} />
+        <DrawingPad onInsert={(dataUrl) => void insertSketch(dataUrl)} onCancel={() => setShowDrawingPad(false)} />
       )}
 
       {showEditMoon && (
