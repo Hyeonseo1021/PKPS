@@ -7,41 +7,44 @@ import type { SpaceEvent } from '../utils/spaceEvents';
 
 const setCursor = (value: string) => { document.body.style.cursor = value; };
 
-/** Size of the square the black hole is drawn on, in world units. The shader works in -1..1. */
-const SIZE = 12;
-const HALF = SIZE / 2;
-// Kept in step with the shader: shadow radius, disc edges and how far the disc is tipped toward us.
-const RS = 0.23;
-const ROUT = 0.97;
-/** The disc lies in the plane of the planets' orbits, tipped a little; how open it looks depends on the camera. */
-const DISC_NORMAL = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(0.18, 0, 0.1)).normalize();
-/** Never quite edge-on, never face-on. */
-const MIN_TILT = 0.08;
-const MAX_TILT = 0.7;
-type DiscView = { tilt: number };
+// The black hole is ray traced in its own units, where the event horizon has radius 1.
+/** World size of one unit (the horizon radius). */
+const UNIT = 0.5;
+/** Light is traced inside this sphere; outside it the bending is faded out. */
+const BOUND = 14;
+/** Inner and outer edges of the glowing disc of gas. */
+const DISC_IN = 2.6;
+const DISC_OUT = 11;
+/** The disc lies close to the plane of the planets' orbits, tipped a little. */
+const DISC_TILT = new THREE.Euler(0.18, 0, 0.1);
+/** How far a planet sits from the hole, in world units. */
+const PLANET_GAP = 3.2;
 
 const vertexShader = /* glsl */ `
-  varying vec2 vP;
+  varying vec3 vLocal;
   void main() {
-    vP = uv * 2.0 - 1.0;
+    vLocal = position;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
-/** A black hole after the scientists' renderings: a dark shadow inside a glowing golden halo
- *  (the far side of the disc bent round by gravity) and a thin fiery disc crossing in front.
- *  Output is premultiplied; the scene behind is bent round the hole (lensing). */
+/** Follows light from the camera through the black hole's gravity (Schwarzschild photon paths),
+ *  picking up the disc each time the path crosses it, and then the scene behind where the bent
+ *  ray finally points. The ring round the shadow, the bright approaching side and the warped
+ *  background all come out of that; nothing is painted on. */
 const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform sampler2D uScene;
-  uniform vec2 uCenter;
-  uniform float uShadowPx;
   uniform vec2 uResolution;
   uniform float uExposure;
-  uniform float uTilt;
-  varying vec2 vP;
-  const float RS = ${RS.toFixed(3)};
-  const float ROUT = ${ROUT.toFixed(3)};
+  uniform vec3 uCamLocal;
+  uniform mat4 uModel;
+  uniform mat4 uViewProj;
+  uniform float uCenterDepth;
+  varying vec3 vLocal;
+  const float BOUND = ${BOUND.toFixed(1)};
+  const float DISC_IN = ${DISC_IN.toFixed(2)};
+  const float DISC_OUT = ${DISC_OUT.toFixed(2)};
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
@@ -65,118 +68,126 @@ const fragmentShader = /* glsl */ `
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   }
 
-  float sq(float v) { return v * v; }
-
   // Heat to colour: deep orange, then gold, then white-hot.
   vec3 fire(float h) { return vec3(clamp(h * 1.15, 0.0, 1.0), clamp(h * 0.78 - 0.16, 0.0, 1.0), clamp(h * 0.55 - 0.5, 0.0, 1.0)); }
 
   void main() {
-    vec2 p = vP;
-    float r = length(p);
-    float phi = atan(p.y, p.x);
-    float heat = 0.0;
+    vec3 ro = uCamLocal;
+    vec3 rd = normalize(vLocal - ro);
+    float b = dot(ro, rd);
+    float h = b * b - (dot(ro, ro) - BOUND * BOUND);
+    if (h < 0.0) discard;
+    vec3 pos = ro + rd * max(-b - sqrt(h), 0.0);
+    vec3 vel = rd;
+    vec3 L = cross(pos, vel);
+    float h2 = dot(L, L);
+    float impact = length(cross(ro, rd));
 
-    // The far side and underside of the disc, bent by gravity into a full halo round the shadow,
-    // sitting a little high; tangled wisps flow round it.
-    float u = (length(vec2(p.x, p.y - RS * 0.06)) - RS * 1.02) / (RS * 0.78);
-    if (u > 0.0) {
-      float prof = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.55, 1.0, u)) * (1.0 - 0.35 * clamp(u, 0.0, 1.0));
-      vec2 c = vec2(cos(phi + uTime * 0.12), sin(phi + uTime * 0.12));
-      float q = fbm(c * 3.0 + vec2(u * 6.0, u * 2.0));
-      float n = fbm(c * 2.6 + vec2(u * 12.0 + q * 1.8, u * 3.0 + q * 1.2));
-      float wisps = 0.12 + 5.76 * pow(n, 3.2);
-      heat += prof * (wisps * (0.8 + 0.2 * abs(sin(phi))) * 1.6 + 0.25) * (1.0 - 0.35 * smoothstep(0.1, 0.5, uTilt));
-      heat += exp(-max(u - 0.7, 0.0) / 0.25) * 0.12 * step(RS, r);
+    vec3 col = vec3(0.0);
+    float trans = 1.0;
+    float minR = 99.0;
+    bool captured = false;
+    for (int i = 0; i < 220; i++) {
+      float r = length(pos);
+      float dt = clamp(0.08 * r, 0.03, 1.0);
+      float r2 = r * r;
+      vec3 v2 = vel - 1.5 * h2 * pos / (r2 * r2 * r) * dt;
+      vec3 next = pos + v2 * dt;
+
+      // Crossing the disc plane: add the glowing gas there.
+      if (pos.y * next.y < 0.0) {
+        vec3 cp = mix(pos, next, pos.y / (pos.y - next.y));
+        float rr = length(cp.xz);
+        if (rr > DISC_IN && rr < DISC_OUT) {
+          float x = (rr - DISC_IN) / (DISC_OUT - DISC_IN);
+          // Gas orbits faster near the middle (Kepler), slowed right down to be watchable.
+          float turn = atan(cp.z, cp.x) - uTime * 5.4 * sqrt(0.5 / (rr * rr * rr));
+          vec2 c = vec2(cos(turn), sin(turn));
+          float q = fbm(c * 3.0 + vec2(rr * 0.5, 0.0));
+          float n = fbm(vec2(rr * 1.4, rr * 0.25) + c * 2.2 + vec2(q * 1.6, q));
+          float wisps = 0.2 + 5.4 * n * n * n;
+          float heat = pow(1.0 - x, 1.4) * clamp(x / 0.03, 0.0, 1.0) * pow(DISC_IN / rr, 0.6);
+          // Doppler beaming: gas coming toward us is brighter; plus gravitational redshift.
+          vec3 gas = vec3(-cp.z, 0.0, cp.x) / rr;
+          float beta = min(sqrt(0.5 / max(rr, 1.5)), 0.6);
+          float toward = dot(gas, -normalize(v2));
+          float D = 1.0 / (sqrt(1.0 - beta * beta) * (1.0 - beta * toward));
+          float g = sqrt(clamp(1.0 - 1.0 / rr, 0.05, 1.0));
+          float lum = heat * wisps * pow(D, 2.5) * g * 4.2;
+          float dens = clamp((0.45 + 0.65 * n) * sqrt(1.0 - x) * 1.6, 0.0, 0.97);
+          col += trans * fire(lum) * dens;
+          trans *= 1.0 - dens;
+        }
+      }
+      pos = next;
+      vel = v2;
+      r = length(pos);
+      minR = min(minR, r);
+      if (r < 1.0) { captured = true; break; }
+      if (trans < 0.01) break;
+      if (r > BOUND + 0.5 && dot(pos, vel) > 0.0) break;
     }
-    heat += exp(-sq((r - RS) / 0.004)) * 1.6;
-    // Inside the shadow: almost black, with one faint inner ring.
-    if (r < RS * 0.97) heat = exp(-sq((r - RS * 0.88) / 0.003)) * 0.35 + 0.06;
-    float shadow = 1.0 - smoothstep(RS * 0.97, RS, r);
 
-    // The thin disc seen almost edge-on; its near side crosses in front of the shadow.
-    float dz = -p.y / uTilt;
-    float rad = length(vec2(p.x, dz));
-    float x = (rad - RS * 1.15) / (ROUT - RS * 1.15);
-    if (x > 0.0 && x < 1.0 && (dz > 0.0 || r > RS)) {
-      float prof = pow(1.0 - x, 1.4) * smoothstep(0.0, 0.03, x);
-      // Inner gas turns faster than outer gas.
-      float pd = atan(dz, p.x) + uTime * 0.3 / pow(max(rad, 0.2), 1.5);
-      vec2 c = vec2(cos(pd), sin(pd));
-      float dq = fbm(c * 3.0 + vec2(rad * 5.0, 0.0));
-      float n = fbm(vec2(rad * 16.0, rad * 2.5) + c * 2.2 + vec2(dq * 1.6, dq));
-      float wisps = 0.2 + 5.4 * pow(n, 3.0);
-      float dop = 1.0 - 0.3 * p.x / max(rad, 0.001);
-      // Seen edge-on the light piles up into a thin bright line; opened out it spreads.
-      heat += prof * wisps * dop * 2.3 * pow(0.1 / uTilt, 0.75) * (1.0 + 1.2 * exp(-(rad - RS) / 0.15));
+    // Where the bent ray ends up pointing: find that spot on screen and take the scene there.
+    float lens = 1.0 - smoothstep(0.6 * BOUND, 0.98 * BOUND, impact);
+    vec3 behind = vec3(0.0);
+    float open = captured ? 0.0 : trans;
+    if (!captured) {
+      vec4 clip = uViewProj * uModel * vec4(pos + normalize(vel) * 400.0, 1.0);
+      vec2 here = gl_FragCoord.xy / uResolution;
+      vec2 there = clip.w > 0.0 ? clip.xy / clip.w * 0.5 + 0.5 : here;
+      behind = toScreen(texture2D(uScene, clamp(mix(here, there, lens), 0.001, 0.999)).rgb);
+      // A soft glow from light that skimmed close to the hole.
+      col += trans * exp(-max(minR - 1.5, 0.0) / 1.2) * 0.22 * vec3(1.0, 0.6, 0.25);
     }
-
-    float outside = step(RS * 0.98, r);
-    heat += exp(-max(r - RS, 0.0) / 0.12) * 0.3 * outside
-          + exp(-abs(p.y) / (0.025 + 0.25 * uTilt)) * exp(-abs(p.x) / 0.5) * 0.25
-          + exp(-max(r - RS, 0.0) / 0.3) * 0.12 * outside;
-    vec3 col = fire(heat);
     col = col / (1.0 + col * 0.15);
-    col *= 1.0 - smoothstep(0.9, 1.0, r);
-    float a = clamp(max(shadow, max(col.r, max(col.g, col.b))), 0.0, 1.0);
-
-    // Gravitational lensing: light from behind is bent round the hole, so stars and the planet
-    // next to it smear into arcs, with a mirrored image just outside the shadow.
-    vec2 d = gl_FragCoord.xy - uCenter;
-    float rp = max(length(d), 1.0);
-    float einstein = uShadowPx * 1.6;
-    float lens = 1.0 - smoothstep(0.5, 0.95, r);
-    vec2 bent = uCenter + d * (1.0 - einstein * einstein / (rp * rp));
-    vec2 src = clamp(mix(gl_FragCoord.xy, bent, lens), vec2(0.5), uResolution - 0.5);
-    vec3 behind = toScreen(texture2D(uScene, src / uResolution).rgb);
-    // A little dimmer close in, where the bent light is spread thin.
-    behind *= 0.55 + 0.45 * smoothstep(RS, 0.45, r);
-    gl_FragColor = vec4(col + (1.0 - a) * lens * behind, 1.0 - (1.0 - a) * (1.0 - lens));
+    // Objects nearer than the hole's centre hide it; ones farther away are seen bent round it.
+    gl_FragDepth = uCenterDepth;
+    gl_FragColor = vec4(col + open * lens * behind, 1.0 - open * (1.0 - lens));
   }
 `;
 
-/** Where a record falling in sits at progress t (0 = far out, 1 = gone), in the black hole's own
- *  frame: x to the right, y up, z toward the camera. It spirals in along the disc, faster near the middle. */
-const spiralPoint = (t: number, startAngle: number, tilt: number) => {
-  const radius = (ROUT * 0.95 - (ROUT * 0.95 - RS * 0.9) * Math.pow(t, 1.7)) * HALF;
-  // Turning counter to the bright (approaching) left side: angle grows, so the near side moves left.
+const FALL_SECONDS = 9;
+/** Disc-plane point (in hole units) of a record falling in at progress t, spiralling faster near the middle. */
+const spiralPoint = (t: number, startAngle: number, out: THREE.Vector3) => {
+  const radius = DISC_OUT * 0.85 - (DISC_OUT * 0.85 - 1.3) * Math.pow(t, 1.7);
   const angle = startAngle + 1.2 * t + 5.5 * Math.pow(t, 3);
-  const dx = Math.cos(angle) * radius;
-  const dz = Math.sin(angle) * radius;
-  return { x: dx, y: -dz * tilt, z: dz * Math.sqrt(1 - tilt * tilt), radius, behind: dz < 0 };
+  return out.set(Math.cos(angle) * radius, 0.15, Math.sin(angle) * radius);
+};
+/** Is a disc-frame point hidden behind the shadow as seen from the camera (also in disc frame)? */
+const behindHole = (p: THREE.Vector3, cam: THREE.Vector3) => {
+  const toCam = cam.length();
+  const along = p.dot(cam) / toCam;
+  if (along > 0) return false;
+  const off = Math.sqrt(Math.max(p.lengthSq() - along * along, 0));
+  return off < 3.2;
 };
 
-const FALL_SECONDS = 9;
+type View = { cam: THREE.Vector3; source: THREE.Vector3 };
 
-/** One forgotten record drifting into the black hole again and again, with its title on it. */
-const FallingRecord = ({ title, index, count, source, view }: { title: string; index: number; count: number; source: THREE.Vector3; view: { current: DiscView } }) => {
+/** One forgotten record torn off its planet and spiralling into the hole, again and again. */
+const FallingRecord = ({ title, index, count, view }: { title: string; index: number; count: number; view: { current: View } }) => {
   const group = useRef<THREE.Group>(null);
   const card = useRef<THREE.Mesh>(null);
   const label = useRef<HTMLDivElement>(null);
+  const material = useRef<THREE.MeshBasicMaterial>(null);
   const startAngle = (index / count) * Math.PI * 2 + 0.6;
   const offset = (index / count) * FALL_SECONDS;
-  const material = useRef<THREE.MeshBasicMaterial>(null);
+  const spot = useMemo(() => new THREE.Vector3(), []);
   const hot = useMemo(() => new THREE.Color('#ff7a2e'), []);
   const cool = useMemo(() => new THREE.Color('#fff4e6'), []);
   useFrame(({ clock }) => {
     if (!group.current || !card.current || !material.current) return;
     const t = ((clock.elapsedTime + offset) % FALL_SECONDS) / FALL_SECONDS;
-    const pos = spiralPoint(t, startAngle, view.current.tilt);
+    spiralPoint(t, startAngle, spot);
     // Torn off the planet first, then caught by the disc.
-    const pull = THREE.MathUtils.smoothstep(t, 0, 0.3);
-    group.current.position.set(
-      THREE.MathUtils.lerp(source.x, pos.x, pull),
-      THREE.MathUtils.lerp(source.y, pos.y, pull),
-      THREE.MathUtils.lerp(source.z, pos.z, pull),
-    );
-    // Stretched along its path and squeezed as it nears the middle, then gone.
+    spot.lerpVectors(view.current.source, spot, THREE.MathUtils.smoothstep(t, 0, 0.3));
+    group.current.position.copy(spot);
     const near = Math.pow(t, 2.5);
     const shrink = 1 - 0.85 * near;
     card.current.scale.set(shrink * (1 + 2.2 * near), shrink * (1 - 0.6 * near), 1);
-    card.current.rotation.z = Math.atan2(pos.y, pos.x) + Math.PI / 2;
-    const hidden = pos.behind && pos.radius < RS * 1.4 * HALF;
-    const fadeIn = Math.min(1, t / 0.08);
-    const fadeOut = 1 - THREE.MathUtils.smoothstep(t, 0.82, 0.97);
-    const opacity = hidden ? 0 : fadeIn * fadeOut;
+    const fade = Math.min(1, t / 0.08) * (1 - THREE.MathUtils.smoothstep(t, 0.82, 0.97));
+    const opacity = behindHole(spot, view.current.cam) ? 0 : fade;
     material.current.opacity = opacity * 0.9;
     material.current.color.copy(cool).lerp(hot, near);
     if (label.current) {
@@ -186,11 +197,13 @@ const FallingRecord = ({ title, index, count, source, view }: { title: string; i
   });
   return (
     <group ref={group}>
-      <mesh ref={card} raycast={() => null}>
-        <planeGeometry args={[0.5, 0.34]} />
-        <meshBasicMaterial ref={material} color="#fff4e6" transparent toneMapped={false} depthWrite={false} />
-      </mesh>
-      <Html center position={[0, 0.32, 0]} style={{ pointerEvents: 'none' }}>
+      <Billboard>
+        <mesh ref={card} raycast={() => null}>
+          <planeGeometry args={[1, 0.68]} />
+          <meshBasicMaterial ref={material} color="#fff4e6" transparent toneMapped={false} depthWrite={false} />
+        </mesh>
+      </Billboard>
+      <Html center position={[0, 0.9, 0]} style={{ pointerEvents: 'none' }}>
         <div ref={label} style={{ color: '#ffe6cf', fontSize: '12px', whiteSpace: 'nowrap', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: '0 0 6px #000, 0 0 2px #000' }}>{title}</div>
       </Html>
     </group>
@@ -198,22 +211,22 @@ const FallingRecord = ({ title, index, count, source, view }: { title: string; i
 };
 
 /** Bits of dust spiralling in with the records. */
-const Dust = ({ view }: { view: { current: DiscView } }) => {
+const Dust = ({ view }: { view: { current: View } }) => {
   const COUNT = 260;
   const seeds = useMemo(() => Array.from({ length: COUNT }, (_, i) => ({ angle: (i * 2.399) % (Math.PI * 2), phase: (i * 0.618) % 1, speed: 0.07 + ((i * 37) % 10) * 0.006 })), []);
   const points = useRef<THREE.Points>(null);
   const initial = useMemo(() => new Float32Array(COUNT * 3), []);
+  const spot = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ clock }) => {
     const attribute = points.current?.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
     if (!attribute) return;
     const positions = attribute.array as Float32Array;
     seeds.forEach((s, i) => {
-      const t = (clock.elapsedTime * s.speed + s.phase) % 1;
-      const pos = spiralPoint(t, s.angle, view.current.tilt);
-      const hide = pos.behind && pos.radius < RS * 1.4 * HALF;
-      positions[i * 3] = hide ? 0 : pos.x;
-      positions[i * 3 + 1] = hide ? 0 : pos.y;
-      positions[i * 3 + 2] = hide ? -50 : pos.z;
+      spiralPoint((clock.elapsedTime * s.speed + s.phase) % 1, s.angle, spot);
+      if (behindHole(spot, view.current.cam)) spot.set(0, 0, 0);
+      positions[i * 3] = spot.x;
+      positions[i * 3 + 1] = spot.y;
+      positions[i * 3 + 2] = spot.z;
     });
     attribute.needsUpdate = true;
   });
@@ -227,8 +240,6 @@ const Dust = ({ view }: { view: { current: DiscView } }) => {
   );
 };
 
-const PLANET_GAP = 3.2;
-
 /** The black hole event: it opens right beside the planet that holds the most forgotten records,
  *  follows it round its orbit and pulls those records off it. Clicking it takes the event. */
 export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: { current: number } }) => {
@@ -237,17 +248,17 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
   const planets = useAppStore(s => s.planets);
   const { camera } = useThree();
   const holder = useRef<THREE.Group>(null);
-  const roll = useRef<THREE.Group>(null);
-  const view = useRef<DiscView>({ tilt: 0.3 });
+  const disc = useRef<THREE.Group>(null);
   const shader = useRef<THREE.ShaderMaterial>(null);
   const fbo = useFBO();
+  const view = useRef<View>({ cam: new THREE.Vector3(0, 10, 30), source: new THREE.Vector3(-6, 0, 0) });
   const uniforms = useMemo(() => ({
-    uTime: { value: 0 }, uScene: { value: null as THREE.Texture | null }, uCenter: { value: new THREE.Vector2() },
-    uShadowPx: { value: 1 }, uResolution: { value: new THREE.Vector2(1, 1) }, uExposure: { value: 1 }, uTilt: { value: 0.3 },
+    uTime: { value: 0 }, uScene: { value: null as THREE.Texture | null }, uResolution: { value: new THREE.Vector2(1, 1) },
+    uExposure: { value: 1 }, uCamLocal: { value: new THREE.Vector3() }, uModel: { value: new THREE.Matrix4() },
+    uViewProj: { value: new THREE.Matrix4() }, uCenterDepth: { value: 0.5 },
   }), []);
-  /** The victim planet as seen from the black hole, in the black hole's camera-facing frame. */
-  const source = useMemo(() => new THREE.Vector3(-HALF * 0.6, 0, 0), []);
-  const scratch = useMemo(() => ({ planet: new THREE.Vector3(), right: new THREE.Vector3(), back: new THREE.Vector3(), q: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3(), z: new THREE.Vector3(0, 0, 1) }), []);
+  const scratch = useMemo(() => ({ planet: new THREE.Vector3(), right: new THREE.Vector3(), back: new THREE.Vector3(), center: new THREE.Vector3() }), []);
+  const discRotation = useMemo(() => DISC_TILT.clone(), []);
 
   const { titles, planet } = useMemo(() => {
     const byId = new Map(records.map(r => [r.id, r]));
@@ -265,10 +276,9 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
   }, [records, planets, event.recordIds]);
 
   useFrame(({ clock, gl, scene }) => {
-    if (!holder.current || !shader.current) return;
+    if (!holder.current || !disc.current || !shader.current) return;
     const u = shader.current.uniforms;
-    u.uTime.value = clock.elapsedTime;
-    const { planet: at, right, back, q } = scratch;
+    const { planet: at, right, back, center } = scratch;
     if (planet) {
       const angle = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
       at.set(Math.cos(angle) * planet.orbitRadius, 0, -Math.sin(angle) * planet.orbitRadius);
@@ -281,28 +291,22 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
     back.subVectors(at, camera.position).normalize();
     holder.current.position.copy(at).addScaledVector(right, side * PLANET_GAP).addScaledVector(back, 1.2);
     holder.current.position.y += 0.3;
-    // How the disc looks from here: how open it is, and which way its axis points on screen.
-    q.copy(camera.quaternion).invert();
-    const n = scratch.n.copy(DISC_NORMAL).applyQuaternion(q);
-    if (n.z < 0) n.negate();
-    const tilt = THREE.MathUtils.clamp(n.z, MIN_TILT, MAX_TILT);
-    const angle = Math.atan2(-n.x, n.y);
-    view.current.tilt = tilt;
-    u.uTilt.value = tilt;
-    if (roll.current) roll.current.rotation.z = angle;
-    source.subVectors(at, holder.current.position).applyQuaternion(q).applyAxisAngle(scratch.z, -angle);
+    holder.current.updateMatrixWorld();
 
-    // Where the hole sits on screen and how big its shadow is there, in drawing-buffer pixels.
-    gl.getDrawingBufferSize(u.uResolution.value);
-    const res = u.uResolution.value as THREE.Vector2;
-    const { a: center, b: edge } = scratch;
+    // Everything the shader and the falling records need, in the hole's own units.
+    disc.current.worldToLocal(view.current.cam.copy(camera.position));
+    disc.current.worldToLocal(view.current.source.copy(at));
+    u.uCamLocal.value.copy(view.current.cam);
+    u.uModel.value.copy(disc.current.matrixWorld);
+    u.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     center.copy(holder.current.position).project(camera);
-    edge.copy(holder.current.position).addScaledVector(right, RS * HALF).project(camera);
-    u.uCenter.value.set((center.x + 1) * 0.5 * res.x, (center.y + 1) * 0.5 * res.y);
-    u.uShadowPx.value = Math.hypot((edge.x - center.x) * 0.5 * res.x, (edge.y - center.y) * 0.5 * res.y);
+    u.uCenterDepth.value = center.z * 0.5 + 0.5;
+    u.uTime.value = clock.elapsedTime;
     u.uExposure.value = gl.toneMappingExposure;
+    gl.getDrawingBufferSize(u.uResolution.value);
 
-    // Capture everything else (the hole hidden) for the lens to bend.
+    // Capture everything else (the hole hidden) for the bent light to pick from.
+    const res = u.uResolution.value as THREE.Vector2;
     if (fbo.width !== res.x || fbo.height !== res.y) fbo.setSize(res.x, res.y);
     holder.current.visible = false;
     gl.setRenderTarget(fbo);
@@ -314,29 +318,27 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
 
   return (
     <group ref={holder}>
-      <Billboard>
-        <group ref={roll}>
-          <mesh raycast={() => null} renderOrder={-10}>
-            <planeGeometry args={[SIZE, SIZE]} />
-            <shaderMaterial
-              ref={shader} vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms}
-              transparent depthWrite={false} toneMapped={false}
-              blending={THREE.CustomBlending} blendSrc={THREE.OneFactor} blendDst={THREE.OneMinusSrcAlphaFactor} blendSrcAlpha={THREE.OneFactor} blendDstAlpha={THREE.OneMinusSrcAlphaFactor}
-            />
-          </mesh>
-          <Dust view={view} />
-          {titles.map((title, i) => <FallingRecord key={`${i}-${title}`} title={title} index={i} count={titles.length} source={source} view={view} />)}
-          <mesh
-            onClick={e => { e.stopPropagation(); setCursor(''); acceptEvent(); }}
-            onPointerOver={() => setCursor('pointer')}
-            onPointerOut={() => setCursor('')}
-          >
-            <circleGeometry args={[RS * HALF * 3, 32]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-          </mesh>
-        </group>
-        <Html position={[0, RS * HALF + 1.2, 0]} center style={{ color: '#f0d2bc', fontSize: '15px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>블랙홀</Html>
-      </Billboard>
+      <group ref={disc} rotation={discRotation} scale={UNIT}>
+        <mesh raycast={() => null} renderOrder={-10}>
+          <sphereGeometry args={[BOUND, 48, 32]} />
+          <shaderMaterial
+            ref={shader} vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms}
+            side={THREE.BackSide} transparent depthWrite={false} toneMapped={false}
+            blending={THREE.CustomBlending} blendSrc={THREE.OneFactor} blendDst={THREE.OneMinusSrcAlphaFactor} blendSrcAlpha={THREE.OneFactor} blendDstAlpha={THREE.OneMinusSrcAlphaFactor}
+          />
+        </mesh>
+        <Dust view={view} />
+        {titles.map((title, i) => <FallingRecord key={`${i}-${title}`} title={title} index={i} count={titles.length} view={view} />)}
+        <mesh
+          onClick={e => { e.stopPropagation(); setCursor(''); acceptEvent(); }}
+          onPointerOver={() => setCursor('pointer')}
+          onPointerOut={() => setCursor('')}
+        >
+          <sphereGeometry args={[3.5, 16, 12]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      </group>
+      <Html position={[0, 3.2, 0]} center style={{ color: '#f0d2bc', fontSize: '15px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>블랙홀</Html>
     </group>
   );
 };
