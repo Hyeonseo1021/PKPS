@@ -307,7 +307,11 @@ export const BlackHole = ({ event, sceneTime }: { event: SpaceEvent; sceneTime: 
 
     // Capture everything else (the hole hidden) for the bent light to pick from.
     const res = u.uResolution.value as THREE.Vector2;
-    if (fbo.width !== res.x || fbo.height !== res.y) fbo.setSize(res.x, res.y);
+    // At half size: the bent light only shows the scene stretched and blurred, and this second pass
+    // of the whole scene every frame was the heaviest part of the event (a quarter of the pixels now).
+    const w = Math.max(1, Math.floor(res.x / 2));
+    const h = Math.max(1, Math.floor(res.y / 2));
+    if (fbo.width !== w || fbo.height !== h) fbo.setSize(w, h);
     holder.current.visible = false;
     gl.setRenderTarget(fbo);
     gl.render(scene, camera);
