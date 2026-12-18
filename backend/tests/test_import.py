@@ -8,6 +8,24 @@ from app.api import imports
 from app.services import import_service as imp
 from app.services.ai_service import AIFormatError, cards_from_section
 
+
+
+def tiny_pdf(text: str) -> bytes:
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out)); out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    return bytes(out)
+
+
 CARD = {"title": "과적합", "summary": "훈련 데이터에만 맞음", "content": "첫 문단\n\n둘째 문단"}
 
 
@@ -47,6 +65,10 @@ class ReadingTests(unittest.TestCase):
 
     def test_card_text_becomes_escaped_paragraphs(self):
         self.assertEqual(imp.card_html("a <b>\n줄\n\n둘째"), "<p>a &lt;b&gt;<br>줄</p><p>둘째</p>")
+
+    def test_text_is_read_from_a_real_pdf(self):
+        # Guards pypdf upgrades: a one-page PDF made here, read back by the real library.
+        self.assertEqual(imp.pdf_text(tiny_pdf("Gradient descent lowers the loss")), "Gradient descent lowers the loss")
 
     def test_scanned_or_empty_material_is_refused(self):
         with self.assertRaises(imp.SourceError):
