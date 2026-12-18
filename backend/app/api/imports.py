@@ -67,7 +67,7 @@ async def preview_file(file: UploadFile = File(...)):
             raise HTTPException(status_code=400, detail="PDF, TXT, MD 파일만 가져올 수 있습니다.")
         content = await file.read(settings.MAX_UPLOAD_BYTES + 1)
         if len(content) > settings.MAX_UPLOAD_BYTES:
-            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                                 detail=f"파일은 {settings.MAX_UPLOAD_BYTES // (1024 * 1024)}MB 이하여야 합니다.")
     finally:
         await file.close()

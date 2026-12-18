@@ -28,8 +28,7 @@ class MoonCreate(MoonBase):
 class Moon(MoonBase):
     id: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # PLANET SCHEMAS
 SURFACE_KIND_PATTERN = r"^(gas|terran|desert|ocean|lava|ice|rocky)$"
@@ -66,8 +65,7 @@ class Planet(PlanetBase):
     examDate: Optional[str] = None
     examName: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # KNOWLEDGE RECORD SCHEMAS
 class KnowledgeRecordBase(BaseModel):
@@ -123,8 +121,7 @@ class KnowledgeRecord(KnowledgeRecordBase):
     missCount: Optional[int] = None
     missedAt: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # ENCOUNTER LOG SCHEMAS
 class EncounterLogBase(BaseModel):
@@ -142,8 +139,7 @@ class EncounterLog(EncounterLogBase):
     date: str
     recordId: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class FollowUpTurn(BaseModel):
     """One follow-up exchange in an alien call: the alien's question and the learner's answer."""

@@ -18,7 +18,7 @@ async def transcribe_audio(
         await audio.close()
     if len(content) > settings.MAX_AUDIO_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"녹음은 {settings.MAX_AUDIO_BYTES // (1024 * 1024)}MB 이하여야 합니다. 조금 짧게 나눠서 말해 주세요.",
         )
     if not content:

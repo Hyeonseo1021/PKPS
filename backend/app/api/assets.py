@@ -41,7 +41,7 @@ async def upload_image(image: UploadFile = File(...)) -> dict:
         await image.close()
     if len(content) > settings.MAX_IMAGE_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"이미지는 {settings.MAX_IMAGE_BYTES // (1024 * 1024)}MB 이하여야 합니다.",
         )
     extension = detect_extension(content)

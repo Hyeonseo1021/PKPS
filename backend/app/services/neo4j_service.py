@@ -249,7 +249,7 @@ class Neo4jService:
 
     def create_record(self, profile_id: str, record: KnowledgeRecordCreate):
         record_id = str(uuid.uuid4())
-        created_at = datetime.utcnow().isoformat() + "Z"
+        created_at = datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z"
         query = """
         MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_MOON]->(m:Moon {id: $moonId})
         CREATE (r:KnowledgeRecord {
