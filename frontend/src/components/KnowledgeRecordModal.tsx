@@ -66,6 +66,8 @@ export const KnowledgeRecordModal = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showRecordDeleteConfirm, setShowRecordDeleteConfirm] = useState(false);
   const [showDrawingPad, setShowDrawingPad] = useState(false);
+  // The sketch being drawn on again ("고쳐 그리기"); null for a new one.
+  const [redrawing, setRedrawing] = useState<HTMLImageElement | null>(null);
   const [isIngestModalOpen, setIsIngestModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -300,9 +302,17 @@ export const KnowledgeRecordModal = () => {
     setShowDrawingPad(true);
   };
 
+  const redrawSketch = (img: HTMLImageElement) => {
+    if (mutationInFlight.current) return;
+    setRedrawing(img);
+    setShowDrawingPad(true);
+  };
+  const closeDrawingPad = () => { setShowDrawingPad(false); setRedrawing(null); };
+
   // Sketches are uploaded as image files; the note only keeps the image address.
   const insertSketch = async (dataUrl: string) => {
-    setShowDrawingPad(false);
+    const target = redrawing;
+    closeDrawingPad();
     try {
       const blob = await (await fetch(dataUrl)).blob();
       const form = new FormData();
@@ -311,6 +321,13 @@ export const KnowledgeRecordModal = () => {
       const { url } = await readApiResponse<{ url: string }>(res, '스케치를 저장하지 못했습니다.');
       const editor = editorRef.current;
       if (!editor) return;
+      const address = url.startsWith('/') ? `${API_ORIGIN}${url}` : url;
+      if (target) {
+        // Same place and size in the note; the old file goes when the note is saved.
+        if (target.isConnected && editor.contains(target)) target.src = address;
+        else setOperationError('고친 그림을 넣을 자리를 찾지 못했어요. 그림이 기록에서 지워졌는지 확인해 주세요.');
+        return;
+      }
       editor.focus();
       const selection = window.getSelection();
       if (selection) {
@@ -324,7 +341,7 @@ export const KnowledgeRecordModal = () => {
           selection.addRange(end);
         }
       }
-      document.execCommand('insertImage', false, url.startsWith('/') ? `${API_ORIGIN}${url}` : url);
+      document.execCommand('insertImage', false, address);
     } catch (cause) {
       setOperationError(requestErrorMessage(cause, '스케치를 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.'));
     }
@@ -559,7 +576,7 @@ export const KnowledgeRecordModal = () => {
                   onFocus={(e) => { if (e.currentTarget.innerHTML === '') e.currentTarget.innerHTML = '<p><br></p>'; }}
                   onMouseDown={writeWhereClicked}
                 />
-                <NoteImageTools editorRef={editorRef} disabled={isMutating} />
+                <NoteImageTools editorRef={editorRef} disabled={isMutating} onRedraw={redrawSketch} />
               </div>
             </div>
 
@@ -764,7 +781,11 @@ export const KnowledgeRecordModal = () => {
       )}
 
       {showDrawingPad && (
-        <DrawingPad onInsert={(dataUrl) => void insertSketch(dataUrl)} onCancel={() => setShowDrawingPad(false)} />
+        <DrawingPad
+          initial={redrawing?.src}
+          onInsert={(dataUrl) => void insertSketch(dataUrl)}
+          onCancel={closeDrawingPad}
+        />
       )}
 
       {showEditMoon && (

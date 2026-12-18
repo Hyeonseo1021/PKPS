@@ -35,6 +35,24 @@ class AssetTests(unittest.TestCase):
                     asyncio.run(assets.upload_image(UploadFile(io.BytesIO(PNG), filename="a.png")))
             self.assertEqual(raised.exception.status_code, 413)
 
+    def test_app_page_may_read_a_saved_image(self):
+        """The drawing pad fetches a saved sketch to draw on it again: the image must carry CORS headers."""
+        import httpx
+        from app.main import app
+
+        saved = next((p for p in assets.assets_dir().iterdir() if p.is_file() and not p.name.startswith(".")), None)
+        if saved is None:
+            self.skipTest("no saved image to read")
+        origin = assets.settings.cors_origins[-1]
+
+        async def fetch():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                return await client.get(f"/assets/{saved.name}", headers={"Origin": origin})
+
+        response = asyncio.run(fetch())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("access-control-allow-origin"), origin)
+
 
 if __name__ == "__main__":
     unittest.main()

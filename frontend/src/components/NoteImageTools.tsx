@@ -4,9 +4,14 @@ import { IMAGE_SIZES, imageSizeOf, withImageSize, type ImageSize } from '../util
 type Box = { top: number; left: number; width: number; height: number };
 
 /** Click a picture (sketch) in the note being written to pick it: then it can be made
- *  smaller or larger, or deleted (also with Delete / Backspace). Esc or a click elsewhere lets go.
+ *  smaller or larger, opened again on the drawing pad, or deleted (also with Delete / Backspace).
+ *  Esc or a click elsewhere lets go.
  *  Sits inside a `relative` box that also holds the editor. */
-export const NoteImageTools = ({ editorRef, disabled }: { editorRef: RefObject<HTMLDivElement | null>; disabled: boolean }) => {
+export const NoteImageTools = ({ editorRef, disabled, onRedraw }: {
+  editorRef: RefObject<HTMLDivElement | null>;
+  disabled: boolean;
+  onRedraw?: (img: HTMLImageElement) => void;
+}) => {
   const layer = useRef<HTMLDivElement>(null);
   const pickedRef = useRef<HTMLImageElement | null>(null);
   const [picked, setPicked] = useState<HTMLImageElement | null>(null);
@@ -87,6 +92,14 @@ export const NoteImageTools = ({ editorRef, disabled }: { editorRef: RefObject<H
               </button>
             ))}
             <span className="mx-1 h-4 w-px bg-white/15" />
+            {onRedraw && (
+              <button
+                onMouseDown={e => { e.preventDefault(); const img = pickedRef.current; pick(null); if (img) onRedraw(img); }}
+                className="rounded-md px-2.5 py-1 text-white/75 hover:bg-white/10 hover:text-white"
+              >
+                고쳐 그리기
+              </button>
+            )}
             <button onMouseDown={e => { e.preventDefault(); remove(); }} className="rounded-md px-2.5 py-1 text-red-300 hover:bg-red-500/15">삭제</button>
           </div>
         </>
