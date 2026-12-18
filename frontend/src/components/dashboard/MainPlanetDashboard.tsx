@@ -7,6 +7,8 @@ import { requestErrorMessage } from '../../utils/apiError';
 import { getReviewDueType } from '../../utils/reviewSchedule';
 import { isTermDue } from '../../utils/practice';
 import { GlossaryPanel } from '../GlossaryPanel';
+import { ExpressionPanel } from '../ExpressionPanel';
+import { DEFAULT_LANGUAGE } from '../../utils/languages';
 import { ExamCard } from './ExamCard';
 
 export const MainPlanetDashboard = () => {
@@ -20,7 +22,7 @@ export const MainPlanetDashboard = () => {
   const recordsLoadError = useAppStore(s => s.recordsLoadError);
   const terms = useAppStore(s => s.terms);
   const openPractice = useAppStore(s => s.openPractice);
-  const [tab, setTab] = useState<'moons' | 'glossary'>('moons');
+  const [tab, setTab] = useState<'moons' | 'glossary' | 'expressions'>('moons');
 
   const [showAddMoon, setShowAddMoon] = useState(false);
   const [showEditPlanet, setShowEditPlanet] = useState(false);
@@ -37,6 +39,7 @@ export const MainPlanetDashboard = () => {
 
   if (!planet) return null;
 
+  const foreign = (planet.language ?? DEFAULT_LANGUAGE) !== DEFAULT_LANGUAGE;
   const planetMoonIds = planet.moons.map(m => m.id);
   const allPlanetRecords = knowledgeRecords.filter(r => planetMoonIds.includes(r.moonId));
   // Memos don't count toward understanding.
@@ -135,7 +138,7 @@ export const MainPlanetDashboard = () => {
           <ExamCard key={planet.id} planet={planet} now={now} />
 
           <div className="flex gap-1 rounded-xl bg-black/30 p-1" role="tablist">
-            {(['moons', 'glossary'] as const).map(id => (
+            {(foreign ? ['moons', 'glossary', 'expressions'] as const : ['moons', 'glossary'] as const).map(id => (
               <button
                 key={id}
                 role="tab"
@@ -143,7 +146,7 @@ export const MainPlanetDashboard = () => {
                 onClick={() => setTab(id)}
                 className={`flex-1 rounded-lg py-2 text-sm transition-colors ${tab === id ? 'bg-white/[0.1] text-white' : 'text-white/70 hover:text-white'}`}
               >
-                {id === 'moons' ? `위성 ${planet.moons.length}` : `용어장 ${planetTermCount}`}
+                {id === 'moons' ? `위성 ${planet.moons.length}` : id === 'glossary' ? `용어장 ${planetTermCount}` : '표현 노트'}
               </button>
             ))}
           </div>
@@ -158,6 +161,8 @@ export const MainPlanetDashboard = () => {
                 + 새로운 위성 띄우기
               </button>
             </div>
+          ) : tab === 'expressions' && foreign ? (
+            <ExpressionPanel key={planet.id} planetId={planet.id} language={planet.language} />
           ) : (
             <GlossaryPanel planetId={planet.id} />
           )}
