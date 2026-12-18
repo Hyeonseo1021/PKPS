@@ -176,8 +176,10 @@ def write_backup(prefix: str = "auto") -> Path:
 
 
 def _prune(prefix: str):
+    # Per kind (auto, manual, before-restore). The backup just written always stays, even with
+    # BACKUP_KEEP=0 (automatic backups off): a manual or safety backup must not vanish at once.
     files = sorted(backup_dir().glob(f"pkps-{prefix}-*.zip"), reverse=True)
-    for old in files[settings.BACKUP_KEEP:]:
+    for old in files[max(settings.BACKUP_KEEP, 1):]:
         old.unlink(missing_ok=True)
 
 

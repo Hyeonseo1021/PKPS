@@ -54,6 +54,18 @@ class BackupFileTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             backup_service.read_zip(zipped({**DATA, "version": 99}))
 
+    def test_old_backups_are_pruned_per_kind_and_the_new_one_always_stays(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(backup_service.settings, "BACKUP_DIR", folder):
+            for name in ("auto-20261201-000000", "auto-20261202-000000", "auto-20261203-000000", "manual-20261201-000000"):
+                (Path(folder) / f"pkps-{name}.zip").write_bytes(b"x")
+            with patch.object(backup_service.settings, "BACKUP_KEEP", 2):
+                backup_service._prune("auto")
+            left = sorted(p.name for p in Path(folder).iterdir())
+            self.assertEqual(left, ["pkps-auto-20261202-000000.zip", "pkps-auto-20261203-000000.zip", "pkps-manual-20261201-000000.zip"])
+            with patch.object(backup_service.settings, "BACKUP_KEEP", 0):
+                backup_service._prune("manual")
+            self.assertTrue((Path(folder) / "pkps-manual-20261201-000000.zip").exists())
+
     def test_counts(self):
         self.assertEqual(backup_service.counts(DATA), {"profiles": 1, "planets": 1, "moons": 1, "records": 1, "terms": 0})
 
