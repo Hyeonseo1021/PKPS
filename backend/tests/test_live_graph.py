@@ -69,9 +69,16 @@ class LiveGraphTests(unittest.TestCase):
         self.assertEqual(detail["records"][0]["title"], "정규화")
         self.assertEqual({l["kind"] for l in detail["links"]}, {"related", "contrasts"})
 
+        self.assertEqual(len(graph["about"]), 2)
+        self.assertEqual(len(cs.relations_of_record(self.profile, self.record)), 2)
+        self.assertEqual(cs.weak_prerequisites(self.profile, "record", self.record), [])
+        self.assertEqual(cs.planet_gaps(self.profile, self.planet), [])
+
         self.assertTrue(cs.rename(self.profile, l2, "릿지 정규화"))
         over = next(s["id"] for s in saved if s["name"] == "과적합")
         extra = cs.apply(self.profile, "record", self.record, [{"name": "경사하강법"}], [{"from": "경사하강법", "to": "과적합", "kind": "prerequisite"}])
+        # 경사하강법 now must come before 과적합 and is only 40% known through this note: a weak root.
+        self.assertEqual([r["name"] for r in cs.weak_prerequisites(self.profile, "record", self.record)], ["경사하강법"])
         self.assertTrue(cs.add_link(self.profile, extra[0]["id"], l2, "is_a"))
         self.assertTrue(cs.delete_link(self.profile, extra[0]["id"], l2, "is_a"))
         self.assertTrue(cs.merge(self.profile, extra[0]["id"], over))

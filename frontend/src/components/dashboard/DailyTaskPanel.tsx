@@ -8,6 +8,7 @@ import { buildHeatmap } from '../../utils/studyHeatmap';
 import { buildForecast } from '../../utils/reviewForecast';
 import { missesFromItems } from '../../utils/spaceEvents';
 import { findWeakSpots } from '../../utils/weakSpots';
+import { weakRootsOf } from '../../utils/concepts';
 import { dDay, nextExam } from '../../utils/exam';
 import { StatsModal } from '../StatsModal';
 
@@ -47,6 +48,7 @@ export const DailyTaskPanel = () => {
   const nothingDue = dueRecords.length === 0 && dueTerms === 0;
   const forecast = buildForecast(knowledgeRecords, terms, now);
   const forecastMax = Math.max(1, ...forecast.map(day => day.records + day.terms));
+  const conceptGraph = useAppStore(s => s.conceptGraph);
   const weakSpots = findWeakSpots(knowledgeRecords, terms, missesFromItems(knowledgeRecords, terms), now);
   const exam = nextExam(planets, now);
   const practiseWeak = () => openPractice({
@@ -168,6 +170,12 @@ export const DailyTaskPanel = () => {
                         <span key={reason} className="rounded-md bg-warning/10 px-2 py-0.5 text-xs text-warning">{reason}</span>
                       ))}
                     </span>
+                    {(() => {
+                      const roots = weakRootsOf(conceptGraph, spot.kind, spot.id).slice(0, 2);
+                      return roots.length > 0 && (
+                        <span className="mt-1.5 block text-xs text-white/60">먼저 다질 개념: {roots.map(r => `${r.name} ${r.mastery}%`).join(', ')}</span>
+                      );
+                    })()}
                   </button>
                 </li>
               ))}

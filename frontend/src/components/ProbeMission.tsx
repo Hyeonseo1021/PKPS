@@ -280,6 +280,12 @@ const WeakCard = ({ spot }: { spot: WeakFinding }) => {
         <span className="text-sm text-white/50">{spot.kind === 'term' ? '용어' : '기록'}</span>
         {spot.reasons.map(r => <span key={r} className="rounded-md bg-danger/10 px-2 py-0.5 text-xs text-danger">{r}</span>)}
       </p>
+      {spot.roots && spot.roots.length > 0 && (
+        <p className="mt-3 rounded-lg bg-danger/[0.08] px-3 py-2 text-sm text-white/85">
+          <span className="mr-2 text-danger/90">먼저 다질 개념</span>
+          {spot.roots.map(r => `${r.name} (이해도 ${r.mastery}%)`).join(', ')}
+        </p>
+      )}
       {note ? (
         <div className="mt-3 flex flex-col gap-2 text-sm leading-6">
           {note.gap && <p className="text-white/85"><span className="mr-2 text-white/50">막힌 지점</span>{note.gap}</p>}

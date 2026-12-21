@@ -3,6 +3,7 @@ import { ApiRequestError, readApiResponse, requireApiSuccess } from '../utils/ap
 import { API_BASE } from '../utils/api.ts';
 import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
 import type { ProbeRequest } from '../utils/exploration.ts';
+import type { ConceptGraph } from '../utils/concepts.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 import type { PlanetKind } from '../utils/planetSurface';
 
@@ -169,6 +170,16 @@ interface AppState {
   practiceScope: PracticeScope | null;
   openPractice: (scope: PracticeScope) => void;
   closePractice: () => void;
+
+  /** The concept map (ontology): every concept and relation, loaded with the rest of the library. */
+  conceptGraph: ConceptGraph | null;
+  fetchConceptGraph: () => Promise<void>;
+  /** The concept page open over everything, or null. */
+  openConceptId: string | null;
+  openConcept: (id: string | null) => void;
+  /** The constellation (concept map) screen. */
+  constellationOpen: boolean;
+  setConstellationOpen: (open: boolean) => void;
 
   /** Asteroid defence (glossary mini game) on this planet, or null. */
   defensePlanetId: string | null;
@@ -498,6 +509,21 @@ export const useAppStore = create<AppState>((set, get) => ({
   openPractice: (scope) => set({ practiceScope: scope, isSidebarOpen: false }),
   closePractice: () => set({ practiceScope: null }),
 
+  conceptGraph: null,
+  fetchConceptGraph: async () => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/concepts/`, { headers: { 'X-Profile-Id': profileId } });
+      set({ conceptGraph: await readApiResponse<ConceptGraph>(res, '개념 지도를 불러오지 못했습니다.') });
+    } catch {
+      // The map is an extra; the rest of the app works without it.
+    }
+  },
+  openConceptId: null,
+  openConcept: (id) => set({ openConceptId: id }),
+  constellationOpen: false,
+  setConstellationOpen: (open) => set({ constellationOpen: open, isSidebarOpen: false }),
   defensePlanetId: null,
   openDefense: (planetId) => set({ defensePlanetId: planetId, isSidebarOpen: false }),
   closeDefense: () => set({ defensePlanetId: null }),

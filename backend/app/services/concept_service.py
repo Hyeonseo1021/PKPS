@@ -231,10 +231,15 @@ def graph(profile_id: str) -> dict:
         links = [dict(row) for row in session.run(
             f"MATCH {CONCEPTS}-[l:CONCEPT_LINK]->(b:Concept) RETURN c.id AS source, b.id AS target, l.kind AS kind",
             profileId=profile_id)]
+        # Which notes and cards are about which concept (for weak spots and the map).
+        about = [dict(row) for row in session.run(
+            f"MATCH {CONCEPTS}<-[:ABOUT]-(x) WHERE x:KnowledgeRecord OR x:Term "
+            "RETURN CASE WHEN x:Term THEN 'term' ELSE 'record' END AS kind, x.id AS id, c.id AS concept",
+            profileId=profile_id)]
     for c in concepts:
         c["planetIds"] = list(dict.fromkeys(c["planetIds"]))
         c["mastery"] = None if c["mastery"] is None else round(c["mastery"])
-    return {"concepts": concepts, "links": links}
+    return {"concepts": concepts, "links": links, "about": about}
 
 
 def detail(profile_id: str, concept_id: str) -> dict | None:
@@ -335,3 +340,50 @@ def remove_orphans(profile_id: str) -> int:
     with neo4j_client.get_session() as session:
         return session.run(f"MATCH {CONCEPTS} WHERE NOT EXISTS {{ (c)<-[:ABOUT]-() }} DETACH DELETE c RETURN count(c) AS n",
                            profileId=profile_id).single()["n"]
+
+
+# ---------- uses in learning ----------
+
+
+def relations_of_record(profile_id: str, record_id: str) -> list[dict]:
+    """Relations between this note's concepts and others, worth asking about ("how do A and B differ?")."""
+    with neo4j_client.get_session() as session:
+        return [dict(r) for r in session.run(
+            f"MATCH {OWNED_RECORD}-[:ABOUT]->(c:Concept)-[l:CONCEPT_LINK]-(o:Concept) "
+            "RETURN DISTINCT startNode(l).name AS from, endNode(l).name AS to, l.kind AS kind",
+            profileId=profile_id, sourceId=record_id)]
+
+
+def relation_prompt(relation: dict) -> str:
+    """A relation in words, for a question about it."""
+    a, b, kind = relation["from"], relation["to"], relation["kind"]
+    return {
+        "prerequisite": f"'{a}'를 알아야 '{b}'를 이해할 수 있다",
+        "is_a": f"'{a}'는 '{b}'의 한 종류다",
+        "part_of": f"'{a}'는 '{b}'의 일부다",
+        "contrasts": f"'{a}'와 '{b}'는 헷갈리기 쉽다",
+        "related": f"'{a}'와 '{b}'는 밀접하게 관련 있다",
+    }.get(kind, f"'{a}'와 '{b}'는 관련 있다")
+
+
+def weak_prerequisites(profile_id: str, kind: str, source_id: str, below: int = 60) -> list[dict]:
+    """Concepts that must come before what this note or card is about, and are themselves weak."""
+    with neo4j_client.get_session() as session:
+        return [dict(r) for r in session.run(
+            f"MATCH {OWNED_RECORD if kind == 'record' else OWNED_TERM}-[:ABOUT]->(:Concept)<-[:CONCEPT_LINK {{kind: 'prerequisite'}}]-(pre:Concept) "
+            "WITH DISTINCT pre OPTIONAL MATCH (pre)<-[:ABOUT]-(mr:KnowledgeRecord) "
+            "WITH pre, avg(mr.understandingLevel) AS mastery WHERE mastery IS NOT NULL AND mastery < $below "
+            "RETURN pre.name AS name, round(mastery) AS mastery ORDER BY mastery LIMIT 3",
+            profileId=profile_id, sourceId=source_id, below=below)]
+
+
+def planet_gaps(profile_id: str, planet_id: str, limit: int = 8) -> list[str]:
+    """Concepts the map says belong with this subject (linked to its concepts) that none of its notes covers."""
+    with neo4j_client.get_session() as session:
+        return [r["name"] for r in session.run(
+            "MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planetId})-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(:KnowledgeRecord)-[:ABOUT]->(c:Concept) "
+            "WITH p, collect(DISTINCT c) AS mine "
+            "UNWIND mine AS c MATCH (c)-[:CONCEPT_LINK]-(o:Concept) WHERE NOT o IN mine "
+            "AND NOT EXISTS { (o)<-[:ABOUT]-(:KnowledgeRecord)<-[:HAS_RECORD]-(:Moon)<-[:HAS_MOON]-(p) } "
+            "RETURN DISTINCT o.name AS name LIMIT $limit",
+            profileId=profile_id, planetId=planet_id, limit=limit)]

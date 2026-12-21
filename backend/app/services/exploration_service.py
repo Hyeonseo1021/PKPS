@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from app.core.languages import DEFAULT_LANGUAGE, language_name, normalize_language
 from app.db.neo4j_client import neo4j_client
-from app.services import supply_search
+from app.services import concept_service, supply_search
 from app.services.ai_service import (AIFormatError, AIServiceError, CREATIVE, STRING, STRUCTURED, _array_of,
                                      _json_reply, _object, _plain_text, _retry_format)
 from app.services.ai_service import STRINGS as STRINGS_SCHEMA
@@ -39,7 +39,11 @@ def planet_context(profile_id: str, planet_id: str) -> dict | None:
         row = session.run(query, profileId=profile_id, planetId=planet_id).single()
     if not row or row["planet"] is None:
         return None
-    return {"planet": row["planet"], "language": normalize_language(row["language"]), "moons": [m for m in row["moons"] if m]}
+    try:
+        gaps = concept_service.planet_gaps(profile_id, planet_id)
+    except Exception:
+        gaps = []
+    return {"planet": row["planet"], "language": normalize_language(row["language"]), "moons": [m for m in row["moons"] if m], "gaps": gaps}
 
 
 def pick_new_moons(raw: list, existing: list[str]) -> list[dict]:
@@ -77,6 +81,9 @@ def scout_moons(profile_id: str, planet_id: str) -> dict | None:
         {"role": "system", "content": "너는 학습 탐사선이다. 한 분야에서 학습자가 아직 다루지 않은 중요한 세부 주제를 찾아낸다. 오직 JSON으로만 답한다."},
         {"role": "user", "content": (
             f"분야(행성): {ctx['planet']}\n이미 다룬 세부 주제(위성):\n{covered}\n\n"
+            + (f"개념 지도에서 이 분야와 이어져 있는데 아직 다룬 기록이 없는 개념: {', '.join(ctx['gaps'])}. 이 빈자리를 우선 고려하라.\n\n"
+               if ctx.get("gaps") else "")
+            +
             f"이 분야를 제대로 익히려면 꼭 필요한데 아직 없는 세부 주제를 {MAX_CANDIDATES}개 찾아라. "
             "이미 있는 주제와 겹치거나 너무 넓은 것(분야 전체)은 빼라. 지금 다룬 것 바로 다음에 배우기 좋은 순서로. "
             "name은 짧은 주제 이름(한국어, 필요하면 영어 병기), why는 왜 필요한지와 이미 다룬 주제와의 연결을 한 문장으로, "
@@ -243,11 +250,21 @@ def weak_material(profile_id: str, planet_id: str, spots: list[dict]) -> tuple[s
                               profileId=profile_id, planetId=planet_id, id=spot["id"]).single()
             if row:
                 found.append({**spot, "title": row["title"] or "", "text": _plain(row["text"]), "moonId": row["moonId"], "moon": row["moon"]})
+    # From the concept map: weak ideas that must come first may be the real cause.
+    for spot in found:
+        try:
+            spot["roots"] = concept_service.weak_prerequisites(profile_id, spot["kind"], spot["id"])
+        except Exception:
+            spot["roots"] = []
     return planet["name"], normalize_language(planet["language"]), found
 
 
 def _plain(text: str | None) -> str:
     return _plain_text(text or "")[:4000]
+
+
+def _roots_text(roots: list[dict]) -> str:
+    return ", ".join("%s(이해도 %d%%)" % (r["name"], int(r["mastery"])) for r in roots)
 
 
 def reinforce(spot: dict, planet: str, language: str) -> dict | None:
@@ -262,7 +279,9 @@ def reinforce(spot: dict, planet: str, language: str) -> dict | None:
         {"role": "user", "content": (
             f"과목: {planet}\n약한 {what}: {spot['title']}\n왜 약점인지: {', '.join(spot.get('reasons') or []) or '자주 틀림'}\n"
             f"내용:\n{spot['text'] or spot['title']}\n\n"
-            "이 내용을 학습자가 왜 헷갈렸을지 짚고 다시 잡아 줘라. 내용에 없는 사실은 지어내지 마라. "
+            + (f"개념 지도상 먼저 알아야 하는데 학습자가 아직 약한 개념: {_roots_text(spot['roots'])}. "
+               "막힌 원인이 여기 있을 수 있으면 gap에서 짚어 줘라.\n" if spot.get("roots") else "")
+            + "이 내용을 학습자가 왜 헷갈렸을지 짚고 다시 잡아 줘라. 내용에 없는 사실은 지어내지 마라. "
             "gap: 헷갈리기 쉬운 지점 한 문장, points: 꼭 붙잡을 핵심 2~3개(각 한 문장), "
             "hook: 오래 기억할 비유나 연상 한 문장, question: 이해를 확인하는 짧은 질문 하나, answer: 그 정답 한두 문장."
             f"{lang_rule}\n"
@@ -310,7 +329,8 @@ def scout_weak(profile_id: str, planet_id: str, spots: list[dict]) -> dict | Non
             except Exception:  # a search going wrong must not lose the notes
                 supplies = []
         report.append({"kind": spot["kind"], "id": spot["id"], "title": spot["title"], "reasons": spot.get("reasons") or [],
-                       "moonId": spot["moonId"], "note": note, "supplies": supplies})
+                       "moonId": spot["moonId"], "note": note, "supplies": supplies,
+                       "roots": [{"name": r["name"], "mastery": int(r["mastery"])} for r in spot.get("roots") or []]})
     if found and failed == len(found):
         raise AIServiceError("탐사선이 보강 메모를 만들지 못했습니다. LM Studio 서버와 모델 상태를 확인해 주세요.")
     return {"planet": planet, "spots": report}

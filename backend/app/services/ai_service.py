@@ -150,7 +150,7 @@ def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | No
         raise AIFormatError("로컬 AI 서버가 빈 응답을 보냈습니다. 다시 시도해 주세요.")
     return content.strip()
 
-def generate_feynman_question(topic_name: str, content: str, language: str = DEFAULT_LANGUAGE) -> str:
+def generate_feynman_question(topic_name: str, content: str, language: str = DEFAULT_LANGUAGE, relation: str | None = None) -> str:
     """
     Generates a Feynman technique question based on the user's actual record content,
     asked in the planet's study language.
@@ -164,6 +164,9 @@ def generate_feynman_question(topic_name: str, content: str, language: str = DEF
         name = language_name(language)
         system = f"너는 지구인의 지식을 테스트하는 외계인 학자이다. 지구인은 지금 {name}로 말하기를 연습하고 있다. 반드시 {name}로만 질문 한 문장을 작성하라. 한국어나 번역, 자기소개, 해설은 쓰지 말고 물음표로 끝내라."
         instruction = f"이 내용 중에서 가장 핵심이 되는 한 가지 개념을 골라, 그걸 전혀 모르는 사람에게 어떻게 설명할지 묻는 질문을 {name}로 한 문장만 작성해 주세요. 말로 대답하기 좋은 자연스러운 구어체로, 마지막에 물음표를 붙여 주세요."
+    if relation:
+        # From the concept map: ask about how two ideas connect, the best test of understanding.
+        instruction += f" 단, 이번에는 개념 지도에 있는 이 관계를 설명하게 하는 질문으로 하라: {relation}. 관계를 그대로 말해 주지 말고, 왜 그런지나 어떻게 다른지를 묻는다."
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": f"다음은 지구인이 작성한 지식입니다:\n\n[주제: {topic_name}]\n{content}\n\n{instruction}"}

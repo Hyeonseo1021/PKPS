@@ -10,6 +10,7 @@ import { getReviewDueType } from '../utils/reviewSchedule';
 import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
+import { ConceptChips } from './ConceptChips';
 import { NoteImageTools } from './NoteImageTools';
 import { DrawingPad } from './DrawingPad';
 import { SupplyBox } from './SupplyBox';
@@ -693,6 +694,7 @@ export const KnowledgeRecordModal = () => {
                     : <span className="text-white/55">없음</span>}
                 </div>
               </section>
+              {!isMemo(selectedRecord) && <ConceptChips key={`concepts:${selectedRecord.id}`} recordId={selectedRecord.id} />}
               <RelatedRecords key={`${selectedRecord.id}:${selectedRecord.updatedAt ?? ''}`} recordId={selectedRecord.id} />
               <PastSessions key={`past:${selectedRecord.id}:${selectedRecord.updatedAt ?? ''}`} recordId={selectedRecord.id} moonId={selectedRecord.moonId} />
             </aside>

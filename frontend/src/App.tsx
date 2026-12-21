@@ -3,6 +3,8 @@ import { HUD } from './components/HUD';
 import { Onboarding } from './components/Onboarding';
 import { MainPlanetDashboard } from './components/dashboard/MainPlanetDashboard';
 import { ProbeMission } from './components/ProbeMission';
+import { ConceptPage } from './components/ConceptPage';
+import { Constellation } from './components/Constellation';
 import { useAppStore } from './store/appStore';
 
 const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ CosmicScene }) => ({ default: CosmicScene })));
@@ -22,11 +24,13 @@ function App() {
   const alienEncounterMoonId = useAppStore((state) => state.alienEncounterMoonId);
   const practiceScope = useAppStore((state) => state.practiceScope);
   const defensePlanetId = useAppStore((state) => state.defensePlanetId);
+  const constellationOpen = useAppStore((state) => state.constellationOpen);
   const talkScope = useAppStore((state) => state.talkScope);
-  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope || defensePlanetId);
+  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope || defensePlanetId || constellationOpen);
   const fetchPlanets = useAppStore((state) => state.fetchPlanets);
   const fetchRecords = useAppStore((state) => state.fetchRecords);
   const fetchTerms = useAppStore((state) => state.fetchTerms);
+  const fetchConceptGraph = useAppStore((state) => state.fetchConceptGraph);
   const planetsLoadError = useAppStore((state) => state.planetsLoadError);
   const recordsLoadError = useAppStore((state) => state.recordsLoadError);
   const [retryingLoad, setRetryingLoad] = useState(false);
@@ -45,8 +49,9 @@ function App() {
       void fetchPlanets();
       void fetchRecords();
       void fetchTerms();
+      void fetchConceptGraph();
     }
-  }, [profileId, fetchPlanets, fetchRecords, fetchTerms]);
+  }, [profileId, fetchPlanets, fetchRecords, fetchTerms, fetchConceptGraph]);
 
   if (!profileId) return <Onboarding />;
 
@@ -82,6 +87,8 @@ function App() {
         )}
         <KnowledgeRecordModal />
         <ProbeMission />
+        <Constellation />
+        <ConceptPage />
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}
         {defensePlanetId && <Suspense fallback={<div className="fixed inset-0 z-[700] bg-black" />}><AsteroidDefense /></Suspense>}

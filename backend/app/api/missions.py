@@ -1,3 +1,4 @@
+import random
 import uuid
 from typing import Dict
 
@@ -8,6 +9,7 @@ from app.models.schemas import BlankSheetEvaluationRequest, EncounterLog, Missio
 from app.services.ai_service import evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question, generate_follow_up
 from app.services.neo4j_service import neo4j_service
 from app.services.practice_service import practice_service
+from app.services import concept_service
 
 router = APIRouter()
 
@@ -22,8 +24,15 @@ def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), record_
     topic_name = record.get("title", "Unknown Topic")
     content = record.get("content") or record.get("summary") or topic_name
     language = normalize_language(record.get("planetLanguage"))
-    question = generate_feynman_question(topic_name, content, language)
-    return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question, "language": language}
+    # Half the time, when the concept map links this note's ideas to others, the alien asks about a link.
+    try:
+        relations = concept_service.relations_of_record(x_profile_id, record["id"])
+    except Exception:  # the map is an extra; the call goes on without it
+        relations = []
+    relation = concept_service.relation_prompt(random.choice(relations)) if relations and random.random() < 0.5 else None
+    question = generate_feynman_question(topic_name, content, language, relation)
+    return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question,
+            "language": language, "aboutRelation": relation is not None}
 
 
 @router.get("/logs")

@@ -27,6 +27,8 @@ export interface RepairNote { gap: string; points: string[]; hook: string; quest
 export interface WeakFinding {
   kind: 'record' | 'term'; id: string; title: string; reasons: string[]; moonId: string | null;
   note: RepairNote | null; supplies: FoundSupply[];
+  /** Weak concepts that must come first (from the concept map). */
+  roots?: { name: string; mastery: number }[];
 }
 
 export type ProbeReport =

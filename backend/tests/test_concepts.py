@@ -95,6 +95,47 @@ class EditTests(unittest.TestCase):
         self.assertEqual(apply.call_args.args[4], [{"from": "a", "to": "b", "kind": "is_a"}])
 
 
+class LearningUseTests(unittest.TestCase):
+    def test_alien_asks_about_a_link_half_the_time(self):
+        from app.api import missions
+        record = {"id": "r1", "title": "과적합", "content": "c", "planetLanguage": "ko"}
+        rel = [{"from": "과적합", "to": "과소적합", "kind": "contrasts"}]
+        with patch.object(missions.neo4j_service, "get_record_by_moon_id", return_value=record), \
+             patch.object(missions.concept_service, "relations_of_record", return_value=rel), \
+             patch.object(missions.random, "random", return_value=0.1), \
+             patch.object(missions, "generate_feynman_question", return_value="왜죠?") as generate:
+            result = missions.get_daily_mission(moon_id="m", record_id=None, x_profile_id="me")
+        self.assertIn("헷갈리기 쉽다", generate.call_args.args[3])
+        self.assertTrue(result["aboutRelation"])
+        with patch.object(missions.neo4j_service, "get_record_by_moon_id", return_value=record), \
+             patch.object(missions.concept_service, "relations_of_record", return_value=rel), \
+             patch.object(missions.random, "random", return_value=0.9), \
+             patch.object(missions, "generate_feynman_question", return_value="왜죠?") as generate:
+            self.assertFalse(missions.get_daily_mission(moon_id="m", record_id=None, x_profile_id="me")["aboutRelation"])
+        self.assertIsNone(generate.call_args.args[3])
+
+    def test_relation_question_goes_into_the_prompt(self):
+        from app.services import ai_service
+        with patch.object(ai_service, "_call_lm_studio", return_value="어떻게 다르죠?") as call:
+            ai_service.generate_feynman_question("t", "c", "ko", "'A'와 'B'는 헷갈리기 쉽다")
+        self.assertIn("헷갈리기 쉽다", call.call_args.args[0][1]["content"])
+
+    def test_weak_roots_go_into_the_repair_note(self):
+        from app.services import exploration_service as ex
+        spot = {"kind": "record", "id": "r", "title": "역전파", "text": "t", "reasons": [], "roots": [{"name": "경사하강법", "mastery": 35.0}]}
+        with patch.object(ex, "_json_reply", return_value={"gap": "g", "points": ["p"]}) as call:
+            ex.reinforce(spot, "ML", "ko")
+        self.assertIn("경사하강법(이해도 35%)", call.call_args.args[0][1]["content"])
+
+    def test_gaps_go_into_the_unexplored_moon_search(self):
+        from app.services import exploration_service as ex
+        ctx = {"planet": "ML", "language": "ko", "moons": [], "gaps": ["앙상블"]}
+        with patch.object(ex, "planet_context", return_value=ctx), \
+             patch.object(ex, "_json_reply", return_value={"moons": [{"name": "앙상블", "why": "", "difficulty": 3}]}) as call:
+            ex.scout_moons("me", "p")
+        self.assertIn("아직 다룬 기록이 없는 개념: 앙상블", call.call_args.args[0][1]["content"])
+
+
 class BackupLinkTests(unittest.TestCase):
     BASE = {"format": "pkps-backup", "version": 1, "Profile": [{"id": "p1"}]}
 
