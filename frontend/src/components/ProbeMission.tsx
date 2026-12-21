@@ -70,23 +70,23 @@ export const ProbeMission = () => {
   const lines = flightLog(probe.request, { planet: planet?.name ?? '', moon: moon?.name, moonCount: planet?.moons.length ?? 0 }, now - probe.launchedAt);
   const returning = probe.returningAt !== null;
   return (
-    <div role="status" aria-live="polite" className="fixed bottom-6 right-6 z-[900] w-[min(92vw,26rem)] rounded-2xl border border-white/10 bg-panel/95 p-5 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
-      <p className="flex items-center gap-2 text-sm text-white/65">
-        <span className={`h-2 w-2 rounded-full ${outcome && 'error' in outcome ? 'bg-danger' : 'animate-pulse bg-hologram-cyan'}`} />
+    <div role="status" aria-live="polite" className="fixed bottom-6 right-6 z-[900] w-[min(92vw,32rem)] rounded-2xl border border-white/10 bg-panel/95 p-6 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
+      <p className="flex items-center gap-2 text-base text-white/75">
+        <span className={`h-2.5 w-2.5 rounded-full ${outcome && 'error' in outcome ? 'bg-danger' : 'animate-pulse bg-hologram-cyan'}`} />
         탐사선 {probe.request.kind === 'moons' ? '미개척 위성 탐사' : '보급품 탐사'}
       </p>
-      <ol className="mt-3 flex flex-col gap-1.5 font-mono text-[13px] leading-5 text-white/80">
+      <ol className="mt-4 flex flex-col gap-2 font-mono text-base leading-7 text-white/90">
         {lines.slice(-5).map(line => <li key={line}>› {line}</li>)}
         {returning && <li className="text-hologram-cyan">› 신호 수신! 탐사 보고서를 싣고 귀환 중</li>}
       </ol>
       {outcome && 'error' in outcome && (
         <div className="mt-4">
-          <p role="alert" className="text-sm text-danger">› 신호 두절: {outcome.error}</p>
+          <p role="alert" className="text-base text-danger">› 신호 두절: {outcome.error}</p>
           <div className="mt-3 flex justify-end gap-2">
-            <button onClick={close} className="rounded-lg px-3 py-1.5 text-sm text-white/70 hover:text-white">닫기</button>
+            <button onClick={close} className="rounded-lg px-4 py-2 text-base text-white/70 hover:text-white">닫기</button>
             <button
               onClick={() => { const request = probe.request; close(); useAppStore.getState().launchProbe(request); }}
-              className="rounded-lg border border-white/20 px-3 py-1.5 text-sm text-white hover:bg-white/[0.06]"
+              className="rounded-lg border border-white/20 px-4 py-2 text-base text-white hover:bg-white/[0.06]"
             >
               다시 보내기
             </button>
