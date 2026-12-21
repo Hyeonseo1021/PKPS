@@ -23,6 +23,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const setSearchOpen = useAppStore(s => s.setSearchOpen);
   const setConstellationOpen = useAppStore(s => s.setConstellationOpen);
   const setWeeklyOpen = useAppStore(s => s.setWeeklyOpen);
+  const setFocusOpen = useAppStore(s => s.setFocusOpen);
   // No search while speaking into the microphone (alien call or presentation).
   const inCall = Boolean(alienEncounterPlanetId || alienEncounterMoonId || talkScope);
 
@@ -81,6 +82,12 @@ export const HUD = ({ children }: { children: ReactNode }) => {
           >
             검색
             <kbd className="rounded-md border border-white/10 px-1.5 text-xs text-white/60">Ctrl K</kbd>
+          </button>
+          <button
+            onClick={() => setFocusOpen(true)}
+            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
+          >
+            집중 항해
           </button>
           <button
             onClick={() => setWeeklyOpen(true)}

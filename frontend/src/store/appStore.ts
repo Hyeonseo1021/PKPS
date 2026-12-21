@@ -180,6 +180,8 @@ interface AppState {
   /** The constellation (concept map) screen. */
   constellationOpen: boolean;
   weeklyOpen: boolean;
+  focusOpen: boolean;
+  setFocusOpen: (open: boolean) => void;
   setWeeklyOpen: (open: boolean) => void;
   setConstellationOpen: (open: boolean) => void;
 
@@ -526,6 +528,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   openConcept: (id) => set({ openConceptId: id }),
   constellationOpen: false,
   weeklyOpen: false,
+  focusOpen: false,
+  setFocusOpen: (open) => set({ focusOpen: open, isSidebarOpen: false }),
   setWeeklyOpen: (open) => set({ weeklyOpen: open }),
   setConstellationOpen: (open) => set({ constellationOpen: open, isSidebarOpen: false }),
   defensePlanetId: null,

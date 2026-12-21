@@ -6,6 +6,7 @@ import { ProbeMission } from './components/ProbeMission';
 import { ConceptPage } from './components/ConceptPage';
 import { Constellation } from './components/Constellation';
 import { WeeklyReport } from './components/WeeklyReport';
+import { FocusVoyage } from './components/FocusVoyage';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
 
@@ -27,8 +28,9 @@ function App() {
   const practiceScope = useAppStore((state) => state.practiceScope);
   const defensePlanetId = useAppStore((state) => state.defensePlanetId);
   const constellationOpen = useAppStore((state) => state.constellationOpen);
+  const focusOpen = useAppStore((state) => state.focusOpen);
   const talkScope = useAppStore((state) => state.talkScope);
-  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope || defensePlanetId || constellationOpen);
+  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope || defensePlanetId || constellationOpen || focusOpen);
   const fetchPlanets = useAppStore((state) => state.fetchPlanets);
   const fetchRecords = useAppStore((state) => state.fetchRecords);
   const fetchTerms = useAppStore((state) => state.fetchTerms);
@@ -107,6 +109,7 @@ function App() {
         <ProbeMission />
         <Constellation />
         <ConceptPage />
+        <FocusVoyage />
         {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}
