@@ -179,6 +179,8 @@ interface AppState {
   openConcept: (id: string | null) => void;
   /** The constellation (concept map) screen. */
   constellationOpen: boolean;
+  weeklyOpen: boolean;
+  setWeeklyOpen: (open: boolean) => void;
   setConstellationOpen: (open: boolean) => void;
 
   /** Asteroid defence (glossary mini game) on this planet, or null. */
@@ -523,6 +525,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   openConceptId: null,
   openConcept: (id) => set({ openConceptId: id }),
   constellationOpen: false,
+  weeklyOpen: false,
+  setWeeklyOpen: (open) => set({ weeklyOpen: open }),
   setConstellationOpen: (open) => set({ constellationOpen: open, isSidebarOpen: false }),
   defensePlanetId: null,
   openDefense: (planetId) => set({ defensePlanetId: planetId, isSidebarOpen: false }),

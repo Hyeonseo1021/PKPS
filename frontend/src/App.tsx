@@ -5,6 +5,8 @@ import { MainPlanetDashboard } from './components/dashboard/MainPlanetDashboard'
 import { ProbeMission } from './components/ProbeMission';
 import { ConceptPage } from './components/ConceptPage';
 import { Constellation } from './components/Constellation';
+import { WeeklyReport } from './components/WeeklyReport';
+import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
 
 const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ CosmicScene }) => ({ default: CosmicScene })));
@@ -31,6 +33,9 @@ function App() {
   const fetchRecords = useAppStore((state) => state.fetchRecords);
   const fetchTerms = useAppStore((state) => state.fetchTerms);
   const fetchConceptGraph = useAppStore((state) => state.fetchConceptGraph);
+  const weeklyOpen = useAppStore((state) => state.weeklyOpen);
+  const setWeeklyOpen = useAppStore((state) => state.setWeeklyOpen);
+  const hasRecords = useAppStore((state) => state.knowledgeRecords.length > 0);
   const planetsLoadError = useAppStore((state) => state.planetsLoadError);
   const recordsLoadError = useAppStore((state) => state.recordsLoadError);
   const [retryingLoad, setRetryingLoad] = useState(false);
@@ -52,6 +57,19 @@ function App() {
       void fetchConceptGraph();
     }
   }, [profileId, fetchPlanets, fetchRecords, fetchTerms, fetchConceptGraph]);
+
+  // The weekly report opens by itself the first time the app is used in a new week (from Monday),
+  // once there is something to report on.
+  useEffect(() => {
+    if (!profileId || !hasRecords) return;
+    const key = `pkps.weeklyReport.${profileId}`;
+    const week = weekKey(Date.now());
+    try {
+      if (localStorage.getItem(key) === week) return;
+      localStorage.setItem(key, week);
+    } catch { return; }
+    setWeeklyOpen(true);
+  }, [profileId, hasRecords, setWeeklyOpen]);
 
   if (!profileId) return <Onboarding />;
 
@@ -89,6 +107,7 @@ function App() {
         <ProbeMission />
         <Constellation />
         <ConceptPage />
+        {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}
         {defensePlanetId && <Suspense fallback={<div className="fixed inset-0 z-[700] bg-black" />}><AsteroidDefense /></Suspense>}
