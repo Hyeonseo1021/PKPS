@@ -3,7 +3,7 @@
  *  then comes straight home once the report is in. Pure numbers, so it can be tested. */
 export const OUT_SECONDS = 5;
 const START = 1.1;     // just above the planet's surface
-const FAR = 9;         // how far out it goes
+const FAR = 6;         // how far out it goes: far enough to look gone, near enough to stay in view
 const HOME = 0.95;
 
 type V = [number, number, number];
@@ -11,19 +11,22 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
-/** `away` is the unit direction from the sun to the planet (y = 0). */
+/** `away` is the unit direction from the sun to the planet (y = 0). The camera looks at the
+ *  planet from the sun's side, so straight "away" would hide the probe behind the planet:
+ *  it leaves mostly sideways and upward, a little outward. */
 function outward(away: V, seconds: number): V {
   const climb = easeOut(clamp01(seconds / OUT_SECONDS));
   const d = START + (FAR - START) * climb;
-  // Sideways (in the orbit plane) so the scan circle is not edge-on to the camera.
-  const side: V = [-away[2], 0, away[0]];
+  // This side comes out on the left of the planet view, clear of the planet panel on the right.
+  const side: V = [away[2], 0, -away[0]];
+  const dir: V = [side[0] * 0.8 + away[0] * 0.6, 0, side[2] * 0.8 + away[2] * 0.6];
   const circling = Math.max(0, seconds - OUT_SECONDS);
   const r = 0.7 * clamp01(circling / 1.5);
   const a = circling * 1.1;
   return [
-    away[0] * d + side[0] * Math.cos(a) * r,
-    0.25 + 1.6 * climb + Math.sin(a) * r * 0.6,
-    away[2] * d + side[2] * Math.cos(a) * r,
+    dir[0] * d + side[0] * Math.cos(a) * r,
+    0.25 + 1.3 * climb + Math.sin(a) * r * 0.6,
+    dir[2] * d + side[2] * Math.cos(a) * r,
   ];
 }
 

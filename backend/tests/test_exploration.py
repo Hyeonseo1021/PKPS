@@ -142,5 +142,57 @@ class SupplyTests(unittest.TestCase):
             api.SupplyIn(kind="blog", title="t", url="javascript:alert(1)")
 
 
+class WeakTests(unittest.TestCase):
+    SPOT = {"kind": "record", "id": "r1", "reasons": ["이해도 30%"], "title": "정규화", "text": "L2는 가중치 제곱에 벌점", "moonId": "m1", "moon": "규제"}
+
+    def test_note_is_cleaned_and_capped(self):
+        reply = {"gap": "L1과 L2를 섞음", "points": ["L2는 제곱", "", 3, "L1은 절댓값", "넷째", "다섯째"], "hook": "고무줄",
+                 "question": "L2 벌점은?", "answer": "가중치 제곱의 합"}
+        with patch.object(ex, "_json_reply", return_value=reply) as call:
+            note = ex.reinforce(self.SPOT, "머신러닝", "ko")
+        self.assertEqual(note["points"], ["L2는 제곱", "L1은 절댓값", "넷째"])
+        self.assertEqual(note["question"], "L2 벌점은?")
+        prompt = call.call_args.args[0][1]["content"]
+        self.assertIn("이해도 30%", prompt)
+        self.assertIn("L2는 가중치 제곱에 벌점", prompt)
+
+    def test_foreign_planet_asks_the_check_in_its_language(self):
+        with patch.object(ex, "_json_reply", return_value={"gap": "g", "points": ["p"]}) as call:
+            ex.reinforce({**self.SPOT, "kind": "term"}, "영어", "en")
+        self.assertIn("영어로", call.call_args.args[0][1]["content"].replace("English", "영어"))
+
+    def test_bad_reply_is_none(self):
+        with patch.object(ex, "_json_reply", side_effect=AIServiceError("x")):
+            self.assertIsNone(ex.reinforce(self.SPOT, "p", "ko"))
+        with patch.object(ex, "_json_reply", return_value={"points": [], "gap": ""}):
+            self.assertIsNone(ex.reinforce(self.SPOT, "p", "ko"))
+
+    def test_scout_weak_searches_only_for_the_weakest(self):
+        spots = [{**self.SPOT, "id": f"r{i}", "title": f"t{i}"} for i in range(4)]
+        found = [ss._item("blog", "b", "https://b.org/1", "b"), ss._item("blog", "b2", "https://b.org/2", "b"),
+                 ss._item("video", "v", "https://youtube.com/watch?v=1", "youtube.com")]
+        with patch.object(ex, "weak_material", return_value=("머신러닝", "ko", spots)), \
+             patch.object(ex, "reinforce", return_value={"gap": "g", "points": ["p"], "hook": "", "question": "", "answer": ""}), \
+             patch.object(ex, "search_queries", return_value=("en", "ko")), \
+             patch.object(ss, "search", return_value=(found, [])) as search:
+            result = ex.scout_weak("me", "p", spots)
+        self.assertEqual(search.call_count, 2)
+        self.assertEqual([len(s["supplies"]) for s in result["spots"]], [2, 2, 0, 0])
+        self.assertEqual([i["kind"] for i in result["spots"][0]["supplies"]], ["blog", "video"])
+
+    def test_all_notes_failing_is_an_error(self):
+        with patch.object(ex, "weak_material", return_value=("p", "ko", [self.SPOT])), \
+             patch.object(ex, "reinforce", return_value=None), \
+             patch.object(ex, "weak_supplies", return_value=[]):
+            with self.assertRaises(AIServiceError):
+                ex.scout_weak("me", "p", [self.SPOT])
+
+    def test_unknown_planet_is_404(self):
+        with patch.object(ex, "weak_material", return_value=("", "ko", [])):
+            with self.assertRaises(HTTPException) as raised:
+                api.scout_weak(api.WeakScout(planetId="x", spots=[{"kind": "term", "id": "t"}]), "me")
+        self.assertEqual(raised.exception.status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,23 +1,33 @@
 import { Html, Trail } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { useAppStore } from '../store/appStore';
+import { useAppStore, type Planet } from '../store/appStore';
 import { RETURN_MS } from '../utils/exploration';
 import { probeOffset } from '../utils/probePath';
+
+type Probe = NonNullable<ReturnType<typeof useAppStore.getState>['probe']>;
 
 /** The probe in space: leaves its planet with a glowing trail, circles far out while it
  *  explores (its light blinking), and flies home when the report is in. */
 export const ProbeVisual = ({ sceneTime }: { sceneTime: { current: number } }) => {
   const probe = useAppStore(s => s.probe);
   const planet = useAppStore(s => s.planets.find(p => p.id === s.probe?.request.planetId));
+  if (!probe || !planet) return null;
+  return <Craft key={probe.launchedAt} probe={probe} planet={planet} sceneTime={sceneTime} />;
+};
+
+const Craft = ({ probe, planet, sceneTime }: { probe: Probe; planet: Planet; sceneTime: { current: number } }) => {
   const holder = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const beacon = useRef<THREE.MeshBasicMaterial>(null);
-  const scratch = useMemo(() => ({ planet: new THREE.Vector3(), at: new THREE.Vector3(), prev: new THREE.Vector3() }), []);
+  // The trail starts only once the craft is in place: it fills its first points from where its target is.
+  const [trailOn, setTrailOn] = useState(false);
+  const placed = useRef(false);
+  const scratch = useMemo(() => ({ planet: new THREE.Vector3(), at: new THREE.Vector3(), prev: new THREE.Vector3(), ahead: new THREE.Vector3() }), []);
 
   useFrame(() => {
-    if (!probe || !planet || !holder.current || !body.current) return;
+    if (!holder.current || !body.current) return;
     const angle = planet.initialAngle + sceneTime.current * planet.orbitSpeed;
     scratch.planet.set(Math.cos(angle) * planet.orbitRadius, 0, -Math.sin(angle) * planet.orbitRadius);
     const away = scratch.planet.clone().normalize();
@@ -27,17 +37,20 @@ export const ProbeVisual = ({ sceneTime }: { sceneTime: { current: number } }) =
     holder.current.position.copy(scratch.at);
     holder.current.scale.setScalar(Math.max(scale, 0.0001));
     // Nose along the way it is going.
-    if (scratch.prev.distanceToSquared(scratch.at) > 1e-8) body.current.lookAt(scratch.prev.lerp(scratch.at, 2));
+    if (placed.current && scratch.prev.distanceToSquared(scratch.at) > 1e-8) {
+      body.current.lookAt(scratch.ahead.copy(scratch.at).multiplyScalar(2).sub(scratch.prev));
+    }
+    if (!placed.current) { placed.current = true; setTrailOn(true); }
     if (beacon.current) {
       const scanning = probe.returningAt === null && Date.now() - probe.launchedAt > 5000;
       beacon.current.color.set(scanning && Math.floor(Date.now() / 450) % 2 ? '#ffffff' : '#7fe7ff');
     }
   });
 
-  if (!probe || !planet) return null;
   return (
-    <group ref={holder} key={probe.launchedAt}>
-      <Trail width={0.6} length={7} decay={1} color="#7fe7ff" attenuation={w => w * w}>
+    <>
+      {trailOn && <Trail target={holder as React.RefObject<THREE.Object3D>} width={0.6} length={7} decay={1} color="#7fe7ff" attenuation={w => w * w} />}
+      <group ref={holder}>
         <group ref={body}>
           {/* body */}
           <mesh rotation={[Math.PI / 2, 0, 0]}>
@@ -59,10 +72,10 @@ export const ProbeVisual = ({ sceneTime }: { sceneTime: { current: number } }) =
             <meshBasicMaterial ref={beacon} color="#7fe7ff" toneMapped={false} />
           </mesh>
         </group>
-      </Trail>
-      <Html position={[0, 0.3, 0]} center style={{ color: '#bfefff', fontSize: '13px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 6px #000' }}>
-        탐사선
-      </Html>
-    </group>
+        <Html position={[0, 0.3, 0]} center style={{ color: '#bfefff', fontSize: '13px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 6px #000' }}>
+          탐사선
+        </Html>
+      </group>
+    </>
   );
 };

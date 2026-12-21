@@ -4,13 +4,15 @@ import { API_BASE, profileHeaders } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import {
   byKind, flightLog, kindLabel, MIN_FLIGHT_MS, RETURN_MS,
-  type FoundSupply, type MoonCandidate, type ProbeReport, type ProbeRequest,
+  type FoundSupply, type MoonCandidate, type ProbeReport, type ProbeRequest, type WeakFinding,
 } from '../utils/exploration';
 
 type Outcome = { report: ProbeReport } | { error: string };
 
 async function explore(request: ProbeRequest, profileId: string | null): Promise<ProbeReport> {
-  const body = request.kind === 'moons' ? { planetId: request.planetId } : { moonId: request.moonId, kinds: request.kinds };
+  const body = request.kind === 'moons' ? { planetId: request.planetId }
+    : request.kind === 'weak' ? { planetId: request.planetId, spots: request.spots }
+    : { moonId: request.moonId, kinds: request.kinds };
   const res = await fetch(`${API_BASE}/exploration/${request.kind}`, {
     method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify(body),
   });
@@ -73,9 +75,9 @@ export const ProbeMission = () => {
     <div role="status" aria-live="polite" className="fixed bottom-6 right-6 z-[900] w-[min(92vw,32rem)] rounded-2xl border border-white/10 bg-panel/95 p-6 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
       <p className="flex items-center gap-2 text-base text-white/75">
         <span className={`h-2.5 w-2.5 rounded-full ${outcome && 'error' in outcome ? 'bg-danger' : 'animate-pulse bg-hologram-cyan'}`} />
-        탐사선 {probe.request.kind === 'moons' ? '미개척 위성 탐사' : '보급품 탐사'}
+        탐사선 {probe.request.kind === 'moons' ? '미개척 위성 탐사' : probe.request.kind === 'weak' ? '약점 탐사' : '보급품 탐사'}
       </p>
-      <ol className="mt-4 flex flex-col gap-2 font-mono text-base leading-7 text-white/90">
+      <ol className="mt-4 flex flex-col gap-2 text-base leading-7 text-white/90">
         {lines.slice(-5).map(line => <li key={line}>› {line}</li>)}
         {returning && <li className="text-hologram-cyan">› 신호 수신! 탐사 보고서를 싣고 귀환 중</li>}
       </ol>
@@ -103,7 +105,9 @@ const Report = ({ report, planetId, moonId, onClose }: { report: ProbeReport; pl
       <p className="font-mono text-sm text-hologram-cyan">탐사 보고서</p>
       {report.kind === 'moons'
         ? <MoonReport planet={report.planet} candidates={report.candidates} planetId={planetId} />
-        : <SupplyReport report={report} moonId={moonId} />}
+        : report.kind === 'weak'
+          ? <WeakReport report={report} onPractise={onClose} />
+          : <SupplyReport report={report} moonId={moonId} />}
       <div className="mt-6 flex justify-end">
         <button onClick={onClose} className="rounded-lg border border-white/15 px-5 py-2 text-sm text-white/85 hover:bg-white/[0.06]">보고서 닫기</button>
       </div>
@@ -219,5 +223,103 @@ const SupplyReport = ({ report, moonId }: { report: Extract<ProbeReport, { kind:
         </div>
       )}
     </>
+  );
+};
+
+const WeakReport = ({ report, onPractise }: { report: Extract<ProbeReport, { kind: 'weak' }>; onPractise: () => void }) => {
+  const openPractice = useAppStore(s => s.openPractice);
+  const practise = () => {
+    openPractice({
+      kind: 'weak',
+      recordIds: report.spots.filter(s => s.kind === 'record').map(s => s.id),
+      termIds: report.spots.filter(s => s.kind === 'term').map(s => s.id),
+    });
+    onPractise();
+  };
+  return (
+    <>
+      <h2 className="mt-1 text-2xl text-white">{report.planet}의 약한 지점 {report.spots.length}곳 보강</h2>
+      <p className="mt-2 text-sm text-white/65">어디서 막혔는지 짚고, 확인 문제로 바로 점검해 보세요.</p>
+      <ul className="mt-5 flex flex-col gap-3">
+        {report.spots.map(spot => <WeakCard key={`${spot.kind}:${spot.id}`} spot={spot} />)}
+      </ul>
+      {report.spots.length > 0 && (
+        <div className="mt-5 flex justify-end">
+          <button onClick={practise} className="rounded-lg bg-hologram-cyan px-5 py-2 text-sm font-medium text-black hover:bg-white">이 약점들로 연습하기</button>
+        </div>
+      )}
+    </>
+  );
+};
+
+const WeakCard = ({ spot }: { spot: WeakFinding }) => {
+  const profileId = useAppStore(s => s.profileId);
+  const bumpSupplies = useAppStore(s => s.bumpSupplies);
+  const [shown, setShown] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  const note = spot.note;
+  const save = async () => {
+    if (!spot.moonId || saved) return;
+    setError('');
+    try {
+      const res = await fetch(`${API_BASE}/exploration/box`, {
+        method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify({ moonId: spot.moonId, items: spot.supplies }),
+      });
+      await readApiResponse<unknown>(res, '자료함에 담지 못했습니다.');
+      setSaved(true);
+      bumpSupplies();
+    } catch (cause) {
+      setError(requestErrorMessage(cause, '자료함에 담지 못했습니다. 백엔드 연결을 확인해 주세요.'));
+    }
+  };
+  return (
+    <li className="rounded-xl border border-white/[0.08] p-5">
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-lg text-white">{spot.title}</span>
+        <span className="text-sm text-white/50">{spot.kind === 'term' ? '용어' : '기록'}</span>
+        {spot.reasons.map(r => <span key={r} className="rounded-md bg-danger/10 px-2 py-0.5 text-xs text-danger">{r}</span>)}
+      </p>
+      {note ? (
+        <div className="mt-3 flex flex-col gap-2 text-sm leading-6">
+          {note.gap && <p className="text-white/85"><span className="mr-2 text-white/50">막힌 지점</span>{note.gap}</p>}
+          {note.points.length > 0 && (
+            <ul className="ml-1 flex flex-col gap-1 text-white/85">
+              {note.points.map(p => <li key={p}>· {p}</li>)}
+            </ul>
+          )}
+          {note.hook && <p className="text-hologram-cyan/90"><span className="mr-2 text-white/50">기억 고리</span>{note.hook}</p>}
+          {note.question && (
+            <div className="mt-1 rounded-lg bg-white/[0.04] px-3 py-2.5">
+              <p className="text-white"><span className="mr-2 text-white/50">확인 문제</span>{note.question}</p>
+              {shown
+                ? <p className="mt-1.5 text-white/80"><span className="mr-2 text-white/50">정답</span>{note.answer}</p>
+                : <button onClick={() => setShown(true)} className="mt-1.5 text-sm text-white/65 underline underline-offset-4 hover:text-white">머릿속으로 답한 뒤 정답 보기</button>}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-white/60">이번엔 보강 메모를 받지 못했어요. 아래 연습으로 다시 점검해 보세요.</p>
+      )}
+      {spot.supplies.length > 0 && (
+        <div className="mt-4 border-t border-white/[0.06] pt-3">
+          <p className="text-xs text-white/55">함께 볼 설명 자료</p>
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {spot.supplies.map(item => (
+              <li key={item.url} className="text-sm">
+                <span className="mr-2 text-white/45">{kindLabel(item.kind)}</span>
+                <a href={item.url} target="_blank" rel="noreferrer" className="text-white/90 underline decoration-white/25 underline-offset-4 hover:decoration-white">{item.title}</a>
+              </li>
+            ))}
+          </ul>
+          {spot.moonId && (
+            saved
+              ? <p className="mt-2 text-xs text-hologram-cyan">위성 자료함에 담았어요 ✓</p>
+              : <button onClick={() => void save()} className="mt-2 text-xs text-white/65 underline underline-offset-4 hover:text-white">위성 자료함에 담기</button>
+          )}
+          {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+        </div>
+      )}
+    </li>
   );
 };

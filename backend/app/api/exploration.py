@@ -20,6 +20,17 @@ class SupplyScout(BaseModel):
     kinds: List[Kind] = Field(min_length=1, max_length=5)
 
 
+class WeakSpotIn(BaseModel):
+    kind: Literal["record", "term"]
+    id: str = Field(min_length=1, max_length=64)
+    reasons: List[str] = Field(default_factory=list, max_length=6)
+
+
+class WeakScout(BaseModel):
+    planetId: str = Field(min_length=1, max_length=64)
+    spots: List[WeakSpotIn] = Field(min_length=1, max_length=8)
+
+
 class SupplyIn(BaseModel):
     kind: Kind
     title: str = Field(min_length=1, max_length=200)
@@ -54,6 +65,16 @@ def scout_supplies(payload: SupplyScout, x_profile_id: str = ProfileHeader) -> d
     result = ex.scout_supplies(x_profile_id, payload.moonId, list(payload.kinds))
     if result is None:
         raise HTTPException(status_code=404, detail="위성을 찾을 수 없습니다.")
+    return result
+
+
+@router.post("/weak")
+def scout_weak(payload: WeakScout, x_profile_id: str = ProfileHeader) -> dict:
+    """A repair note for each weak spot (where it goes wrong, what to hold on to, a check question),
+    with a few explanations from the web for the weakest ones."""
+    result = ex.scout_weak(x_profile_id, payload.planetId, [s.model_dump() for s in payload.spots])
+    if result is None:
+        raise HTTPException(status_code=404, detail="행성을 찾을 수 없습니다.")
     return result
 
 

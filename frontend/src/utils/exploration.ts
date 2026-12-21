@@ -10,9 +10,12 @@ export const SUPPLY_KINDS: { kind: SupplyKind; label: string }[] = [
 ];
 export const kindLabel = (kind: string) => SUPPLY_KINDS.find(k => k.kind === kind)?.label ?? kind;
 
+export interface WeakTarget { kind: 'record' | 'term'; id: string; reasons: string[] }
+
 export type ProbeRequest =
   | { kind: 'moons'; planetId: string }
-  | { kind: 'supplies'; planetId: string; moonId: string; kinds: SupplyKind[] };
+  | { kind: 'supplies'; planetId: string; moonId: string; kinds: SupplyKind[] }
+  | { kind: 'weak'; planetId: string; spots: WeakTarget[] };
 
 export interface MoonCandidate { name: string; why: string; difficulty: number }
 export interface FoundSupply {
@@ -20,8 +23,15 @@ export interface FoundSupply {
 }
 export interface SavedSupply extends FoundSupply { id: string; moonId: string; done: boolean; addedAt: string }
 
+export interface RepairNote { gap: string; points: string[]; hook: string; question: string; answer: string }
+export interface WeakFinding {
+  kind: 'record' | 'term'; id: string; title: string; reasons: string[]; moonId: string | null;
+  note: RepairNote | null; supplies: FoundSupply[];
+}
+
 export type ProbeReport =
   | { kind: 'moons'; planet: string; candidates: MoonCandidate[] }
+  | { kind: 'weak'; planet: string; spots: WeakFinding[] }
   | { kind: 'supplies'; moon: string; items: FoundSupply[]; failedSources: string[]; emptyKinds: SupplyKind[] };
 
 /** Least time out before the probe turns back, so even a quick answer reads as a trip. */
@@ -30,7 +40,16 @@ export const RETURN_MS = 2600;
 
 /** Radio lines heard so far, `elapsed` ms after launch. */
 export function flightLog(request: ProbeRequest, names: { planet: string; moon?: string; moonCount: number }, elapsed: number): string[] {
-  const lines: [number, string][] = request.kind === 'moons'
+  const lines: [number, string][] = request.kind === 'weak'
+    ? [
+        [0, `탐사선 발사 · ${names.planet}의 약한 지점 ${request.spots.length}곳으로`],
+        [1800, '약점 좌표 확인: 틀린 기록과 헷갈리는 용어'],
+        [4000, '막힌 지점 분석 중'],
+        [9000, '보강 메모 쓰는 중 (하나씩 꼼꼼히 보고 있어요)'],
+        [16000, '가장 약한 곳을 메울 설명 자료를 찾는 중'],
+        [35000, '보강할 게 많아요. 곧 돌아와요'],
+      ]
+    : request.kind === 'moons'
     ? [
         [0, `탐사선 발사 · ${names.planet} 궤도를 벗어나는 중`],
         [1800, '미개척 구역으로 이동 중'],

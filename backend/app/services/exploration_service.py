@@ -1,5 +1,6 @@
-"""The probe: unexplored moons (sub-topics a subject does not cover yet) and supplies
-(study material for a moon, kept in the moon's supply box)."""
+"""The probe: unexplored moons (sub-topics a subject does not cover yet), supplies
+(study material for a moon, kept in the moon's supply box) and weak spots (a repair note
+and a few explanations for each note or term that keeps going wrong)."""
 import re
 import uuid
 from datetime import datetime, timezone
@@ -8,7 +9,8 @@ from app.core.languages import DEFAULT_LANGUAGE, language_name, normalize_langua
 from app.db.neo4j_client import neo4j_client
 from app.services import supply_search
 from app.services.ai_service import (AIFormatError, AIServiceError, CREATIVE, STRING, STRUCTURED, _array_of,
-                                     _json_reply, _object, _retry_format)
+                                     _json_reply, _object, _plain_text, _retry_format)
+from app.services.ai_service import STRINGS as STRINGS_SCHEMA
 
 MAX_CANDIDATES = 5
 PER_KIND = 3
@@ -214,3 +216,101 @@ def set_supply_done(profile_id: str, supply_id: str, done: bool) -> dict | None:
 def delete_supply(profile_id: str, supply_id: str) -> bool:
     with neo4j_client.get_session() as session:
         return session.run(f"MATCH {OWNED_SUPPLY} DETACH DELETE s RETURN count(s) AS n", profileId=profile_id, id=supply_id).single()["n"] > 0
+
+
+# ---------- weak-spot exploration ----------
+MAX_WEAK = 5
+SUPPLY_SPOTS = 2
+WEAK_KINDS = ["blog", "video", "docs"]
+
+WEAK_RECORD = ("MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planetId})-[:HAS_MOON]->(m:Moon)-[:HAS_RECORD]->(r:KnowledgeRecord {id: $id}) "
+               "RETURN r.title AS title, coalesce(r.content, r.summary, '') AS text, m.id AS moonId, m.name AS moon")
+WEAK_TERM = ("MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planetId})-[:HAS_TERM]->(t:Term {id: $id}) "
+             "RETURN t.term AS title, t.definition + CASE WHEN coalesce(t.example, '') = '' THEN '' ELSE ' 예: ' + t.example END AS text, "
+             "t.moonId AS moonId, '' AS moon")
+
+
+def weak_material(profile_id: str, planet_id: str, spots: list[dict]) -> tuple[str, str, list[dict]]:
+    """The planet's name and language, and each weak spot's own text (ones not on this planet are dropped)."""
+    with neo4j_client.get_session() as session:
+        planet = session.run(f"MATCH {OWNED_PLANET} RETURN p.name AS name, p.language AS language",
+                             profileId=profile_id, planetId=planet_id).single()
+        if not planet:
+            return "", DEFAULT_LANGUAGE, []
+        found = []
+        for spot in spots[:MAX_WEAK]:
+            row = session.run(WEAK_RECORD if spot["kind"] == "record" else WEAK_TERM,
+                              profileId=profile_id, planetId=planet_id, id=spot["id"]).single()
+            if row:
+                found.append({**spot, "title": row["title"] or "", "text": _plain(row["text"]), "moonId": row["moonId"], "moon": row["moon"]})
+    return planet["name"], normalize_language(planet["language"]), found
+
+
+def _plain(text: str | None) -> str:
+    return _plain_text(text or "")[:4000]
+
+
+def reinforce(spot: dict, planet: str, language: str) -> dict | None:
+    """A short repair note for one weak spot: where it likely went wrong, what to hold on to,
+    a memory hook and one question to check it. None when the model can't answer in shape."""
+    what = "노트" if spot["kind"] == "record" else "용어 카드"
+    lang_rule = "" if language == DEFAULT_LANGUAGE else (
+        f" 학습 언어가 {language_name(language)}이므로 확인 문제와 정답은 {language_name(language)}로, 나머지는 한국어로 써라.")
+    schema = _object(gap=STRING, points=STRINGS_SCHEMA, hook=STRING, question=STRING, answer=STRING)
+    messages = [
+        {"role": "system", "content": "너는 학습자의 약점을 메우는 보급 탐사선이다. 오직 JSON으로만 답한다."},
+        {"role": "user", "content": (
+            f"과목: {planet}\n약한 {what}: {spot['title']}\n왜 약점인지: {', '.join(spot.get('reasons') or []) or '자주 틀림'}\n"
+            f"내용:\n{spot['text'] or spot['title']}\n\n"
+            "이 내용을 학습자가 왜 헷갈렸을지 짚고 다시 잡아 줘라. 내용에 없는 사실은 지어내지 마라. "
+            "gap: 헷갈리기 쉬운 지점 한 문장, points: 꼭 붙잡을 핵심 2~3개(각 한 문장), "
+            "hook: 오래 기억할 비유나 연상 한 문장, question: 이해를 확인하는 짧은 질문 하나, answer: 그 정답 한두 문장."
+            f"{lang_rule}\n"
+            '형식: {"gap": "...", "points": ["...", "..."], "hook": "...", "question": "...", "answer": "..."}'
+        )},
+    ]
+    try:
+        data = _json_reply(messages, "보강 메모 형식 오류", STRUCTURED, schema)
+    except AIServiceError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    points = [str(p).strip()[:300] for p in (data.get("points") or []) if isinstance(p, str) and p.strip()][:3]
+    note = {k: str(data.get(k) or "").strip()[:400] for k in ("gap", "hook", "question", "answer")}
+    if not points and not note["gap"]:
+        return None
+    return {**note, "points": points}
+
+
+def weak_supplies(spot: dict, planet: str) -> list[dict]:
+    """A few explanations from the web for one weak spot: at most one of each kind, in search order."""
+    en, ko = search_queries(spot["title"], planet)
+    found, _ = supply_search.search(WEAK_KINDS, en, ko)
+    picked = []
+    for kind in WEAK_KINDS:
+        first = next((i for i in found if i["kind"] == kind), None)
+        if first:
+            picked.append({**first, "reason": ""})
+    return picked
+
+
+def scout_weak(profile_id: str, planet_id: str, spots: list[dict]) -> dict | None:
+    planet, language, found = weak_material(profile_id, planet_id, spots)
+    if not planet:
+        return None
+    report, failed = [], 0
+    for index, spot in enumerate(found):
+        note = reinforce(spot, planet, language)
+        if note is None:
+            failed += 1
+        supplies = []
+        if index < SUPPLY_SPOTS:
+            try:
+                supplies = weak_supplies(spot, planet)
+            except Exception:  # a search going wrong must not lose the notes
+                supplies = []
+        report.append({"kind": spot["kind"], "id": spot["id"], "title": spot["title"], "reasons": spot.get("reasons") or [],
+                       "moonId": spot["moonId"], "note": note, "supplies": supplies})
+    if found and failed == len(found):
+        raise AIServiceError("탐사선이 보강 메모를 만들지 못했습니다. LM Studio 서버와 모델 상태를 확인해 주세요.")
+    return {"planet": planet, "spots": report}

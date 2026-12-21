@@ -11,7 +11,9 @@ test('the probe climbs away from the planet, then circles far out', () => {
   const out = probeOffset(away, 0, null, OUT_SECONDS * 1000, 2600);
   assert.ok(dist(start.at) < 1.5 && start.scale === 0);
   assert.ok(dist(mid.at) > dist(start.at) && dist(out.at) > dist(mid.at));
-  assert.ok(out.at[0] > 8, 'goes out on the side away from the sun');
+  assert.ok(out.at[0] > 3, 'goes outward, away from the sun');
+  assert.ok(Math.abs(out.at[2]) > 4, 'and sideways, so the planet does not hide it');
+  assert.ok(out.at[1] > 1.2, 'and up');
   const a = probeOffset(away, 0, null, 9000, 2600).at;
   const b = probeOffset(away, 0, null, 10000, 2600).at;
   assert.notDeepEqual(a, b, 'keeps moving while it scans');

@@ -17,3 +17,10 @@ test('supplies are grouped in the fixed order of kinds', () => {
   assert.deepEqual(byKind(items).map(g => [g.kind, g.items.map(i => i.t)]), [['paper', [2]], ['github', [1, 3]]]);
   assert.equal(kindLabel('video'), '강의 영상');
 });
+
+test('weak-spot trips have their own radio lines', () => {
+  const weak = { kind: 'weak', planetId: 'p', spots: [{ kind: 'record', id: 'r', reasons: [] }, { kind: 'term', id: 't', reasons: [] }] };
+  const lines = flightLog(weak, { planet: '머신러닝', moonCount: 1 }, 5000);
+  assert.match(lines[0], /약한 지점 2곳/);
+  assert.equal(lines.length, 3);
+});
