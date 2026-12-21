@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { getDifficultyColor, useAppStore } from '../store/appStore';
 import { constellationLayout } from '../utils/constellation';
 import { kindText, type ConceptNode } from '../utils/concepts';
+import { ConceptExtractModal } from './ConceptExtractModal';
 
 const LINK_COLOR: Record<string, string> = {
   prerequisite: 'rgba(159,232,255,0.55)', is_a: 'rgba(200,210,255,0.4)', part_of: 'rgba(200,210,255,0.4)',
@@ -18,6 +19,8 @@ export const Constellation = () => {
   const graph = useAppStore(s => s.conceptGraph);
   const fetchConceptGraph = useAppStore(s => s.fetchConceptGraph);
   const planets = useAppStore(s => s.planets);
+  const records = useAppStore(s => s.knowledgeRecords);
+  const [walk, setWalk] = useState<{ ids: string[]; index: number } | null>(null);
   const openConcept = useAppStore(s => s.openConcept);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const view = useRef({ x: 0, y: 0, zoom: 1, drag: null as null | { x: number; y: number; moved: boolean } });
@@ -157,6 +160,11 @@ export const Constellation = () => {
     return best;
   };
   const empty = !graph || graph.concepts.length === 0;
+  // Notes not on the map yet, newest first: they can be gone through one after another.
+  const mapped = new Set((graph?.about ?? []).filter(a => a.kind === 'record').map(a => a.id));
+  const unmapped = records.filter(r => r.sourceType !== 'Memo' && !mapped.has(r.id))
+    .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
+  const walkRecord = walk ? records.find(r => r.id === walk.ids[walk.index]) : undefined;
 
   // On the page itself, above the HUD and every other layer.
   return createPortal(
@@ -189,6 +197,14 @@ export const Constellation = () => {
       <div className="pointer-events-none absolute left-8 top-14">
         <h2 className="text-2xl text-white">지식 별자리</h2>
         <p className="mt-1 text-sm text-white/60">별 하나가 개념 하나예요. 밝을수록 잘 알고, 클수록 기록이 많아요. 붉은 테는 아직 약한 개념이에요.</p>
+        {unmapped.length > 0 && (
+          <button
+            onClick={() => setWalk({ ids: unmapped.map(r => r.id), index: 0 })}
+            className="pointer-events-auto mt-3 rounded-lg border border-hologram-cyan/40 bg-hologram-cyan/[0.07] px-4 py-2 text-sm text-white hover:border-hologram-cyan/70"
+          >
+            개념이 없는 기록 {unmapped.length}개에서 별 찾기
+          </button>
+        )}
       </div>
       <div className="pointer-events-none absolute bottom-8 left-8 flex flex-col gap-1.5 text-xs text-white/65">
         <span><span className="mr-2 inline-block h-0.5 w-6 bg-[#9fe8ff] align-middle" />먼저 알아야 함 (화살표 방향으로 배워요)</span>
@@ -211,8 +227,20 @@ export const Constellation = () => {
       )}
       {empty && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <p className="max-w-md text-center leading-7 text-white/70">아직 별이 없어요. 기록을 열고 오른쪽 '개념'에서 'AI로 개념 뽑기'를 하면, 개념이 별이 되어 여기에 떠요.</p>
+          <p className="max-w-md text-center leading-7 text-white/70">아직 별이 없어요. 왼쪽 위 '별 찾기'로 기록들을 차례로 살펴보거나, 기록을 열고 오른쪽 '개념'에서 'AI로 개념 뽑기'를 하면 개념이 별이 되어 여기에 떠요.</p>
         </div>
+      )}
+      {walk && walkRecord && (
+        <ConceptExtractModal
+          key={walkRecord.id}
+          source="record"
+          sourceId={walkRecord.id}
+          onClose={() => setWalk(null)}
+          queue={{
+            index: walk.index, total: walk.ids.length, title: walkRecord.title,
+            next: () => setWalk(w => (w && w.index + 1 < w.ids.length ? { ...w, index: w.index + 1 } : null)),
+          }}
+        />
       )}
       <button onClick={() => setOpen(false)} className="absolute right-8 bottom-8 rounded-xl border border-white/15 bg-black/40 px-5 py-2.5 text-sm text-white/85 hover:bg-white/[0.06]">닫기 (Esc)</button>
     </div>,
