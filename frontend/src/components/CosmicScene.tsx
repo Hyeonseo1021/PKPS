@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Stars, Ring, Html } from '@react-three/drei';
 import { getDifficultyColor, useAppStore, type Planet, type Moon } from '../store/appStore';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PLANET_KINDS, generateClouds, generateGlow, generateRings, generateSunSurface, generateSurface, planetLook, type SurfacePixels } from '../utils/planetSurface';
 import * as THREE from 'three';
 import { SpaceEventVisuals } from './SpaceEventVisuals';
@@ -346,9 +346,22 @@ const SceneContent = () => {
 };
 
 export const CosmicScene = ({ paused = false }: { paused?: boolean }) => {
+  // If the graphics card drops the 3D canvas (driver reset, out of memory), start a fresh one
+  // instead of leaving a blank white screen.
+  const [generation, setGeneration] = useState(0);
   return (
     <div className="absolute inset-0 z-0 bg-base">
-      <Canvas camera={{ position: [0, 15, 30], fov: 45 }} frameloop={paused ? 'never' : 'always'}>
+      <Canvas
+        key={generation}
+        camera={{ position: [0, 15, 30], fov: 45 }}
+        frameloop={paused ? 'never' : 'always'}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', (event) => {
+            event.preventDefault();
+            window.setTimeout(() => setGeneration(g => g + 1), 300);
+          }, { once: true });
+        }}
+      >
         <SceneContent />
       </Canvas>
     </div>

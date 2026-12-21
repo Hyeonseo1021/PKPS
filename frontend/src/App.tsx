@@ -83,7 +83,8 @@ function App() {
         <KnowledgeRecordModal />
         <ProbeMission />
         <PracticeModal />
-        {defensePlanetId && <AsteroidDefense />}
+        {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}
+        {defensePlanetId && <Suspense fallback={<div className="fixed inset-0 z-[700] bg-black" />}><AsteroidDefense /></Suspense>}
         <TalkModal />
         <AlienEncounterModal />
       </Suspense>
