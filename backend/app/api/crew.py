@@ -1,4 +1,4 @@
-"""Crew training: find and fix the rookie's mistakes in one of your notes."""
+"""Training robot repair: find and fix the robot's malfunctions in one of your notes."""
 from typing import List
 
 from fastapi import APIRouter, Header, HTTPException
@@ -47,5 +47,5 @@ def start_lesson(payload: LessonIn, x_profile_id: str = ProfileHeader) -> dict:
 def grade_lesson(payload: GradeIn, x_profile_id: str = ProfileHeader) -> dict:
     result = crew_service.grade(x_profile_id, payload.lessonId, [m.model_dump() for m in payload.marks])
     if result is None:
-        raise HTTPException(status_code=404, detail="이 교육은 끝났거나 오래돼서 사라졌어요. 새로 시작해 주세요.")
+        raise HTTPException(status_code=404, detail="이 교정은 끝났거나 오래돼서 사라졌어요. 새로 시작해 주세요.")
     return result

@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useAppStore } from '../store/appStore';
 import { API_BASE, profileHeaders } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { toward } from '../utils/focusVoyage';
 import { CREW_NAME, pointsKey, rankOf, reviewScore, type CrewLesson, type CrewResult } from '../utils/crew';
 
 const readPoints = (profileId: string | null) => {
@@ -15,10 +14,10 @@ const VERDICT: Record<string, { text: string; tone: string }> = {
   good: { text: '정확히 고침', tone: 'text-emerald-300' },
   partly: { text: '거의 맞음', tone: 'text-amber-200' },
   no: { text: '고친 내용이 달라요', tone: 'text-rose-300' },
-  unknown: { text: '교관이 판정하지 못함', tone: 'text-white/55' },
+  unknown: { text: '판정하지 못함', tone: 'text-white/55' },
 };
 
-/** The rookie's badge: a small hologram ring with a face line. */
+/** The training robot: a small hologram ring with a visor face. */
 const Rookie = ({ mood }: { mood: 'talk' | 'happy' | 'sad' }) => (
   <svg viewBox="0 0 64 64" className="h-14 w-14 shrink-0" aria-hidden="true">
     <circle cx="32" cy="32" r="29" fill="none" stroke="rgba(var(--accent-rgb),0.55)" strokeWidth="2" />
@@ -54,9 +53,9 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
       method: 'POST', headers: profileHeaders(profileId, true),
       body: JSON.stringify(recordId ? { recordId } : { moonId: scope.moonId }),
     })
-      .then(res => readApiResponse<CrewLesson>(res, '신입 승무원이 설명을 준비하지 못했어요.'))
+      .then(res => readApiResponse<CrewLesson>(res, '훈련 로봇이 출력을 준비하지 못했어요.'))
       .then(data => { if (alive) { setLesson(data); setError(null); } })
-      .catch(cause => { if (alive) setError(requestErrorMessage(cause, '신입 승무원과 연결하지 못했어요. 백엔드와 AI 연결을 확인해 주세요.')); });
+      .catch(cause => { if (alive) setError(requestErrorMessage(cause, '훈련 로봇과 연결하지 못했어요. 백엔드와 AI 연결을 확인해 주세요.')); });
     return () => { alive = false; };
   }, [profileId, scope.moonId, recordId, round]);
 
@@ -79,7 +78,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
         method: 'POST', headers: profileHeaders(profileId, true),
         body: JSON.stringify({ lessonId: lesson.lessonId, marks: Object.entries(marks).map(([index, fix]) => ({ index: Number(index), fix })) }),
       });
-      const graded = await readApiResponse<CrewResult>(res, '교관이 판정하지 못했어요.');
+      const graded = await readApiResponse<CrewResult>(res, '교정 결과를 확인하지 못했어요.');
       setResult(graded);
       setEarned(graded.points);
       const total = readPoints(profileId) + graded.points;
@@ -94,7 +93,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
       ]);
       void fetchRecords(); void fetchStudyStats();
     } catch (cause) {
-      setError(requestErrorMessage(cause, '교관이 판정하지 못했어요.'));
+      setError(requestErrorMessage(cause, '교정 결과를 확인하지 못했어요.'));
     } finally {
       setGrading(false);
     }
@@ -117,14 +116,14 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
         <div className="flex items-center gap-4">
           <Rookie mood={mood} />
           <div className="min-w-0">
-            <p className="text-sm tracking-widest text-hologram-cyan/80">신입 승무원 교육</p>
+            <p className="text-sm tracking-widest text-hologram-cyan/80">훈련 로봇 교정</p>
             <h2 className="mt-0.5 text-2xl text-white">{CREW_NAME} · {rank.name}</h2>
-            <p className="text-sm text-white/55">{rank.next ? `${rank.next.name}까지 ${rank.next.left}점` : '최고 계급이에요'} · 교육 점수 {points}점</p>
+            <p className="text-sm text-white/55">{rank.next ? `${rank.next.name} 업데이트까지 ${rank.next.left}점` : '최신 버전이에요'} · 교정 점수 {points}점</p>
           </div>
         </div>
 
         {!lesson && !error && (
-          <p className="mt-8 animate-pulse text-white/70">{CREW_NAME}가 선배의 기록을 읽고 설명을 준비하고 있어요…</p>
+          <p className="mt-8 animate-pulse text-white/70">{CREW_NAME}가 기록을 학습하고 있어요…</p>
         )}
         {error && !result && (
           <div className="mt-8 rounded-2xl border border-rose-400/30 bg-rose-500/[0.06] p-5 text-rose-100">
@@ -140,11 +139,11 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
           <>
             <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
               <p className="text-white/85">
-                "선배, <span className="text-white">{lesson.title}</span> 제가 이해한 대로 설명해 볼게요. 틀린 데 있으면 고쳐 주세요!"
+                "학습 데이터 <span className="text-white">{lesson.title}</span> 입력 완료. 학습한 내용을 출력합니다. 오작동이 있으면 교정해 주세요."
               </p>
               {!result && (
                 <p className="mt-2 text-sm text-white/55">
-                  틀린 문장이 {lesson.errors}개 숨어 있어요. 틀린 문장을 눌러 표시하고, 바르게 고쳐 적어 주세요. 맞는 문장을 틀렸다고 하면 감점이에요.
+                  오작동 문장이 {lesson.errors}개 숨어 있어요. 오작동 문장을 눌러 표시하고, 바르게 고쳐 적어 주세요. 맞는 문장을 오작동이라고 하면 감점이에요.
                 </p>
               )}
             </div>
@@ -173,7 +172,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                     )}
                     {r && (r.wrong || r.marked) && (
                       <div className="mt-3 space-y-1.5 pl-9 text-sm leading-6">
-                        {r.wrong && !r.marked && <p className="text-rose-200">놓친 오류예요.</p>}
+                        {r.wrong && !r.marked && <p className="text-rose-200">놓친 오작동이에요.</p>}
                         {!r.wrong && r.marked && <p className="text-amber-100">이 문장은 맞는 설명이었어요.</p>}
                         {r.wrong && <p className="text-white/85"><span className="text-white/50">바른 문장 </span>{r.fix}</p>}
                         {r.wrong && r.why && <p className="text-white/65"><span className="text-white/45">왜 </span>{r.why}</p>}
@@ -197,19 +196,19 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                 <div className="flex gap-3">
                   <button onClick={onClose} disabled={grading} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">그만하기</button>
                   <button onClick={() => void submit()} disabled={grading} className="rounded-xl bg-hologram-cyan/20 px-6 py-2.5 text-white hover:bg-hologram-cyan/30 disabled:opacity-50">
-                    {grading ? '교관이 보는 중…' : '교육 끝내기'}
+                    {grading ? '교정 결과 확인 중…' : '교정 끝내기'}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
                 <p className="text-lg text-white">
-                  {result.passed ? `"고마워요 선배! 이제 확실히 알겠어요."` : `"어… 제가 아직 헷갈리는 게 남았나 봐요."`}
+                  {result.passed ? `"교정 완료. 오작동 없이 다시 학습했어요. 고마워요!"` : `"경고: 아직 오작동이 남아 있어요… 다시 점검이 필요해요."`}
                 </p>
                 <p className="mt-2 text-white/70">
-                  오류 {result.errors}개 중 {result.caught}개를 잡았어요{result.falseAlarms ? ` · 맞는 문장 ${result.falseAlarms}개를 틀렸다고 함` : ''} · +{earned}점
+                  오작동 {result.errors}개 중 {result.caught}개를 잡았어요{result.falseAlarms ? ` · 맞는 문장 ${result.falseAlarms}개를 오작동이라고 함` : ''} · +{earned}점
                 </p>
-                {rank.index > before.index && <p className="mt-2 text-hologram-cyan">{CREW_NAME}가 {toward(rank.name)} 진급했어요!</p>}
+                {rank.index > before.index && <p className="mt-2 text-hologram-cyan">{CREW_NAME}가 {rank.name} 버전으로 업데이트됐어요!</p>}
                 <p className="mt-2 text-sm text-white/50">결과는 이 기록의 복습 일정과 약점, 오늘의 학습 기록에 반영됐어요.</p>
                 {error && <p className="mt-2 text-sm text-rose-200">{error}</p>}
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
@@ -226,7 +225,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
   );
 }
 
-/** Crew training, opened from a moon or a note. */
+/** Training robot repair, opened from a moon or a note. */
 export const CrewTraining = () => {
   const scope = useAppStore(s => s.crewScope);
   const closeCrew = useAppStore(s => s.closeCrew);

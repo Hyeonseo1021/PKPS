@@ -655,7 +655,7 @@ export const KnowledgeRecordModal = () => {
                 {!isMemo(selectedRecord) && (
                   <>
                   <button onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 발표 연습</button>
-                  <button onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 승무원 교육</button>
+                  <button onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 로봇 교정</button>
                   </>
                 )}
                 {!isMemo(selectedRecord) && (
@@ -769,7 +769,7 @@ export const KnowledgeRecordModal = () => {
                 <div className="col-span-2 bg-panel p-5"><p className="text-sm text-white/70">오늘 복습할 기록</p><p className="mt-1 text-3xl text-white tabular-nums">{dueCount}</p></div>
               </section>
               <button onClick={() => openPractice({ kind: 'moon', moonId: selectedMoonId })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 위성 연습하기</button>
-              <button onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">신입 승무원 교육</button>
+              <button onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">훈련 로봇 교정</button>
               <button onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">발표 연습</button>
               <button onClick={() => setIsIngestModalOpen(true)} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">PDF·웹·글에서 기록 만들기</button>
               {availableTags.length > 0 && (

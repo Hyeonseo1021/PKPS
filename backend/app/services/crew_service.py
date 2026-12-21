@@ -1,5 +1,5 @@
-"""Crew training: a rookie crew member explains one of the learner's notes back, with one or
-two plausible misconceptions slipped in. The learner finds the wrong sentences and fixes them.
+"""Training robot repair: a training robot that learned one of the learner's notes explains it
+back, with one or two plausible misconceptions slipped in as malfunctions. The learner finds the wrong sentences and fixes them.
 
 Lessons are kept in memory only (the answers never go to the screen before grading); a
 restart simply drops lessons in progress.
@@ -124,7 +124,7 @@ def write_lesson(record: dict, mixups: list[str]) -> list[dict]:
         f" 학습 언어가 {language_name(language)}이므로 text와 fix는 {language_name(language)}로, why는 한국어로 써라.")
     schema = _array_of(_object(text=STRING, wrong=BOOLEAN, fix=STRING, why=STRING), "sentences")
     messages = [
-        {"role": "system", "content": "너는 우주선의 신입 승무원이다. 선배(학습자)의 노트를 배워서 다시 설명한다. 오직 JSON으로만 답한다."},
+        {"role": "system", "content": "너는 우주선의 훈련 로봇이다. 학습자의 노트를 학습해서 다시 설명한다. 오직 JSON으로만 답한다."},
         {"role": "user", "content": (
             f"과목: {record['planet']} / 주제: {record['moon']}\n노트 제목: {record['title']}\n노트 내용:\n{record['text'] or record['title']}\n\n"
             + (f"이 노트와 이어진 개념 관계(헷갈리기 쉬운 곳): {'; '.join(mixups)}\n" if mixups else "")
@@ -138,12 +138,12 @@ def write_lesson(record: dict, mixups: list[str]) -> list[dict]:
     ]
     for _ in range(2):
         try:
-            sentences = clean_lesson(_json_reply(messages, "승무원 설명 형식 오류", STRUCTURED, schema))
+            sentences = clean_lesson(_json_reply(messages, "훈련 로봇 출력 형식 오류", STRUCTURED, schema))
         except AIServiceError:
             sentences = None
         if sentences:
             return sentences
-    raise AIServiceError("신입 승무원이 설명을 준비하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+    raise AIServiceError("훈련 로봇이 출력을 준비하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
 
 
 def start(profile_id: str, record_id: str | None, moon_id: str | None) -> dict | None:
@@ -169,7 +169,7 @@ def judge_fixes(record: dict, pairs: list[dict]) -> list[dict]:
     listing = "\n".join(f"{i + 1}. 틀린 문장: {p['text']}\n   바른 문장: {p['fix']}\n   학습자가 고친 것: {p['given'] or '(비어 있음)'}"
                         for i, p in enumerate(pairs))
     messages = [
-        {"role": "system", "content": "너는 우주선의 교관이다. 학습자가 신입의 틀린 문장을 제대로 고쳤는지 본다. 오직 JSON으로만 답한다."},
+        {"role": "system", "content": "너는 우주선의 정비 감독관이다. 학습자가 훈련 로봇의 틀린 문장을 제대로 고쳤는지 본다. 오직 JSON으로만 답한다."},
         {"role": "user", "content": (
             f"노트 제목: {record['title']}\n{listing}\n\n"
             "각 항목마다 verdict(good: 핵심을 바르게 고침, partly: 방향은 맞지만 빠지거나 흐림, no: 틀렸거나 비어 있음)와 "
@@ -178,7 +178,7 @@ def judge_fixes(record: dict, pairs: list[dict]) -> list[dict]:
         )},
     ]
     try:
-        data = _json_reply(messages, "교관 판정 형식 오류", STRUCTURED, schema)
+        data = _json_reply(messages, "교정 판정 형식 오류", STRUCTURED, schema)
     except AIServiceError:
         data = None
     results = data.get("results") if isinstance(data, dict) else data
