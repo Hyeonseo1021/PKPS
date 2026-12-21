@@ -170,6 +170,11 @@ interface AppState {
   openPractice: (scope: PracticeScope) => void;
   closePractice: () => void;
 
+  /** Asteroid defence (glossary mini game) on this planet, or null. */
+  defensePlanetId: string | null;
+  openDefense: (planetId: string) => void;
+  closeDefense: () => void;
+
   /** The probe out exploring (unexplored moons or supplies); one at a time. */
   probe: { request: ProbeRequest; launchedAt: number; returningAt: number | null } | null;
   launchProbe: (request: ProbeRequest) => void;
@@ -493,6 +498,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   openPractice: (scope) => set({ practiceScope: scope, isSidebarOpen: false }),
   closePractice: () => set({ practiceScope: null }),
 
+  defensePlanetId: null,
+  openDefense: (planetId) => set({ defensePlanetId: planetId, isSidebarOpen: false }),
+  closeDefense: () => set({ defensePlanetId: null }),
   probe: null,
   launchProbe: (request) => set(state => (state.probe ? {} : { probe: { request, launchedAt: Date.now(), returningAt: null } })),
   probeReturning: () => set(state => (state.probe ? { probe: { ...state.probe, returningAt: Date.now() } } : {})),

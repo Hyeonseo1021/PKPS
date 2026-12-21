@@ -9,6 +9,7 @@ const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ Cosmic
 const DailyTaskPanel = lazy(() => import('./components/dashboard/DailyTaskPanel').then(({ DailyTaskPanel }) => ({ default: DailyTaskPanel })));
 const KnowledgeRecordModal = lazy(() => import('./components/KnowledgeRecordModal').then(({ KnowledgeRecordModal }) => ({ default: KnowledgeRecordModal })));
 const TalkModal = lazy(() => import('./components/TalkModal').then(({ TalkModal }) => ({ default: TalkModal })));
+const AsteroidDefense = lazy(() => import('./components/AsteroidDefense').then(({ AsteroidDefense }) => ({ default: AsteroidDefense })));
 const PracticeModal = lazy(() => import('./components/PracticeModal').then(({ PracticeModal }) => ({ default: PracticeModal })));
 const AlienEncounterModal = lazy(() => import('./components/AlienEncounterModal').then(({ AlienEncounterModal }) => ({ default: AlienEncounterModal })));
 
@@ -20,8 +21,9 @@ function App() {
   const alienEncounterPlanetId = useAppStore((state) => state.alienEncounterPlanetId);
   const alienEncounterMoonId = useAppStore((state) => state.alienEncounterMoonId);
   const practiceScope = useAppStore((state) => state.practiceScope);
+  const defensePlanetId = useAppStore((state) => state.defensePlanetId);
   const talkScope = useAppStore((state) => state.talkScope);
-  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope);
+  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope || defensePlanetId);
   const fetchPlanets = useAppStore((state) => state.fetchPlanets);
   const fetchRecords = useAppStore((state) => state.fetchRecords);
   const fetchTerms = useAppStore((state) => state.fetchTerms);
@@ -62,7 +64,7 @@ function App() {
             </button>
           </div>
         )}
-        {selectedPlanetId && !selectedMoonId && !alienEncounterPlanetId && !alienEncounterMoonId && !practiceScope && !talkScope && (
+        {selectedPlanetId && !selectedMoonId && !alienEncounterPlanetId && !alienEncounterMoonId && !practiceScope && !talkScope && !defensePlanetId && (
           <>
             <MainPlanetDashboard />
             <button
@@ -81,6 +83,7 @@ function App() {
         <KnowledgeRecordModal />
         <ProbeMission />
         <PracticeModal />
+        {defensePlanetId && <AsteroidDefense />}
         <TalkModal />
         <AlienEncounterModal />
       </Suspense>

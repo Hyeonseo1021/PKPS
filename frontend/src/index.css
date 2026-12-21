@@ -241,3 +241,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .space-event-card { animation: none; }
 }
+
+/* Asteroid defence: the answer box shakes when a shot misses. */
+@keyframes defense-miss {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); border-color: rgb(255 120 110 / 0.9); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(4px); }
+}
+.defense-miss { animation: defense-miss 0.35s ease-out; }

@@ -23,6 +23,7 @@ export const MainPlanetDashboard = () => {
   const recordsLoadError = useAppStore(s => s.recordsLoadError);
   const terms = useAppStore(s => s.terms);
   const openPractice = useAppStore(s => s.openPractice);
+  const openDefense = useAppStore(s => s.openDefense);
   const [tab, setTab] = useState<'moons' | 'glossary' | 'expressions'>('moons');
 
   const [showAddMoon, setShowAddMoon] = useState(false);
@@ -138,6 +139,12 @@ export const MainPlanetDashboard = () => {
             이 과목 연습하기
           </button>
 
+          <button
+            onClick={() => openDefense(planet.id)}
+            className="rounded-xl border border-white/[0.12] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white"
+          >
+            소행성 방어전
+          </button>
           <button
             onClick={() => setShowProbe(true)}
             disabled={probeOut}
