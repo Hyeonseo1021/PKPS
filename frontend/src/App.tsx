@@ -7,6 +7,7 @@ import { ConceptPage } from './components/ConceptPage';
 import { Constellation } from './components/Constellation';
 import { WeeklyReport } from './components/WeeklyReport';
 import { FocusVoyage } from './components/FocusVoyage';
+import { CrewTraining } from './components/CrewTraining';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
 
@@ -110,6 +111,7 @@ function App() {
         <Constellation />
         <ConceptPage />
         <FocusVoyage />
+        <CrewTraining />
         {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}

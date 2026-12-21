@@ -181,6 +181,9 @@ interface AppState {
   constellationOpen: boolean;
   weeklyOpen: boolean;
   focusOpen: boolean;
+  crewScope: { moonId: string; recordId?: string } | null;
+  openCrew: (scope: { moonId: string; recordId?: string }) => void;
+  closeCrew: () => void;
   setFocusOpen: (open: boolean) => void;
   setWeeklyOpen: (open: boolean) => void;
   setConstellationOpen: (open: boolean) => void;
@@ -529,6 +532,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   constellationOpen: false,
   weeklyOpen: false,
   focusOpen: false,
+  crewScope: null,
+  openCrew: (scope) => set({ crewScope: scope, isSidebarOpen: false }),
+  closeCrew: () => set({ crewScope: null }),
   setFocusOpen: (open) => set({ focusOpen: open, isSidebarOpen: false }),
   setWeeklyOpen: (open) => set({ weeklyOpen: open }),
   setConstellationOpen: (open) => set({ constellationOpen: open, isSidebarOpen: false }),
