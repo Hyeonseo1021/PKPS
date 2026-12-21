@@ -3,6 +3,7 @@ from typing import List
 from app.models.schemas import KnowledgeRecord, KnowledgeRecordCreate, KnowledgeRecordUpdate
 from app.services.neo4j_service import neo4j_service
 from app.services.asset_cleanup import remove_dropped_assets, remove_record_assets
+from app.services.concept_service import remove_orphans
 
 router = APIRouter()
 
@@ -34,4 +35,5 @@ def delete_record(record_id: str, x_profile_id: str = Header(alias="X-Profile-Id
     if not neo4j_service.delete_record(x_profile_id, record_id):
         raise HTTPException(status_code=404, detail="Record not found")
     remove_record_assets((existing or {}).get("content"))
+    remove_orphans(x_profile_id)
     return {"status": "success"}

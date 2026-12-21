@@ -28,6 +28,9 @@ def update_moon(planet_id: str, moon_id: str, payload: MoonUpdateReq, x_profile_
 def delete_moon(planet_id: str, moon_id: str, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
     if not neo4j_service.delete_moon(x_profile_id, planet_id, moon_id):
         raise HTTPException(status_code=404, detail="Moon not found")
+    # Concepts only those notes were about go with them.
+    from app.services.concept_service import remove_orphans
+    remove_orphans(x_profile_id)
     return {"status": "success"}
 
 

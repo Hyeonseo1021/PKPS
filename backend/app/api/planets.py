@@ -31,6 +31,9 @@ def update_planet(planet_id: str, payload: PlanetUpdate, x_profile_id: str = Hea
 def delete_planet(planet_id: str, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
     if not neo4j_service.delete_planet(x_profile_id, planet_id):
         raise HTTPException(status_code=404, detail="Planet not found")
+    # Concepts only those notes were about go with them.
+    from app.services.concept_service import remove_orphans
+    remove_orphans(x_profile_id)
     return {"status": "success"}
 
 

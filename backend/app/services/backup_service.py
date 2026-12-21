@@ -37,6 +37,15 @@ CHILDREN = (
     ("StudyDay", "Profile", "HAS_DAY"),
     ("TalkLog", "Profile", "HAS_TALK"),
     ("ProgressDay", "Profile", "HAS_PROGRESS"),
+    ("Concept", "Profile", "HAS_CONCEPT"),
+)
+
+# Links that are not parent -> child: what notes and cards are about, and how concepts relate.
+# Saved by the ids at both ends (under "_links"), put back after every node exists.
+LINKS = (
+    ("ABOUT", "KnowledgeRecord", "Concept"),
+    ("ABOUT", "Term", "Concept"),
+    ("CONCEPT_LINK", "Concept", "Concept"),
 )
 
 
@@ -76,6 +85,16 @@ def export_data(profile_id: str | None = None) -> dict:
                 ids=ids,
             )
             data[label] = [{**row["props"], "_parent": row["parentId"]} for row in rows]
+        concept_ids = [c["id"] for c in data["Concept"]]
+        data["_links"] = []
+        for rel, start, end in LINKS:
+            rows = session.run(
+                f"MATCH (a:{start})-[l:{rel}]->(b:{end}) WHERE b.id IN $ids "
+                "RETURN a.id AS start, b.id AS end, properties(l) AS props",
+                ids=concept_ids,
+            )
+            data["_links"] += [{"type": rel, "from": start, "to": end, "start": row["start"], "end": row["end"], "props": row["props"]}
+                               for row in rows]
     return data
 
 
@@ -125,6 +144,14 @@ def read_zip(file) -> tuple[dict, dict[str, bytes]]:
 
 
 def _validate(data: dict):
+    links = data.get("_links", [])
+    if not isinstance(links, list) or any(
+            not isinstance(l, dict) or (l.get("type"), l.get("from"), l.get("to")) not in LINKS
+            or not isinstance(l.get("start"), str) or not isinstance(l.get("end"), str)
+            or not isinstance(l.get("props", {}), dict)
+            or any(not (v is None or isinstance(v, (str, int, float, bool))) for v in (l.get("props") or {}).values())
+            for l in links):
+        raise BackupError("백업 파일의 형식이 올바르지 않습니다.")
     for label in ("Profile", *(c[0] for c in CHILDREN)):
         rows = data.get(label, [])
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
@@ -156,6 +183,15 @@ def restore(data: dict, assets: dict[str, bytes]) -> dict:
                         f"UNWIND $rows AS row MATCH (parent:{parent} {{id: row.parentId}}) "
                         f"CREATE (parent)-[:{rel}]->(n:{label}) SET n = row.props",
                         rows=rows,
+                    ).consume()
+            for rel, start, end in LINKS:
+                links = [{"start": l["start"], "end": l["end"], "props": l.get("props") or {}}
+                         for l in data.get("_links", []) if l.get("type") == rel and l.get("from") == start and l.get("to") == end]
+                if links:
+                    tx.run(
+                        f"UNWIND $links AS l MATCH (a:{start} {{id: l.start}}), (b:{end} {{id: l.end}}) "
+                        f"CREATE (a)-[x:{rel}]->(b) SET x = l.props",
+                        links=links,
                     ).consume()
             tx.commit()
     folder = _assets_dir()
