@@ -12,6 +12,7 @@ A source that fails (offline, rate-limited, changed) is skipped; the others stil
 import html
 import logging
 import re
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, quote, unquote, urlparse
@@ -24,6 +25,7 @@ KINDS = ("paper", "video", "blog", "docs", "github")
 TIMEOUT = 12
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) PKPS/1.0 (personal study app)"}
 PER_SOURCE = 6
+RETRY_AFTER = 2.0
 ATOM = "{http://www.w3.org/2005/Atom}"
 
 
@@ -135,8 +137,16 @@ def _arxiv(query: str) -> list[dict]:
 
 
 def _semantic_scholar(query: str) -> list[dict]:
-    data = _get("https://api.semanticscholar.org/graph/v1/paper/search",
-                params={"query": query, "limit": PER_SOURCE, "fields": "title,url,year,abstract,citationCount"}).json()
+    params = {"query": query, "limit": PER_SOURCE, "fields": "title,url,year,abstract,citationCount"}
+    url = "https://api.semanticscholar.org/graph/v1/paper/search"
+    try:
+        data = _get(url, params=params).json()
+    except requests.HTTPError as exc:
+        # Without a key everyone shares one pool, so "too many requests" is common; one more try a moment later.
+        if exc.response is None or exc.response.status_code != 429:
+            raise
+        time.sleep(RETRY_AFTER)
+        data = _get(url, params=params).json()
     return parse_semantic_scholar(data)
 
 

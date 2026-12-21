@@ -60,6 +60,18 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(failed, ["arXiv"])
 
 
+class RetryTests(unittest.TestCase):
+    def test_semantic_scholar_tries_once_more_after_too_many_requests(self):
+        import requests
+        busy = MagicMock(status_code=429)
+        busy.raise_for_status.side_effect = requests.HTTPError(response=busy)
+        ok = MagicMock(status_code=200)
+        ok.json.return_value = {"data": [{"title": "T", "url": "https://s2.org/p"}]}
+        with patch.object(ss.requests, "get", side_effect=[busy, ok]) as get, patch.object(ss, "RETRY_AFTER", 0):
+            self.assertEqual([p["title"] for p in ss._semantic_scholar("q")], ["T"])
+        self.assertEqual(get.call_count, 2)
+
+
 class MoonTests(unittest.TestCase):
     def test_candidates_skip_existing_and_repeats(self):
         raw = [{"name": "회귀", "why": "x"}, {"name": "정규화 (Regularization)", "why": "과적합을 막음", "difficulty": 9},
