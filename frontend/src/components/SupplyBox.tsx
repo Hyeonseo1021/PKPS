@@ -52,7 +52,7 @@ export const SupplyBox = ({ planetId, moonId }: { planetId: string; moonId: stri
           className="rounded-lg border border-white/15 px-4 py-2 text-sm text-white/88 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
           title={probeOut ? '탐사선이 아직 탐사 중이에요' : undefined}
         >
-          🛰 보급품 탐사 보내기
+          보급품 탐사 보내기
         </button>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}

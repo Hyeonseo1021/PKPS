@@ -143,7 +143,7 @@ export const MainPlanetDashboard = () => {
             disabled={probeOut}
             className="rounded-xl border border-white/[0.12] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40"
           >
-            {probeOut ? '🛰 탐사선이 탐사 중이에요' : '🛰 탐사선 보내기'}
+            {probeOut ? '탐사선이 탐사 중이에요' : '탐사선 보내기'}
           </button>
 
           <ExamCard key={planet.id} planet={planet} now={now} />
