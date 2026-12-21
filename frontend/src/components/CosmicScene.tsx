@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { SpaceEventVisuals } from './SpaceEventVisuals';
 import { ProbeVisual } from './ProbeVisual';
 import { useLazyTexture } from './lazyTexture';
+import { moonGrowth, type Growth } from '../utils/moonGrowth';
 
 type SceneTime = { current: number };
 
@@ -108,6 +109,97 @@ const Atmosphere = ({ radius, color, intensity = 1, haloScale = 1.18 }: { radius
 
 // --- bodies -----------------------------------------------------------------
 
+/** A soft round dot for city lights (points are square by default). */
+let lightDot: THREE.Texture | null = null;
+function lightDotTexture(): THREE.Texture {
+  if (lightDot) return lightDot;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.8)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  lightDot = new THREE.CanvasTexture(canvas);
+  return lightDot;
+}
+
+/** A ring of light that hugs a moon's edge, as thin air looks from space (used on a sprite). */
+let airGlow: THREE.Texture | null = null;
+const AIR_SCALE = 1.5;  // the sprite's size against the moon's diameter
+function airGlowTexture(): THREE.Texture {
+  if (airGlow) return airGlow;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const edge = 1 / AIR_SCALE;
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(edge - 0.06, 'rgba(255,255,255,0)');
+  g.addColorStop(edge, 'rgba(255,255,255,0.9)');
+  g.addColorStop(edge + 0.08, 'rgba(255,255,255,0.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  airGlow = new THREE.CanvasTexture(canvas);
+  return airGlow;
+}
+
+/** Points spread over a sphere, the same for the same moon each time (seeded by its id). */
+function lightPositions(id: string, count: number, radius: number): Float32Array {
+  let seed = 0;
+  for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const out = new Float32Array(count * 3);
+  // Lights cluster a little, like towns, around a few centres.
+  const centres = Array.from({ length: 4 }, () => new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize());
+  const p = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    const c = centres[i % centres.length];
+    p.set(c.x + (rand() - 0.5) * 0.9, c.y + (rand() - 0.5) * 0.9, c.z + (rand() - 0.5) * 0.9).normalize().multiplyScalar(radius);
+    out.set([p.x, p.y, p.z], i * 3);
+  }
+  return out;
+}
+
+/** What a settled moon shows: city lights, a thin air, a station in orbit for a city; frost when neglected. */
+const MoonSettlement = ({ id, growth }: { id: string; growth: Growth }) => {
+  const station = useRef<THREE.Group>(null);
+  const positions = useMemo(() => lightPositions(id, growth.lights, 0.253), [id, growth.lights]);
+  useFrame((_, delta) => { if (station.current) station.current.rotation.y += delta * 1.2; });
+  const warm = 1 - growth.neglect;
+  return (
+    <>
+      {growth.lights > 0 && (
+        <points key={growth.lights}>
+          <bufferGeometry>
+            <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+          </bufferGeometry>
+          <pointsMaterial map={lightDotTexture()} size={0.075} sizeAttenuation color="#ffc45a" transparent
+            opacity={0.35 + 0.6 * warm} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+        </points>
+      )}
+      {growth.stage >= 2 && (
+        <sprite scale={0.5 * AIR_SCALE}>
+          <spriteMaterial map={airGlowTexture()} color={growth.stage === 3 ? '#7fd6ff' : '#a9c6ff'}
+            opacity={(growth.stage === 3 ? 0.85 : 0.5) * (0.3 + 0.7 * warm)} transparent depthWrite={false}
+            blending={THREE.AdditiveBlending} toneMapped={false} />
+        </sprite>
+      )}
+      {growth.stage === 3 && (
+        <group ref={station} rotation={[0.5, 0, 0.2]}>
+          <mesh position={[0.42, 0, 0]}>
+            <boxGeometry args={[0.04, 0.015, 0.015]} />
+            <meshBasicMaterial color="#e9f6ff" toneMapped={false} />
+          </mesh>
+        </group>
+      )}
+    </>
+  );
+};
+
 const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => {
   const ref = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -118,6 +210,12 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
   const moonKind = planetLook(moon.id, moonColor).kind === 'ice' ? 'ice' : 'rocky';
   const surface = useLazyTexture(`moon:${moon.id}`, `moon:${moon.id}:${moonKind}`,
     () => textureFrom(generateSurface(moon.id, moonColor, moonKind, 256, 128)));
+  // Settled by its notes: lights, air and a station as it grows, frost when left alone (see moonGrowth).
+  const records = useAppStore(s => s.knowledgeRecords);
+  const [now] = useState(Date.now);
+  const growth = useMemo(() => moonGrowth(records.filter(r => r.moonId === moon.id), now), [records, moon.id, now]);
+  const tint = useMemo(() => new THREE.Color('#ffffff').lerp(new THREE.Color('#a8bfd8'), 0.55 * growth.neglect)
+    .multiplyScalar(growth.stage === 0 ? 0.8 : 1), [growth.neglect, growth.stage]);
 
   useFrame((_, delta) => {
     if (ref.current) ref.current.rotation.y = moon.initialAngle + sceneTime.current * moon.orbitSpeed;
@@ -139,7 +237,8 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
         >
           <sphereGeometry args={[0.25, 48, 48]} />
           {/* Grey until its surface is drawn (see lazyTexture). */}
-          <meshStandardMaterial key={surface ? 'textured' : 'plain'} map={surface} color={surface ? '#ffffff' : '#8d949c'} roughness={0.95} metalness={0} />
+          <meshStandardMaterial key={surface ? 'textured' : 'plain'} map={surface} color={surface ? tint : '#8d949c'} roughness={0.95} metalness={0} />
+          <MoonSettlement id={moon.id} growth={growth} />
         </mesh>
         <Html position={[0, 0.6, 0]} center style={{ color: 'white', fontSize: '15px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 6px #000' }}>{moon.name}</Html>
       </group>

@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { difficultyLabel, getDifficultyColor, useAppStore } from '../../store/appStore';
+import { moonGrowth } from '../../utils/moonGrowth';
 
 export const OrbitMapPanel = () => {
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
   const setSelectedMoonId = useAppStore(s => s.setSelectedMoonId);
   const planet = useAppStore(s => s.planets.find(p => p.id === selectedPlanetId));
+  const records = useAppStore(s => s.knowledgeRecords);
+  const [now] = useState(Date.now);
 
   if (!planet) return null;
 
@@ -21,6 +25,7 @@ export const OrbitMapPanel = () => {
             <span className="text-xs tracking-widest " style={{ color: getDifficultyColor(sat.difficulty) }}>
               난이도 {sat.difficulty} · {difficultyLabel(sat.difficulty)}
             </span>
+            <span className="mt-1.5 text-xs text-white/60">{moonGrowth(records.filter(r => r.moonId === sat.id), now).label}</span>
           </div>
         ))}
         {planet.moons.length === 0 && (

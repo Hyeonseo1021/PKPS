@@ -13,6 +13,7 @@ import { RelatedRecords } from './RelatedRecords';
 import { NoteImageTools } from './NoteImageTools';
 import { DrawingPad } from './DrawingPad';
 import { SupplyBox } from './SupplyBox';
+import { MoonGrowthLine } from './MoonGrowthLine';
 import { trimTrailingBlankLines } from '../utils/noteImages';
 import { PastSessions } from './PastSessions';
 import { EMPTY_DRAFT, draftChanged, type DraftFields } from '../utils/recordDraft';
@@ -701,6 +702,7 @@ export const KnowledgeRecordModal = () => {
             <div className="min-w-0">
               <p className="text-white/70">{parentPlanet?.name ?? ''}</p>
               <h1 className="note-serif mt-1 text-6xl leading-tight text-white">{currentMoon.name}</h1>
+              <MoonGrowthLine moonId={selectedMoonId} />
 
               <div className="mt-10 rounded-2xl border border-white/[0.1] bg-panel p-6 transition-colors focus-within:border-white/25">
                 <textarea
