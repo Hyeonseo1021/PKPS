@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { HUD } from './components/HUD';
 import { Onboarding } from './components/Onboarding';
 import { MainPlanetDashboard } from './components/dashboard/MainPlanetDashboard';
+import { ProbeMission } from './components/ProbeMission';
 import { useAppStore } from './store/appStore';
 
 const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ CosmicScene }) => ({ default: CosmicScene })));
@@ -78,6 +79,7 @@ function App() {
           </>
         )}
         <KnowledgeRecordModal />
+        <ProbeMission />
         <PracticeModal />
         <TalkModal />
         <AlienEncounterModal />

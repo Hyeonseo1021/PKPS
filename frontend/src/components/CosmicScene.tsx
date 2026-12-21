@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { PLANET_KINDS, generateClouds, generateGlow, generateRings, generateSunSurface, generateSurface, planetLook, type SurfacePixels } from '../utils/planetSurface';
 import * as THREE from 'three';
 import { SpaceEventVisuals } from './SpaceEventVisuals';
+import { ProbeVisual } from './ProbeVisual';
 import { useLazyTexture } from './lazyTexture';
 
 type SceneTime = { current: number };
@@ -338,6 +339,7 @@ const SceneContent = () => {
         
         {planets.map(p => <PlanetMesh key={p.id} planet={p} sceneTime={sceneTime} />)}
         {!selectedPlanetId && <SpaceEventVisuals sceneTime={sceneTime} />}
+        <ProbeVisual sceneTime={sceneTime} />
 
     </>
   );

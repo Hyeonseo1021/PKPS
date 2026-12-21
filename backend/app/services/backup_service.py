@@ -1,4 +1,4 @@
-"""Whole-library backups: every profile with its planets, notes, glossary and history, plus note images.
+"""Whole-library backups: every profile with its planets, notes, glossary, supply boxes and history, plus note images.
 
 A backup is a zip with `pkps-backup.json` and the image files under `assets/`. It is written
 automatically once a day into BACKUP_DIR (the newest BACKUP_KEEP are kept), and can be
@@ -32,6 +32,7 @@ CHILDREN = (
     ("KnowledgeRecord", "Moon", "HAS_RECORD"),
     ("Question", "KnowledgeRecord", "HAS_QUESTION"),
     ("EncounterLog", "Moon", "HAS_ENCOUNTER_LOG"),
+    ("Supply", "Moon", "HAS_SUPPLY"),
     ("Term", "Planet", "HAS_TERM"),
     ("StudyDay", "Profile", "HAS_DAY"),
     ("TalkLog", "Profile", "HAS_TALK"),

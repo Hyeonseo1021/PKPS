@@ -12,6 +12,7 @@ import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/
 import { RelatedRecords } from './RelatedRecords';
 import { NoteImageTools } from './NoteImageTools';
 import { DrawingPad } from './DrawingPad';
+import { SupplyBox } from './SupplyBox';
 import { trimTrailingBlankLines } from '../utils/noteImages';
 import { PastSessions } from './PastSessions';
 import { EMPTY_DRAFT, draftChanged, type DraftFields } from '../utils/recordDraft';
@@ -750,6 +751,7 @@ export const KnowledgeRecordModal = () => {
                   </p>
                 )}
               </section>
+              {parentPlanet && <SupplyBox key={selectedMoonId} planetId={parentPlanet.id} moonId={selectedMoonId} />}
             </div>
 
             <aside className="flex flex-col gap-4 self-start pt-12 lg:sticky lg:top-8">

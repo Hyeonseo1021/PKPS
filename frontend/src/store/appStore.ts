@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { ApiRequestError, readApiResponse, requireApiSuccess } from '../utils/apiError.ts';
 import { API_BASE } from '../utils/api.ts';
 import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
+import type { ProbeRequest } from '../utils/exploration.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 import type { PlanetKind } from '../utils/planetSurface';
 
@@ -168,6 +169,15 @@ interface AppState {
   practiceScope: PracticeScope | null;
   openPractice: (scope: PracticeScope) => void;
   closePractice: () => void;
+
+  /** The probe out exploring (unexplored moons or supplies); one at a time. */
+  probe: { request: ProbeRequest; launchedAt: number; returningAt: number | null } | null;
+  launchProbe: (request: ProbeRequest) => void;
+  probeReturning: () => void;
+  clearProbe: () => void;
+  /** Goes up whenever supplies are added to a moon's box, so open boxes load again. */
+  suppliesVersion: number;
+  bumpSupplies: () => void;
 
   /** A space event on the main screen (comet, black hole, eclipse, meteor shower). */
   activeEvent: SpaceEvent | null;
@@ -482,6 +492,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   practiceScope: null,
   openPractice: (scope) => set({ practiceScope: scope, isSidebarOpen: false }),
   closePractice: () => set({ practiceScope: null }),
+
+  probe: null,
+  launchProbe: (request) => set(state => (state.probe ? {} : { probe: { request, launchedAt: Date.now(), returningAt: null } })),
+  probeReturning: () => set(state => (state.probe ? { probe: { ...state.probe, returningAt: Date.now() } } : {})),
+  clearProbe: () => set({ probe: null }),
+  suppliesVersion: 0,
+  bumpSupplies: () => set(state => ({ suppliesVersion: state.suppliesVersion + 1 })),
 
   activeEvent: null,
   setActiveEvent: (event) => set({ activeEvent: event }),

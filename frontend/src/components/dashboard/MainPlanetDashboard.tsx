@@ -10,6 +10,7 @@ import { GlossaryPanel } from '../GlossaryPanel';
 import { ExpressionPanel } from '../ExpressionPanel';
 import { DEFAULT_LANGUAGE } from '../../utils/languages';
 import { ExamCard } from './ExamCard';
+import { ProbeLaunchModal } from '../ProbeLaunchModal';
 
 export const MainPlanetDashboard = () => {
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
@@ -25,6 +26,8 @@ export const MainPlanetDashboard = () => {
   const [tab, setTab] = useState<'moons' | 'glossary' | 'expressions'>('moons');
 
   const [showAddMoon, setShowAddMoon] = useState(false);
+  const [showProbe, setShowProbe] = useState(false);
+  const probeOut = useAppStore(s => s.probe !== null);
   const [showEditPlanet, setShowEditPlanet] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -135,6 +138,14 @@ export const MainPlanetDashboard = () => {
             이 과목 연습하기
           </button>
 
+          <button
+            onClick={() => setShowProbe(true)}
+            disabled={probeOut}
+            className="rounded-xl border border-white/[0.12] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40"
+          >
+            {probeOut ? '🛰 탐사선이 탐사 중이에요' : '🛰 탐사선 보내기'}
+          </button>
+
           <ExamCard key={planet.id} planet={planet} now={now} />
 
           <div className="flex gap-1 rounded-xl bg-black/30 p-1" role="tablist">
@@ -170,6 +181,8 @@ export const MainPlanetDashboard = () => {
       </div>
 
       {/* 모달 컴포넌트들 */}
+      {showProbe && <ProbeLaunchModal planetId={planet.id} onClose={() => setShowProbe(false)} />}
+
       {showAddMoon && (
         <AddSubjectModal
           title="새로운 위성(지식) 띄우기"
