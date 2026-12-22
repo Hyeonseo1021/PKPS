@@ -10,6 +10,7 @@ import { FocusVoyage } from './components/FocusVoyage';
 import { CrewTraining } from './components/CrewTraining';
 import { CapsuleLayer } from './components/Capsules';
 import { BadgeLayer } from './components/BadgeCase';
+import { DockingGame } from './components/DockingGame';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
 
@@ -118,6 +119,7 @@ function App() {
         <CrewTraining />
         <CapsuleLayer />
         <BadgeLayer />
+        <DockingGame />
         {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}

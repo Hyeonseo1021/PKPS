@@ -163,3 +163,15 @@ class LiveCapsuleTests(unittest.TestCase):
         self.assertIsNone(caps.bury(self.profile, "no-such-record", "q", "", 14))
         self.assertTrue(caps.delete(self.profile, buried["id"]))
         self.assertEqual(caps.list_capsules(self.profile), [])
+
+    def test_docking_steps_are_kept_on_the_note(self):
+        from unittest.mock import patch
+        from app.services import docking_service as ds
+        steps = ["평균을 구한다", "각 값에서 평균을 뺀다", "차이를 제곱한다", "제곱한 값을 평균 낸다"]
+        with patch.object(ds, "_json_reply", return_value={"process": "분산 계산", "steps": steps}) as reply:
+            first = ds.steps_for_record(self.profile, self.record)
+            again = ds.steps_for_record(self.profile, self.record)
+        self.assertEqual(first["steps"], steps)
+        self.assertEqual(again["steps"], steps)
+        self.assertEqual(again["process"], "분산 계산")
+        self.assertEqual(reply.call_count, 1)
