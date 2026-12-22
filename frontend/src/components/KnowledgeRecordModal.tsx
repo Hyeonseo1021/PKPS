@@ -15,6 +15,8 @@ import { NoteImageTools } from './NoteImageTools';
 import { DrawingPad } from './DrawingPad';
 import { SupplyBox } from './SupplyBox';
 import { MoonGrowthLine } from './MoonGrowthLine';
+import { NoteTableTools, TablePicker } from './NoteTableTools';
+import { tableHtml } from '../utils/noteTables';
 import { trimTrailingBlankLines } from '../utils/noteImages';
 import { PastSessions } from './PastSessions';
 import { EMPTY_DRAFT, draftChanged, type DraftFields } from '../utils/recordDraft';
@@ -58,6 +60,9 @@ export const KnowledgeRecordModal = () => {
   const [extractingFor, setExtractingFor] = useState<string[] | null>(null);
 
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+  // Tables: the size is picked in a small grid; the caret's place is kept while picking.
+  const [tablePickerOpen, setTablePickerOpen] = useState(false);
+  const tableRange = useRef<Range | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   // Opening a record from search or "related records" selects it here once.
@@ -303,6 +308,47 @@ export const KnowledgeRecordModal = () => {
     editorRef.current?.focus();
   };
 
+  const openTablePicker = () => {
+    const selection = window.getSelection();
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    tableRange.current = range && editorRef.current?.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
+    setTablePickerOpen(open => !open);
+  };
+  const insertTable = (rows: number, cols: number) => {
+    setTablePickerOpen(false);
+    const editor = editorRef.current;
+    if (!editor || mutationInFlight.current) return;
+    editor.focus();
+    const selection = window.getSelection();
+    if (selection) {
+      selection.removeAllRanges();
+      if (tableRange.current && !tableRange.current.commonAncestorContainer.parentElement?.closest('table')) {
+        selection.addRange(tableRange.current);
+      } else {
+        const end = document.createRange();
+        end.selectNodeContents(editor);
+        end.collapse(false);
+        selection.addRange(end);
+      }
+    }
+    // Through the editor, so Ctrl+Z takes it out again.
+    document.execCommand('insertHTML', false, tableHtml(rows, cols));
+    // The caret ends up below the new table: move it into the first cell.
+    const anchor = window.getSelection()?.anchorNode ?? null;
+    const block = (anchor instanceof Element ? anchor : anchor?.parentElement)?.closest('p, div, h2, h3, li, blockquote');
+    let table = block?.previousElementSibling ?? null;
+    if (!(table instanceof HTMLTableElement)) table = Array.from(editor.querySelectorAll('table')).pop() ?? null;
+    const first = table?.querySelector('th, td');
+    if (first) {
+      const range = document.createRange();
+      range.selectNodeContents(first);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+  };
+
   const openSketchPad = () => {
     const selection = window.getSelection();
     const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
@@ -545,6 +591,10 @@ export const KnowledgeRecordModal = () => {
                 <button title="글머리 목록" onMouseDown={(e) => { e.preventDefault(); execCommand('insertUnorderedList'); }} className={toolbarButton}>목록</button>
                 <button title="번호 목록" onMouseDown={(e) => { e.preventDefault(); execCommand('insertOrderedList'); }} className={toolbarButton}>번호</button>
                 <button title="인용" onMouseDown={(e) => { e.preventDefault(); execCommand('formatBlock', '<blockquote>'); }} className={toolbarButton}>인용</button>
+                <span className="relative">
+                  <button title="표 넣기" onMouseDown={(e) => { e.preventDefault(); openTablePicker(); }} className={toolbarButton}>표</button>
+                  {tablePickerOpen && <TablePicker onPick={insertTable} onClose={() => setTablePickerOpen(false)} />}
+                </span>
                 <button title="손그림 넣기" onMouseDown={(e) => { e.preventDefault(); openSketchPad(); }} className={toolbarButton}>스케치</button>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -585,6 +635,7 @@ export const KnowledgeRecordModal = () => {
                   onMouseDown={writeWhereClicked}
                 />
                 <NoteImageTools editorRef={editorRef} disabled={isMutating} onRedraw={redrawSketch} />
+                <NoteTableTools editorRef={editorRef} disabled={isMutating} />
               </div>
             </div>
 

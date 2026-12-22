@@ -414,9 +414,13 @@ def _json_reply(messages: list, error: str, temperature: float = STRUCTURED, sch
 
 
 def _plain_text(html: str) -> str:
-    """Note HTML as plain text for prompts: no tags, no inline image data, entities decoded."""
+    """Note HTML as plain text for prompts: no tags, no inline image data, entities decoded,
+    tables kept readable ("머리 | 머리 / 값 | 값")."""
     text = re.sub(r"<(img|svg)\b[^>]*>", " ", html or "", flags=re.IGNORECASE)
     text = re.sub(r"data:[a-z]+/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+", " ", text)
+    # Tables: cells apart with "|", rows apart with "/", so the model can still read them as a table.
+    text = re.sub(r"</t[hd]>\s*(?=<t[hd]\b)", " | ", text, flags=re.IGNORECASE)
+    text = re.sub(r"</tr>", " / ", text, flags=re.IGNORECASE)
     text = re.sub(r"<[^>]+>", " ", text)
     return re.sub(r"\s+", " ", unescape(text)).strip()
 

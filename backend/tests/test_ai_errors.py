@@ -173,3 +173,10 @@ class ClaudeProviderTests(unittest.TestCase):
              patch('app.services.ai_service.requests.post', return_value=unittest.mock.MagicMock(status_code=401)):
             with self.assertRaisesRegex(AIServiceError, '키가 올바르지'):
                 _call_lm_studio([{'role': 'user', 'content': 'U'}])
+
+
+class PlainTextTableTests(__import__("unittest").TestCase):
+    def test_tables_stay_readable(self):
+        from app.services.ai_service import _plain_text
+        html = "<p>비교</p><table><thead><tr><th>규제</th><th>효과</th></tr></thead><tbody><tr><td>L1</td> <td>희소</td></tr><tr><td>L2</td><td>작게</td></tr></tbody></table>"
+        self.assertEqual(_plain_text(html), "비교 규제 | 효과 / L1 | 희소 / L2 | 작게 /")

@@ -1,6 +1,7 @@
 // Fill-in-the-blank items built locally from a record's text — no AI call needed.
 // Blanks come from words the learner already marked as important: glossary terms,
 // bold text and tags.
+import { tableRowsAsText } from './noteTables.ts';
 
 export interface ClozeItem {
   recordId: string;
@@ -12,7 +13,7 @@ export interface ClozeItem {
 const ENTITIES: Record<string, string> = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 
 export function htmlToText(html: string): string {
-  return html
+  return tableRowsAsText(html)
     .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/blockquote)\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&[a-z#0-9]+;/gi, entity => ENTITIES[entity] ?? ' ');
