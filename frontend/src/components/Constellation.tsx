@@ -4,6 +4,7 @@ import { getDifficultyColor, useAppStore } from '../store/appStore';
 import { constellationLayout } from '../utils/constellation';
 import { kindText, type ConceptNode } from '../utils/concepts';
 import { ConceptExtractModal } from './ConceptExtractModal';
+import { alignmentPairs } from '../utils/alignment';
 
 const LINK_COLOR: Record<string, string> = {
   prerequisite: 'rgba(159,232,255,0.55)', is_a: 'rgba(200,210,255,0.4)', part_of: 'rgba(200,210,255,0.4)',
@@ -20,6 +21,7 @@ export const Constellation = () => {
   const fetchConceptGraph = useAppStore(s => s.fetchConceptGraph);
   const planets = useAppStore(s => s.planets);
   const records = useAppStore(s => s.knowledgeRecords);
+  const openAlignment = useAppStore(s => s.openAlignment);
   const [walk, setWalk] = useState<{ ids: string[]; index: number } | null>(null);
   const openConcept = useAppStore(s => s.openConcept);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -205,6 +207,17 @@ export const Constellation = () => {
             개념이 없는 기록 {unmapped.length}개에서 별 찾기
           </button>
         )}
+        {(() => {
+          const ties = alignmentPairs(graph ?? null).filter(p => planets.some(x => x.id === p.planetA) && planets.some(x => x.id === p.planetB));
+          return ties.length > 0 ? (
+            <button
+              onClick={() => openAlignment(ties[Math.floor(Math.random() * ties.length)])}
+              className="pointer-events-auto ml-2 mt-3 rounded-lg border border-[#ffd678]/40 bg-[#ffd678]/[0.07] px-4 py-2 text-sm text-white hover:border-[#ffd678]/70"
+            >
+              행성 직렬 관측 ({ties.length})
+            </button>
+          ) : null;
+        })()}
       </div>
       <div className="pointer-events-none absolute bottom-8 left-8 flex flex-col gap-1.5 text-xs text-white/65">
         <span><span className="mr-2 inline-block h-0.5 w-6 bg-[#9fe8ff] align-middle" />먼저 알아야 함 (화살표 방향으로 배워요)</span>

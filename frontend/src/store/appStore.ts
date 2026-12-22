@@ -5,6 +5,7 @@ import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
 import type { ProbeRequest } from '../utils/exploration.ts';
 import type { ConceptGraph } from '../utils/concepts.ts';
 import type { Capsule } from '../utils/capsules.ts';
+import type { AlignmentPair } from '../utils/alignment.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 import type { PlanetKind } from '../utils/planetSurface';
 
@@ -190,6 +191,9 @@ interface AppState {
   capsuleVaultOpen: boolean;
   badgeCaseOpen: boolean;
   dockingScope: { moonId: string; recordId?: string } | null;
+  alignmentPair: AlignmentPair | null;
+  openAlignment: (pair: AlignmentPair) => void;
+  closeAlignment: () => void;
   openDocking: (scope: { moonId: string; recordId?: string }) => void;
   closeDocking: () => void;
   setBadgeCaseOpen: (open: boolean) => void;
@@ -562,6 +566,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   capsuleVaultOpen: false,
   badgeCaseOpen: false,
   dockingScope: null,
+  alignmentPair: null,
+  openAlignment: (pair) => set({ alignmentPair: pair, isSidebarOpen: false }),
+  closeAlignment: () => set({ alignmentPair: null }),
   openDocking: (scope) => set({ dockingScope: scope, isSidebarOpen: false }),
   closeDocking: () => set({ dockingScope: null }),
   setBadgeCaseOpen: (open) => set({ badgeCaseOpen: open, isSidebarOpen: false }),
