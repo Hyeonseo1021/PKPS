@@ -12,6 +12,8 @@ import { SHADOW_PASS, compareShadow, shadowSentences, type ShadowResult, type Sh
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
 import { ENABLED_KEY, emptyTotals, tally, totalsKey, type Confidence, type Totals } from '../utils/confidence';
 import { ConfidenceBar, ConfidenceReport } from './ConfidenceGauge';
+import { RaceTrack } from './RaceTrack';
+import { raceKey, readRun, saveRun, verdict, type Run } from '../utils/race';
 
 
 // quick: no AI, starts at once (used by space events).
@@ -94,6 +96,12 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const [confidence, setConfidence] = useState<Confidence | null>(null);
   const [gaugeOn, setGaugeOn] = useState(readEnabled);
   const [overall, setOverall] = useState<Totals>(() => readTotals(profileId));
+  // Racing the last round with the same scope and mode.
+  const [ghost, setGhost] = useState<Run | null>(null);
+  const [raceSeconds, setRaceSeconds] = useState(0);
+  const [raceLine, setRaceLine] = useState('');
+  const raceKeyRef = useRef<string | null>(null);
+  const timeline = useRef<[number, boolean][]>([]);
   const [bestStreak, setBestStreak] = useState(0);
   const [flare, setFlare] = useState(0);
   const event: SpaceEvent | null = scope.kind === 'event' ? scope.event : null;
@@ -161,6 +169,11 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const start = async (mode: Mode, fresh = false) => {
     setLastMode(mode);
     setConfidence(null);
+    raceKeyRef.current = profileId ? raceKey(profileId, scope, mode) : null;
+    setGhost(raceKeyRef.current ? readRun(raceKeyRef.current) : null);
+    setRaceLine('');
+    setRaceSeconds(0);
+    timeline.current = [];
     setError('');
     setNotice('');
     setPhase('loading');
@@ -221,6 +234,12 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     return scope.kind === 'today' ? '오늘 복습할 것이 없어요. 행성이나 위성에서 골라서 연습해 보세요.' : '연습할 재료가 없어요. 기록을 정리하거나 용어장을 채워 보세요.';
   };
 
+  useEffect(() => {
+    if (phase !== 'running' || !ghost) return;
+    const id = window.setInterval(() => setRaceSeconds(Math.round((clockNow() - startedAt.current) / 1000)), 500);
+    return () => window.clearInterval(id);
+  }, [phase, ghost]);
+
   const answer = (correct: boolean) => {
     const item = items[index];
     const nextStreak = correct ? streak + 1 : 0;
@@ -230,6 +249,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       setFlare(nextStreak);
       window.setTimeout(() => setFlare(0), 2600);
     }
+    timeline.current.push([Math.round((clockNow() - startedAt.current) / 1000), correct]);
     const rated = gaugeOn && item.kind !== 'shadow' ? confidence : null;
     setConfidence(null);
     setResults(prev => [...prev, { item, correct, confidence: rated }]);
@@ -255,6 +275,13 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       const recordId = recordIdOf(item);
       return recordId ? [{ kind: 'record', id: recordId, correct, confidence }] : [];
     });
+    const key = raceKeyRef.current;
+    if (key && all.length >= 3) {
+      const run: Run = { at: new Date().toISOString(), total: all.length, correct: all.filter(r => r.correct).length,
+        seconds: Math.round((clockNow() - startedAt.current) / 1000), answers: timeline.current };
+      if (ghost) setRaceLine(verdict(ghost, run));
+      saveRun(key, run);
+    }
     if (all.some(r => r.confidence)) {
       const next = tally(all, readTotals(profileId));
       try { if (profileId) localStorage.setItem(totalsKey(profileId), JSON.stringify(next)); } catch { /* not kept */ }
@@ -309,6 +336,10 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const retryWrong = () => {
     setStreak(0);
     setConfidence(null);
+    // A retry of only the missed ones is not the same race.
+    raceKeyRef.current = null;
+    setGhost(null);
+    setRaceLine('');
     const wrong = results.filter(r => !r.correct).map(r => r.item);
     setItems(shuffle(wrong));
     setIndex(0);
@@ -356,6 +387,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
           <div className="h-full rounded-full bg-hologram-cyan transition-all" style={{ width: `${(index / items.length) * 100}%` }} />
         </div>
       )}
+      {phase === 'running' && ghost && <RaceTrack ghost={ghost} share={index / Math.max(1, items.length)} seconds={raceSeconds} />}
 
       <main className="custom-scrollbar flex-1 overflow-y-auto">
         {phase === 'setup' && event && event.kind !== 'eclipse' && (
@@ -425,6 +457,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
             <p className="note-serif mt-3 text-6xl text-white">{results.filter(r => r.correct).length} / {results.length}</p>
             {event && <p className="mt-4 text-lg text-white/90">{eventOutcome(event, results.filter(r => r.correct).length, results.length)}</p>}
             {bestStreak >= 3 && <p className="mt-2 text-sm text-warning">최고 {bestStreak}연속 정답</p>}
+            {raceLine && <p className="mt-4 text-lg text-hologram-cyan">{raceLine}</p>}
             <p className="mt-4 text-white/78">결과에 맞춰 기록의 이해도와 다음 복습 날짜를 바꾸고, 오늘 학습 기록에 더했어요.</p>
             {gaugeOn && (
               <ConfidenceReport
