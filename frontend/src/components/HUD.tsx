@@ -24,6 +24,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const setConstellationOpen = useAppStore(s => s.setConstellationOpen);
   const setWeeklyOpen = useAppStore(s => s.setWeeklyOpen);
   const setFocusOpen = useAppStore(s => s.setFocusOpen);
+  const setBadgeCaseOpen = useAppStore(s => s.setBadgeCaseOpen);
   const arrivedCapsules = useAppStore(s => s.capsules.filter(c => c.due).length);
   const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
   // No search while speaking into the microphone (alien call or presentation).
@@ -99,6 +100,12 @@ export const HUD = ({ children }: { children: ReactNode }) => {
             className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
           >
             집중 항해
+          </button>
+          <button
+            onClick={() => setBadgeCaseOpen(true)}
+            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
+          >
+            훈장
           </button>
           <button
             onClick={() => setWeeklyOpen(true)}

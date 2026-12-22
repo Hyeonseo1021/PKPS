@@ -84,6 +84,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
       const total = readPoints(profileId) + graded.points;
       try { if (profileId) localStorage.setItem(pointsKey(profileId), String(total)); } catch { /* not kept */ }
       setPoints(total);
+      window.dispatchEvent(new Event('pkps:progress'));
       // The note's review schedule and weak spots, and today's study history.
       const headers = profileHeaders(profileId, true);
       await Promise.allSettled([

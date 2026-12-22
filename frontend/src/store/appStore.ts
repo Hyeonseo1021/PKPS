@@ -188,6 +188,8 @@ interface AppState {
   capsuleBuryFor: string | null;
   setCapsuleBuryFor: (recordId: string | null) => void;
   capsuleVaultOpen: boolean;
+  badgeCaseOpen: boolean;
+  setBadgeCaseOpen: (open: boolean) => void;
   setCapsuleVaultOpen: (open: boolean) => void;
   openCrew: (scope: { moonId: string; recordId?: string }) => void;
   closeCrew: () => void;
@@ -555,6 +557,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   capsuleBuryFor: null,
   setCapsuleBuryFor: (recordId) => set({ capsuleBuryFor: recordId }),
   capsuleVaultOpen: false,
+  badgeCaseOpen: false,
+  setBadgeCaseOpen: (open) => set({ badgeCaseOpen: open, isSidebarOpen: false }),
   setCapsuleVaultOpen: (open) => set({ capsuleVaultOpen: open, isSidebarOpen: false }),
   openCrew: (scope) => set({ crewScope: scope, isSidebarOpen: false }),
   closeCrew: () => set({ crewScope: null }),
