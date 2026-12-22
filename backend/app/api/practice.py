@@ -98,6 +98,8 @@ class Outcome(BaseModel):
     kind: Literal["record", "term"]
     id: str = Field(min_length=1, max_length=64)
     correct: bool
+    # How sure the learner said they were before answering (the confidence gauge).
+    confidence: Literal["sure", "maybe", "guess"] | None = None
 
 
 class Outcomes(BaseModel):

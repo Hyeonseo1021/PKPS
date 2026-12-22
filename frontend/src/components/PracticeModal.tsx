@@ -10,6 +10,8 @@ import { ListenButton } from './ListenButton';
 import { DEFAULT_LANGUAGE, getStudyLanguage, needsKoreanMeaning } from '../utils/languages';
 import { SHADOW_PASS, compareShadow, shadowSentences, type ShadowResult, type ShadowSentence } from '../utils/shadowing';
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
+import { ENABLED_KEY, emptyTotals, tally, totalsKey, type Confidence, type Totals } from '../utils/confidence';
+import { ConfidenceBar, ConfidenceReport } from './ConfidenceGauge';
 
 
 // quick: no AI, starts at once (used by space events).
@@ -21,7 +23,7 @@ type Item =
   | { key: string; kind: 'cloze'; cloze: ClozeItem; title: string }
   | { key: string; kind: 'quiz'; question: QuizQuestion; title: string }
   | { key: string; kind: 'shadow'; sentence: ShadowSentence; speech: string; language: string };
-interface Result { item: Item; correct: boolean }
+interface Result { item: Item; correct: boolean; confidence: Confidence | null }
 
 const shuffle = <T,>(list: T[]) => {
   const copy = [...list];
@@ -36,6 +38,18 @@ const recordIdOf = (item: Item) =>
     : item.kind === 'shadow' ? item.sentence.recordId ?? null : null;
 
 /** Practice: one place for flashcards, fill-in-the-blank, quizzes and a mix, over any scope. */
+
+/** A short name for an item, for the confidence report's lists. */
+const itemLabel = (item: Item) => {
+  const text = item.kind === 'term' ? item.term.term : item.kind === 'recall' ? item.record.title : item.kind === 'cloze' ? item.title
+    : item.kind === 'quiz' ? item.question.question : item.sentence.text;
+  return text.length > 60 ? `${text.slice(0, 58)}…` : text;
+};
+const readTotals = (profileId: string | null): Totals => {
+  if (!profileId) return emptyTotals();
+  try { return { ...emptyTotals(), ...JSON.parse(localStorage.getItem(totalsKey(profileId)) || '{}') }; } catch { return emptyTotals(); }
+};
+const readEnabled = () => { try { return localStorage.getItem(ENABLED_KEY) !== 'off'; } catch { return true; } };
 
 // Wall-clock time for session length, read only from event handlers.
 const clockNow = () => Date.now();
@@ -77,6 +91,9 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const [lastMode, setLastMode] = useState<Mode | null>(null);
   // Solar flare: a burst for every five answers right in a row.
   const [streak, setStreak] = useState(0);
+  const [confidence, setConfidence] = useState<Confidence | null>(null);
+  const [gaugeOn, setGaugeOn] = useState(readEnabled);
+  const [overall, setOverall] = useState<Totals>(() => readTotals(profileId));
   const [bestStreak, setBestStreak] = useState(0);
   const [flare, setFlare] = useState(0);
   const event: SpaceEvent | null = scope.kind === 'event' ? scope.event : null;
@@ -143,6 +160,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
 
   const start = async (mode: Mode, fresh = false) => {
     setLastMode(mode);
+    setConfidence(null);
     setError('');
     setNotice('');
     setPhase('loading');
@@ -212,9 +230,11 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       setFlare(nextStreak);
       window.setTimeout(() => setFlare(0), 2600);
     }
-    setResults(prev => [...prev, { item, correct }]);
+    const rated = gaugeOn && item.kind !== 'shadow' ? confidence : null;
+    setConfidence(null);
+    setResults(prev => [...prev, { item, correct, confidence: rated }]);
     if (index + 1 < items.length) setIndex(index + 1);
-    else void finish([...results, { item, correct }]);
+    else void finish([...results, { item, correct, confidence: rated }]);
   };
 
   const gradeTerm = (grade: FlashGrade) => {
@@ -228,12 +248,18 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
     if (savingResults.current) return;
     savingResults.current = true;
     // Missed items come back later (meteor shower, weak spots); ones answered right are cleared.
-    const outcomes = all.flatMap(({ item, correct }): { kind: 'record' | 'term'; id: string; correct: boolean }[] => {
-      if (item.kind === 'term') return [{ kind: 'term', id: item.term.id, correct }];
-      if (item.kind === 'shadow' && item.sentence.termId) return [{ kind: 'term', id: item.sentence.termId, correct }];
+    // With the confidence given before answering: a confident mistake counts double, a lucky guess clears nothing.
+    const outcomes = all.flatMap(({ item, correct, confidence }): { kind: 'record' | 'term'; id: string; correct: boolean; confidence: Confidence | null }[] => {
+      if (item.kind === 'term') return [{ kind: 'term', id: item.term.id, correct, confidence }];
+      if (item.kind === 'shadow' && item.sentence.termId) return [{ kind: 'term', id: item.sentence.termId, correct, confidence }];
       const recordId = recordIdOf(item);
-      return recordId ? [{ kind: 'record', id: recordId, correct }] : [];
+      return recordId ? [{ kind: 'record', id: recordId, correct, confidence }] : [];
     });
+    if (all.some(r => r.confidence)) {
+      const next = tally(all, readTotals(profileId));
+      try { if (profileId) localStorage.setItem(totalsKey(profileId), JSON.stringify(next)); } catch { /* not kept */ }
+      setOverall(next);
+    }
     const byRecord = new Map<string, { correct: number; total: number }>();
     for (const { item, correct } of all) {
       const recordId = recordIdOf(item);
@@ -282,6 +308,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
 
   const retryWrong = () => {
     setStreak(0);
+    setConfidence(null);
     const wrong = results.filter(r => !r.correct).map(r => r.item);
     setItems(shuffle(wrong));
     setIndex(0);
@@ -360,6 +387,13 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
               <ModeButton title="말로 설명하기" description="외계인에게 전화로 설명해요." onClick={openCall} disabled={scopeRecords.length === 0} />
               {talkMoonId && <ModeButton title="발표 연습" description="정한 시간 동안 혼자 발표하고, 청중 질문에 답한 뒤 평가받아요." onClick={startTalk} />}
             </div>
+            <label className="mt-8 flex cursor-pointer items-center gap-3 text-white/80">
+              <input
+                type="checkbox" checked={gaugeOn} className="h-4 w-4 accent-[rgb(var(--accent-rgb))]"
+                onChange={e => { setGaugeOn(e.target.checked); try { localStorage.setItem(ENABLED_KEY, e.target.checked ? 'on' : 'off'); } catch { /* not kept */ } }}
+              />
+              확신도 계기판 <span className="text-sm text-white/50">답하기 전에 확실·아마·모름을 골라요(키 1·2·3). 자신 있게 틀린 문제는 약점 맨 위로 가요.</span>
+            </label>
           </div>
         )}
 
@@ -376,6 +410,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
         {phase === 'running' && current && (
           <div className="mx-auto w-full max-w-[56rem] px-10 pt-14 pb-20">
             {notice && <p className="mb-6 text-sm text-white/70">{notice}</p>}
+            {gaugeOn && current.kind !== 'shadow' && <ConfidenceBar value={confidence} onChange={setConfidence} />}
             {current.kind === 'term' && <TermCard key={current.key} term={current.term} speech={speechOf(current)} onGrade={gradeTerm} />}
             {current.kind === 'recall' && <RecallCard key={current.key} record={current.record} onAnswer={answer} />}
             {current.kind === 'cloze' && <ClozeCard key={current.key} cloze={current.cloze} title={current.title} speech={speechOf(current)} onAnswer={answer} />}
@@ -391,6 +426,13 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
             {event && <p className="mt-4 text-lg text-white/90">{eventOutcome(event, results.filter(r => r.correct).length, results.length)}</p>}
             {bestStreak >= 3 && <p className="mt-2 text-sm text-warning">최고 {bestStreak}연속 정답</p>}
             <p className="mt-4 text-white/78">결과에 맞춰 기록의 이해도와 다음 복습 날짜를 바꾸고, 오늘 학습 기록에 더했어요.</p>
+            {gaugeOn && (
+              <ConfidenceReport
+                session={tally(results)} overall={overall}
+                risky={results.filter(r => r.confidence === 'sure' && !r.correct).map(r => itemLabel(r.item))}
+                lucky={results.filter(r => r.confidence === 'guess' && r.correct).map(r => itemLabel(r.item))}
+              />
+            )}
             {notice && <p className="mt-4 text-sm text-white/70">{notice}</p>}
             <div className="mt-10 flex justify-center gap-3">
               {results.some(r => !r.correct) && (

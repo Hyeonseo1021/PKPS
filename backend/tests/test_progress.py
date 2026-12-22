@@ -67,6 +67,26 @@ class MissTests(unittest.TestCase):
         self.assertEqual(by[("term", "a")]["reset"], True)
         self.assertEqual((by[("record", "b")]["misses"], by[("record", "b")]["reset"]), (1, True))
 
+    def test_confidence_changes_what_a_miss_or_hit_means(self):
+        from app.services.practice_service import miss_updates
+        updates = miss_updates([
+            {"kind": "record", "id": "sure-wrong", "correct": False, "confidence": "sure"},
+            {"kind": "record", "id": "maybe-wrong", "correct": False, "confidence": "maybe"},
+            {"kind": "record", "id": "lucky", "correct": True, "confidence": "guess"},
+            {"kind": "record", "id": "known", "correct": True, "confidence": "sure"},
+            {"kind": "term", "id": "plain", "correct": True, "confidence": None},
+        ])
+        by = {u["id"]: (u["misses"], u["reset"]) for u in updates}
+        self.assertEqual(by, {"sure-wrong": (2, False), "maybe-wrong": (1, False), "lucky": (0, False), "known": (0, True), "plain": (0, True)})
+
+    def test_outcome_confidence_is_optional_and_checked(self):
+        from pydantic import ValidationError
+        from app.api.practice import Outcome
+        self.assertIsNone(Outcome(kind="record", id="r", correct=True).confidence)
+        self.assertEqual(Outcome(kind="term", id="t", correct=False, confidence="sure").confidence, "sure")
+        with self.assertRaises(ValidationError):
+            Outcome(kind="term", id="t", correct=False, confidence="very")
+
     def test_outcomes_write_records_and_terms_separately(self):
         from app.services import practice_service as ps
         client, session = client_returning(single={"changed": 1})
@@ -84,7 +104,7 @@ class MissTests(unittest.TestCase):
         with patch.object(practice_api.practice_service, "record_outcomes", return_value=3) as save:
             result = practice_api.save_outcomes(practice_api.Outcomes(outcomes=[{"kind": "term", "id": "t", "correct": False}]), x_profile_id="p")
         self.assertEqual(result, {"changed": 3})
-        self.assertEqual(save.call_args.args, ("p", [{"kind": "term", "id": "t", "correct": False}]))
+        self.assertEqual(save.call_args.args, ("p", [{"kind": "term", "id": "t", "correct": False, "confidence": None}]))
 
     def test_records_carry_miss_fields(self):
         from app.models.schemas import KnowledgeRecord

@@ -179,15 +179,21 @@ def miss_updates(outcomes: list[dict]) -> list[dict]:
 
     An item answered right at least once starts over from this session's misses (usually 0, which
     clears it); one only answered wrong adds its misses to the ones it already had.
+
+    With the confidence the learner gave before answering: wrong while "sure" counts as two misses
+    (a confident mistake is the most dangerous kind), and right after only a "guess" does not clear
+    anything (it was luck, not knowing).
     """
     merged: dict[tuple[str, str], dict] = {}
     for outcome in outcomes:
         key = (outcome["kind"], outcome["id"])
         entry = merged.setdefault(key, {"kind": outcome["kind"], "id": outcome["id"], "misses": 0, "reset": False})
+        confidence = outcome.get("confidence")
         if outcome["correct"]:
-            entry["reset"] = True
+            if confidence != "guess":
+                entry["reset"] = True
         else:
-            entry["misses"] += 1
+            entry["misses"] += 2 if confidence == "sure" else 1
     return list(merged.values())
 
 
