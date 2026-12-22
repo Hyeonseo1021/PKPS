@@ -33,6 +33,16 @@ export function toward(word: string): string {
   const f = finalConsonant(word);
   return `${word}${f === null ? '(으)로' : f === 0 || f === 8 ? '로' : '으로'}`;
 }
+/** The word with 과/와 after it. */
+export function and(word: string): string {
+  const f = finalConsonant(word);
+  return `${word}${f === null ? '와(과)' : f === 0 ? '와' : '과'}`;
+}
+/** The word with 을/를 after it. */
+export function object(word: string): string {
+  const f = finalConsonant(word);
+  return `${word}${f === null ? '을(를)' : f === 0 ? '를' : '을'}`;
+}
 /** The word with 이/가 after it. */
 export function subject(word: string): string {
   const f = finalConsonant(word);

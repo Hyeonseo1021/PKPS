@@ -276,7 +276,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       return recordId ? [{ kind: 'record', id: recordId, correct, confidence }] : [];
     });
     const key = raceKeyRef.current;
-    if (key && all.length >= 3) {
+    if (key && all.length >= 2) {
       const run: Run = { at: new Date().toISOString(), total: all.length, correct: all.filter(r => r.correct).length,
         seconds: Math.round((clockNow() - startedAt.current) / 1000), answers: timeline.current };
       if (ghost) setRaceLine(verdict(ghost, run));

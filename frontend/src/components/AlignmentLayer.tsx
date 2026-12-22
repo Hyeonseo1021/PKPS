@@ -5,6 +5,7 @@ import { alignmentMemoryKey, alignmentPairs, emptyMemory, remember, todaysAlignm
 import { API_BASE, profileHeaders } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { alignmentsKey, countForBadges } from '../utils/badges';
+import { and, object, subject } from '../utils/focusVoyage';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 const readMemory = (profileId: string): AlignmentMemory => {
@@ -84,7 +85,9 @@ function Observation({ pair, onClose }: { pair: AlignmentPair; onClose: () => vo
         <h2 className="mt-1 text-2xl text-white">{names[0]} × {names[1]}</h2>
         <Lineup names={names} />
         <p className="text-sm text-white/55">
-          {pair.conceptB ? `'${pair.conceptA.name}'와 '${pair.conceptB.name}'이 두 과목을 잇고 있어요.` : `두 과목 모두 '${pair.conceptA.name}'을 써요.`}
+          {pair.conceptB
+            ? `${and(pair.conceptA.name)} ${subject(pair.conceptB.name)} 두 과목을 잇고 있어요.`
+            : `두 과목 모두 ${object(pair.conceptA.name)} 써요.`}
         </p>
 
         {!q && !error && <p className="mt-6 animate-pulse text-white/65">관측소가 두 행성을 잇는 질문을 고르고 있어요…</p>}
@@ -156,9 +159,9 @@ export const AlignmentLayer = () => {
   return createPortal(
     <>
       {todays && !covered && !pair && (
-        <div className="fixed left-1/2 top-24 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-2xl border border-violet-300/30 bg-[#0b0f1c]/90 px-5 py-3 shadow-xl backdrop-blur">
+        <div className="fixed left-1/2 top-36 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-2xl border border-violet-300/30 bg-[#0b0f1c]/90 px-5 py-3 shadow-xl backdrop-blur">
           <span className="h-2 w-2 animate-pulse rounded-full bg-violet-300" />
-          <span className="text-sm text-white/85">행성 직렬 · <span className="text-white">{nameOf(todays.planetA)} × {nameOf(todays.planetB)}</span>이 한 줄로 늘어섰어요</span>
+          <span className="text-sm text-white/85">행성 직렬 · <span className="text-white">{nameOf(todays.planetA)} × {nameOf(todays.planetB)}</span>, 두 행성이 한 줄로 늘어섰어요</span>
           <button onClick={() => { mark(todays); openAlignment(todays); }} className="rounded-lg bg-violet-300/20 px-3 py-1.5 text-sm text-white hover:bg-violet-300/30">관측하기</button>
           <button onClick={() => mark(todays)} className="text-sm text-white/45 hover:text-white">다음에</button>
         </div>

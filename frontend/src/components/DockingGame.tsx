@@ -93,7 +93,7 @@ function Game({ scope, onClose }: { scope: { moonId: string; recordId?: string }
 
   const steps = mission?.steps ?? [];
   return (
-    <div className="fixed inset-0 z-[720] flex flex-col bg-[#03050c]/97 text-white">
+    <div className="fixed inset-0 z-[720] flex flex-col bg-[#03050c] text-white">
       <header className="flex items-center justify-between px-10 pt-8">
         <div>
           <p className="text-sm tracking-widest text-hologram-cyan/80">도킹 작전</p>

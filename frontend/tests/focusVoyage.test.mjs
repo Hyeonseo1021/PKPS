@@ -47,3 +47,13 @@ test('particles follow the last syllable', () => {
   assert.equal(subject('물리'), '물리가');
   assert.equal(voyageLog(0, 10, '수학')[0], '수학으로 출발. 항로 고정 완료.');
 });
+
+test('and / object particles', async () => {
+  const { and, object } = await import('../src/utils/focusVoyage.ts');
+  assert.equal(and('편향'), '편향과');
+  assert.equal(and('분산'), '분산과');
+  assert.equal(and('과적합'), '과적합과');
+  assert.equal(and('편향-분산 트레이드오프'), '편향-분산 트레이드오프와');
+  assert.equal(object('분산'), '분산을');
+  assert.equal(object('정규화'), '정규화를');
+});
