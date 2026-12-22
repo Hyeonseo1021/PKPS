@@ -38,6 +38,7 @@ CHILDREN = (
     ("TalkLog", "Profile", "HAS_TALK"),
     ("ProgressDay", "Profile", "HAS_PROGRESS"),
     ("Concept", "Profile", "HAS_CONCEPT"),
+    ("Capsule", "Profile", "HAS_CAPSULE"),
 )
 
 # Links that are not parent -> child: what notes and cards are about, and how concepts relate.

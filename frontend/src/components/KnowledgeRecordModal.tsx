@@ -51,6 +51,9 @@ export const KnowledgeRecordModal = () => {
   const openPractice = useAppStore(s => s.openPractice);
   const openTalk = useAppStore(s => s.openTalk);
   const openCrew = useAppStore(s => s.openCrew);
+  const setCapsuleBuryFor = useAppStore(s => s.setCapsuleBuryFor);
+  const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
+  const capsuleCount = useAppStore(s => s.capsules.length);
   const [extractingFor, setExtractingFor] = useState<string[] | null>(null);
 
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
@@ -656,6 +659,8 @@ export const KnowledgeRecordModal = () => {
                   <>
                   <button onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 발표 연습</button>
                   <button onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 로봇 교정</button>
+                  <button onClick={() => setCapsuleBuryFor(selectedRecord.id)} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">시간 캡슐 묻기</button>
+                  {capsuleCount > 0 && <button onClick={() => setCapsuleVaultOpen(true)} className="py-1 text-sm text-white/55 transition-colors hover:text-white">캡슐 보관함 ({capsuleCount})</button>}
                   </>
                 )}
                 {!isMemo(selectedRecord) && (

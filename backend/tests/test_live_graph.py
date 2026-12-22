@@ -14,7 +14,17 @@ from app.services import expression_service
 from app.services.neo4j_service import neo4j_service
 
 
+_UP: list[bool] = []
+
+
 def database_up() -> bool:
+    """Asked once per run: every live test class shares the answer (and the wait)."""
+    if not _UP:
+        _UP.append(_probe())
+    return _UP[0]
+
+
+def _probe() -> bool:
     for _ in range(5):
         try:
             with neo4j_client.get_session() as session:
@@ -104,3 +114,52 @@ class LiveGraphTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LiveCapsuleTests(unittest.TestCase):
+    """Time capsules against the real database, in their own throwaway profile."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            up = database_up()
+        except Exception:
+            up = False
+        if not up:
+            raise unittest.SkipTest("Neo4j is not running")
+        cls.profile = f"__pkps_test_{uuid.uuid4().hex[:8]}"
+        with neo4j_client.get_session() as session:
+            session.run("CREATE (:Profile {id: $id, name: 'test', createdAt: '2026-01-01'})", id=cls.profile).consume()
+        planet = neo4j_service.create_planet(cls.profile, PlanetCreate(name="통계", difficulty=2, orbitRadius=10, orbitSpeed=0.1, initialAngle=0.0, color="#7fb2ff"))
+        moon = neo4j_service.create_moon(cls.profile, planet["id"], MoonCreate(name="분산", difficulty=2, orbitRadius=1.5, orbitSpeed=0.1, initialAngle=0.0, color="#7fb2ff"))
+        cls.record = neo4j_service.create_record(cls.profile, KnowledgeRecordCreate(
+            moonId=moon["id"], title="분산", summary="퍼진 정도", content="<p>평균에서 떨어진 거리의 제곱 평균</p>", tags=[], understandingLevel=50))["id"]
+
+    @classmethod
+    def tearDownClass(cls):
+        neo4j_service.delete_profile(cls.profile)
+        with neo4j_client.get_session() as session:
+            left = session.run("MATCH (c:Capsule) WHERE c.recordId = $id RETURN count(c) AS n", id=cls.record).single()["n"]
+        assert left == 0, "deleting the profile must delete its capsules"
+
+    def test_bury_wait_open(self):
+        from datetime import timedelta
+        from app.services import capsule_service as caps
+        buried = caps.bury(self.profile, self.record, "왜 제곱하지?", "부호를 없애려고", 14)
+        self.assertNotIn("answerThen", buried)
+        listed = caps.list_capsules(self.profile)
+        self.assertEqual([c["question"] for c in listed], ["왜 제곱하지?"])
+        self.assertFalse(listed[0]["due"])
+        self.assertEqual(caps.open_capsule(self.profile, buried["id"], "x"), "early")
+        self.assertIsNone(caps.rate(self.profile, buried["id"], "same"))
+        later = caps._now() + timedelta(days=15)
+        self.assertTrue(caps.list_capsules(self.profile, later)[0]["due"])
+        opened = caps.open_capsule(self.profile, buried["id"], "음수를 없애고 큰 차이를 키우려고", later)
+        self.assertEqual(opened["answerThen"], "부호를 없애려고")
+        self.assertIn("퍼진 정도", opened["noteThen"])
+        self.assertIn("제곱 평균", opened["noteNow"])
+        self.assertEqual(caps.rate(self.profile, buried["id"], "better")["rating"], "better")
+        self.assertEqual(caps.list_capsules(self.profile, later)[0]["answerNow"], "음수를 없애고 큰 차이를 키우려고")
+        self.assertIsNone(caps.bury(self.profile, "no-such-record", "q", "", 14))
+        self.assertTrue(caps.delete(self.profile, buried["id"]))
+        self.assertEqual(caps.list_capsules(self.profile), [])

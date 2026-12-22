@@ -24,6 +24,8 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const setConstellationOpen = useAppStore(s => s.setConstellationOpen);
   const setWeeklyOpen = useAppStore(s => s.setWeeklyOpen);
   const setFocusOpen = useAppStore(s => s.setFocusOpen);
+  const arrivedCapsules = useAppStore(s => s.capsules.filter(c => c.due).length);
+  const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
   // No search while speaking into the microphone (alien call or presentation).
   const inCall = Boolean(alienEncounterPlanetId || alienEncounterMoonId || talkScope);
 
@@ -72,6 +74,15 @@ export const HUD = ({ children }: { children: ReactNode }) => {
               <span className="text-white/90">학습 우주 <span className="text-white font-medium">켜짐</span></span>
             </div>
           </div>
+          {arrivedCapsules > 0 && (
+            <button
+              onClick={() => setCapsuleVaultOpen(true)}
+              className="h-12 px-5 flex items-center gap-2 rounded-2xl bg-hologram-cyan/10 backdrop-blur-md border border-hologram-cyan/40 text-sm text-white hover:border-hologram-cyan/80 transition-all duration-300"
+            >
+              <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
+              시간 캡슐 {arrivedCapsules}개 도착
+            </button>
+          )}
         </div>
 
         {/* 2. TOP RIGHT: 설정 (창 최소화·닫기는 맨 위 오른쪽의 기본 창 버튼) */}

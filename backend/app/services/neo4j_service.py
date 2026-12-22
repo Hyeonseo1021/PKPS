@@ -37,9 +37,10 @@ class Neo4jService:
         OPTIONAL MATCH (profile)-[:HAS_TALK]->(talk:TalkLog)
         OPTIONAL MATCH (profile)-[:HAS_PROGRESS]->(progress:ProgressDay)
         OPTIONAL MATCH (profile)-[:HAS_CONCEPT]->(concept:Concept)
+        OPTIONAL MATCH (profile)-[:HAS_CAPSULE]->(capsule:Capsule)
         WITH profile, collect(DISTINCT planet) + collect(DISTINCT moon) + collect(DISTINCT record) + collect(DISTINCT log)
              + collect(DISTINCT question) + collect(DISTINCT term) + collect(DISTINCT day) + collect(DISTINCT talk)
-             + collect(DISTINCT progress) + collect(DISTINCT supply) + collect(DISTINCT concept) AS nodes
+             + collect(DISTINCT progress) + collect(DISTINCT supply) + collect(DISTINCT concept) + collect(DISTINCT capsule) AS nodes
         FOREACH (node IN nodes | DETACH DELETE node)
         DETACH DELETE profile
         RETURN count(profile) AS deleted
@@ -66,12 +67,14 @@ class Neo4jService:
         OPTIONAL MATCH (planet)-[:HAS_TERM]->(term:Term)
         OPTIONAL MATCH (profile)-[:HAS_PROGRESS]->(progress:ProgressDay)
         OPTIONAL MATCH (profile)-[:HAS_CONCEPT]->(concept:Concept)
+        OPTIONAL MATCH (profile)-[:HAS_CAPSULE]->(capsule:Capsule)
         WITH profile,
              collect(DISTINCT planet) AS planets, collect(DISTINCT moon) AS moons,
              collect(DISTINCT record) AS records, collect(DISTINCT log) AS logs,
              collect(DISTINCT question) AS questions, collect(DISTINCT term) AS terms,
-             collect(DISTINCT progress) AS progress, collect(DISTINCT supply) AS supplies, collect(DISTINCT concept) AS concepts
-        FOREACH (node IN planets + moons + records + logs + questions + terms + progress + supplies + concepts | DETACH DELETE node)
+             collect(DISTINCT progress) AS progress, collect(DISTINCT supply) AS supplies, collect(DISTINCT concept) AS concepts,
+             collect(DISTINCT capsule) AS capsules
+        FOREACH (node IN planets + moons + records + logs + questions + terms + progress + supplies + concepts + capsules | DETACH DELETE node)
         RETURN size(planets) AS planets, size(moons) AS moons, size(records) AS records
         """
         with neo4j_client.get_session() as session:

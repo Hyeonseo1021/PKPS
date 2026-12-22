@@ -28,6 +28,8 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
   const graph = useAppStore(s => s.conceptGraph);
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
   const setConstellationOpen = useAppStore(s => s.setConstellationOpen);
+  const capsules = useAppStore(s => s.capsules);
+  const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
   const [now] = useState(() => Date.now());
 
   useEffect(() => { void fetchStudyStats(); }, [fetchStudyStats]);
@@ -112,6 +114,15 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
 
           <Section title="다음 7일">
             <p className="text-white/85">복습 예정 {report.reviewsAhead}개{report.busiest ? `, ${report.busiest.weekday}요일이 가장 많아요(${report.busiest.count}개).` : '.'}</p>
+            {(() => {
+              const week = now + 7 * 24 * 60 * 60 * 1000;
+              const arriving = capsules.filter(c => !c.openedAt && Date.parse(c.opensAt) <= week).length;
+              return arriving > 0 ? (
+                <p className="mt-2 text-sm text-hologram-cyan/90">
+                  시간 캡슐 {arriving}개가 도착해요 <button onClick={() => { onClose(); setCapsuleVaultOpen(true); }} className="ml-1 underline-offset-2 hover:underline">보관함</button>
+                </p>
+              ) : null;
+            })()}
             {report.exams.map(e => (
               <p key={e.planet + e.name} className="mt-2 text-sm text-amber-200/90">{e.planet} {e.name}: {e.daysLeft === 0 ? '오늘' : `${e.daysLeft}일 남음`}</p>
             ))}

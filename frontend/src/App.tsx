@@ -8,6 +8,7 @@ import { Constellation } from './components/Constellation';
 import { WeeklyReport } from './components/WeeklyReport';
 import { FocusVoyage } from './components/FocusVoyage';
 import { CrewTraining } from './components/CrewTraining';
+import { CapsuleLayer } from './components/Capsules';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
 
@@ -36,6 +37,7 @@ function App() {
   const fetchRecords = useAppStore((state) => state.fetchRecords);
   const fetchTerms = useAppStore((state) => state.fetchTerms);
   const fetchConceptGraph = useAppStore((state) => state.fetchConceptGraph);
+  const fetchCapsules = useAppStore((state) => state.fetchCapsules);
   const weeklyOpen = useAppStore((state) => state.weeklyOpen);
   const setWeeklyOpen = useAppStore((state) => state.setWeeklyOpen);
   const hasRecords = useAppStore((state) => state.knowledgeRecords.length > 0);
@@ -58,8 +60,9 @@ function App() {
       void fetchRecords();
       void fetchTerms();
       void fetchConceptGraph();
+      void fetchCapsules();
     }
-  }, [profileId, fetchPlanets, fetchRecords, fetchTerms, fetchConceptGraph]);
+  }, [profileId, fetchPlanets, fetchRecords, fetchTerms, fetchConceptGraph, fetchCapsules]);
 
   // The weekly report opens by itself the first time the app is used in a new week (from Monday),
   // once there is something to report on.
@@ -112,6 +115,7 @@ function App() {
         <ConceptPage />
         <FocusVoyage />
         <CrewTraining />
+        <CapsuleLayer />
         {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}

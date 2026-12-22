@@ -4,6 +4,7 @@ import { API_BASE } from '../utils/api.ts';
 import { DEFAULT_LANGUAGE } from '../utils/languages.ts';
 import type { ProbeRequest } from '../utils/exploration.ts';
 import type { ConceptGraph } from '../utils/concepts.ts';
+import type { Capsule } from '../utils/capsules.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 import type { PlanetKind } from '../utils/planetSurface';
 
@@ -182,6 +183,12 @@ interface AppState {
   weeklyOpen: boolean;
   focusOpen: boolean;
   crewScope: { moonId: string; recordId?: string } | null;
+  capsules: Capsule[];
+  fetchCapsules: () => Promise<void>;
+  capsuleBuryFor: string | null;
+  setCapsuleBuryFor: (recordId: string | null) => void;
+  capsuleVaultOpen: boolean;
+  setCapsuleVaultOpen: (open: boolean) => void;
   openCrew: (scope: { moonId: string; recordId?: string }) => void;
   closeCrew: () => void;
   setFocusOpen: (open: boolean) => void;
@@ -260,7 +267,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectProfile: (profile) => {
     localStorage.setItem('cosmos_username', profile.name);
     localStorage.setItem('cosmos_profile_id', profile.id);
-    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], studyStats: null, practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
+    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], capsules: [], studyStats: null, practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
   },
   renameProfile: async (name) => {
     const profileId = get().profileId;
@@ -277,7 +284,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Clear the name too, or loadProfiles would pick this profile again automatically.
     localStorage.removeItem('cosmos_profile_id');
     localStorage.removeItem('cosmos_username');
-    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], studyStats: null, practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
+    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], capsules: [], studyStats: null, practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
   },
   resetUniverse: async () => {
     const profileId = get().profileId;
@@ -533,6 +540,22 @@ export const useAppStore = create<AppState>((set, get) => ({
   weeklyOpen: false,
   focusOpen: false,
   crewScope: null,
+  capsules: [],
+  fetchCapsules: async () => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/capsules/`, { headers: { 'X-Profile-Id': profileId } });
+      const data = await readApiResponse<Capsule[]>(res, '시간 캡슐을 불러오지 못했습니다.');
+      if (get().profileId === profileId) set({ capsules: data });
+    } catch {
+      // Capsules are an extra; the rest of the app works without them.
+    }
+  },
+  capsuleBuryFor: null,
+  setCapsuleBuryFor: (recordId) => set({ capsuleBuryFor: recordId }),
+  capsuleVaultOpen: false,
+  setCapsuleVaultOpen: (open) => set({ capsuleVaultOpen: open, isSidebarOpen: false }),
   openCrew: (scope) => set({ crewScope: scope, isSidebarOpen: false }),
   closeCrew: () => set({ crewScope: null }),
   setFocusOpen: (open) => set({ focusOpen: open, isSidebarOpen: false }),
