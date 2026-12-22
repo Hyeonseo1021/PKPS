@@ -77,15 +77,22 @@ export const NoteTableTools = ({ editorRef, disabled }: { editorRef: RefObject<H
   const cellRef = useRef<HTMLTableCellElement | null>(null);
   const [box, setBox] = useState<Box | null>(null);
 
+  // The table being edited gets room above it (CSS: table[data-editing]) for the tool bar, so the
+  // bar never covers its first row or the line above. The mark is not saved (sanitizeHtml drops it).
+  const editingTable = useRef<HTMLTableElement | null>(null);
   const place = useCallback((cell: HTMLTableCellElement | null) => {
     cellRef.current = cell;
     const host = layer.current?.parentElement;
-    const table = cell?.closest('table');
+    const table = cell?.closest('table') ?? null;
+    if (editingTable.current && editingTable.current !== table) editingTable.current.removeAttribute('data-editing');
+    editingTable.current = table;
     if (!cell || !table || !host) { setBox(null); return; }
+    table.setAttribute('data-editing', '');
     const a = table.getBoundingClientRect();
     const b = host.getBoundingClientRect();
     setBox({ top: a.top - b.top, left: a.left - b.left, width: a.width });
   }, []);
+  useEffect(() => () => editingTable.current?.removeAttribute('data-editing'), []);
 
   useEffect(() => {
     const onSelection = () => {
@@ -205,7 +212,7 @@ export const NoteTableTools = ({ editorRef, disabled }: { editorRef: RefObject<H
       {box && !disabled && (
         <div
           className="pointer-events-auto absolute z-20 flex items-center gap-0.5 whitespace-nowrap rounded-lg border border-white/12 bg-[#0b0f1c]/95 p-1 shadow-xl"
-          style={{ top: Math.max(0, box.top - 38), left: box.left }}
+          style={{ top: box.top - 42, left: box.left }}
           onMouseDown={e => e.preventDefault()}
         >
           <span className="px-1.5 text-xs text-white/45">행</span>
