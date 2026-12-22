@@ -22,6 +22,32 @@ class AIErrorTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 504)
         self.assertIn('응답이 너무 오래', str(raised.exception))
 
+    def _reply(self, status, text='', content='답'):
+        r = unittest.mock.MagicMock(status_code=status, text=text)
+        r.json.return_value = {'choices': [{'message': {'content': content}}]}
+        r.raise_for_status.side_effect = requests.HTTPError(str(status)) if status >= 400 else None
+        return r
+
+    def test_busy_server_gets_one_more_try(self):
+        with patch('app.services.ai_service.time.sleep') as wait, \
+             patch('app.services.ai_service.requests.post', side_effect=[self._reply(500, 'busy'), self._reply(200)]) as post:
+            self.assertEqual(_call_lm_studio([]), '답')
+        self.assertEqual(post.call_count, 2)
+        wait.assert_called_once()
+
+    def test_full_context_says_what_to_do(self):
+        full = '{"code":500,"message":"Context size has been exceeded."}'
+        with patch('app.services.ai_service.time.sleep'), \
+             patch('app.services.ai_service.requests.post', side_effect=[self._reply(500, full), self._reply(500, full)]):
+            with self.assertRaisesRegex(AIServiceError, '컨텍스트'):
+                _call_lm_studio([])
+
+    def test_other_server_error_after_retry(self):
+        with patch('app.services.ai_service.time.sleep'), \
+             patch('app.services.ai_service.requests.post', side_effect=[self._reply(500, 'x'), self._reply(503, 'y')]):
+            with self.assertRaisesRegex(AIServiceError, '처리하지 못했습니다'):
+                _call_lm_studio([])
+
     def test_empty_ai_response_is_rejected(self):
         with patch('app.services.ai_service.requests.post') as post:
             post.return_value.json.return_value = {'choices': [{'message': {'content': '  '}}]}

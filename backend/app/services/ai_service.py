@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from html import unescape
 
 import requests
@@ -115,6 +116,31 @@ def _call_claude(messages: list, temperature: float, retry_without_temperature: 
     return text.strip()
 
 
+LM_RETRY_WAIT = 2.0
+
+
+def _status(response) -> int:
+    code = getattr(response, "status_code", 200)
+    return code if isinstance(code, int) else 200
+
+
+def _context_full(response) -> bool:
+    try:
+        text = str(response.text).lower()
+    except Exception:
+        return False
+    return "context" in text and "exceed" in text
+
+
+def _log_refusal(response) -> None:
+    """What the local server said when it refused, so the cause shows in the backend log."""
+    try:
+        text = response.text[:300].replace("\n", " ")
+    except Exception:
+        text = ""
+    print(f"[ai] LM Studio answered {response.status_code}: {text}", flush=True)
+
+
 def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | None = None) -> str:
     """One chat completion from LM Studio. With a JSON schema, LM Studio constrains the reply to it
     (structured output); a server or model that refuses response_format is asked again without it."""
@@ -130,6 +156,17 @@ def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | No
         response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=60)
         if schema and response.status_code == 400:
             return _call_local(messages, temperature)
+        # A busy server (another program using the same model filled its memory: "Context size has
+        # been exceeded") often answers again a moment later: one more try before giving up.
+        if _status(response) >= 500:
+            _log_refusal(response)
+            time.sleep(LM_RETRY_WAIT)
+            response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=60)
+        if _status(response) >= 400:
+            _log_refusal(response)
+            if _context_full(response):
+                raise AIServiceError("로컬 AI 서버의 기억 공간(컨텍스트)이 가득 찼어요. 같은 모델을 쓰는 다른 프로그램이 있으면 잠시 멈추거나, "
+                                     "LM Studio에서 이 모델의 컨텍스트 길이를 늘리거나 동시 요청 수를 줄인 뒤 다시 시도해 주세요.")
         response.raise_for_status()
     except requests.Timeout as exc:
         raise AIServiceError("로컬 AI 모델의 응답이 너무 오래 걸립니다. 더 가벼운 모델을 선택하거나 LM Studio 상태를 확인한 뒤 다시 시도해 주세요.", 504) from exc
