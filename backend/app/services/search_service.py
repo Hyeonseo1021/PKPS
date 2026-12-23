@@ -85,7 +85,7 @@ class Embedder:
     def __init__(self):
         self._model: str | None = None
         self._skipped: list[str] = []
-        self._checked_at = 0.0
+        self._checked_at: float | None = None
 
     @property
     def base_url(self) -> str:
@@ -93,7 +93,8 @@ class Embedder:
 
     def model(self) -> str | None:
         # Re-check every minute so loading a model in LM Studio turns meaning search on without a restart.
-        if time.monotonic() - self._checked_at < 60:
+        # (Never checked yet: check now, even if the computer started less than a minute ago.)
+        if self._checked_at is not None and time.monotonic() - self._checked_at < 60:
             return self._model
         self._checked_at = time.monotonic()
         try:
@@ -138,7 +139,7 @@ class Embedder:
             return [item["embedding"] for item in data]
         except (requests.RequestException, ValueError, KeyError, TypeError):
             logger.warning("Embedding request failed; falling back to keyword search", exc_info=True)
-            self._checked_at = 0.0
+            self._checked_at = None  # ask again next time
             return None
 
 
