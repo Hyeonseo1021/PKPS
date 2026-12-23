@@ -53,7 +53,11 @@ export const TermExtractModal = ({ recordIds, planetId, moonId, onClose }: { rec
     setStatus('saving');
     setError('');
     try {
-      for (const i of [...picked].sort((a, b) => a - b)) await addTerm(planetId, { ...candidates[i], moonId });
+      for (const i of [...picked].sort((a, b) => a - b)) {
+        await addTerm(planetId, { ...candidates[i], moonId });
+        // Saved ones are unticked at once, so trying again after a failure adds no duplicates.
+        setPicked(prev => { const next = new Set(prev); next.delete(i); return next; });
+      }
       onClose();
     } catch (cause) {
       setError(requestErrorMessage(cause, '용어를 저장하지 못했습니다.'));

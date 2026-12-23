@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.services.ai_service import AIServiceError
@@ -47,6 +48,19 @@ async def database_lost_handler(request: Request, exc: Exception):
 @app.exception_handler(SpeechServiceError)
 async def speech_service_error_handler(request: Request, exc: SpeechServiceError):
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
+
+# Only this computer's own pages may use the API. Without these, a web page open in a browser
+# could reach it: by a host name that resolves to 127.0.0.1 (the Host check), or by posting a
+# form, which browsers send without asking (the Origin check). Programs that send no Origin
+# (the reminder, the smoke tests) are not affected.
+@app.middleware("http")
+async def refuse_foreign_writes(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if origin and request.method not in ("GET", "HEAD", "OPTIONS") and origin not in settings.cors_origins:
+        return JSONResponse(status_code=403, content={"detail": "이 주소에서는 PKPS에 쓸 수 없습니다."})
+    return await call_next(request)
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 # CORS configuration
 app.add_middleware(

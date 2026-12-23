@@ -10,6 +10,11 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
     MAX_AI_INPUT_CHARS: int = 50_000
+    # How much of one note, and of one answer, goes into a prompt. Sized for the local model's
+    # 8192-token context with LM_MAX_TOKENS kept for the reply (Korean is about 0.66 tokens a
+    # character). Raise both with a larger context or the Claude API.
+    AI_NOTE_CHARS: int = Field(default=4500, ge=500, le=200_000)
+    AI_ANSWER_CHARS: int = Field(default=2000, ge=200, le=50_000)
     
     # Neo4j Settings
     NEO4J_URI: str = "bolt://localhost:7687"

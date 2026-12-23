@@ -63,6 +63,7 @@ const DailyDiaryContent = () => {
       setMoonId(data.moon_id);
       setRecordId(data.record_id);
       setTopic(data.topic_name);
+      setText('');
       setStatus('writing');
       setTimeLeft(180);
 

@@ -7,7 +7,7 @@ import { TermExtractModal } from './TermExtractModal';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { API_BASE, API_ORIGIN, assetsForDisplay, assetsForStorage } from '../utils/api';
 import { getReviewDueType } from '../utils/reviewSchedule';
-import { MEMO_SOURCE, NOTE_SOURCE, isMemo, memoTitle } from '../utils/records';
+import { MEMO_SOURCE, isMemo, memoTitle } from '../utils/records';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
 import { ConceptChips } from './ConceptChips';
@@ -145,6 +145,15 @@ export const KnowledgeRecordModal = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingRecordOpen]);
 
+  // Another topic starts clean: its list is not filtered by the last one's search or tag.
+  const [filtersFor, setFiltersFor] = useState(selectedMoonId);
+  if (filtersFor !== selectedMoonId) {
+    setFiltersFor(selectedMoonId);
+    setSearchQuery('');
+    setActiveTag(null);
+    setQuickNote('');
+  }
+
   if (!selectedMoonId) return null;
 
   let currentMoon = null;
@@ -246,7 +255,6 @@ export const KnowledgeRecordModal = () => {
         content,
         tags,
         understandingLevel,
-        sourceType: NOTE_SOURCE,
       }), () => { setIsEditing(false); after?.(); }, '기록을 수정하지 못했습니다. 백엔드 연결을 확인해 주세요.');
     } else {
       void runMutation(() => addKnowledgeRecord({

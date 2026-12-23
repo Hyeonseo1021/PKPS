@@ -112,6 +112,80 @@ class LiveGraphTests(unittest.TestCase):
         self.assertEqual(expression_service.expressions(self.profile, self.planet), [])
 
 
+class LiveDeleteTests(unittest.TestCase):
+    """Deleting a subject, resetting and deleting a profile remove everything underneath, each in one quick query."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not database_up():
+            raise unittest.SkipTest("Neo4j is not running")
+
+    def setUp(self):
+        self.profile = f"__pkps_test_{uuid.uuid4().hex[:8]}"
+        with neo4j_client.get_session() as session:
+            session.run("CREATE (:Profile {id: $id, name: 'test', createdAt: '2026-01-01'})", id=self.profile).consume()
+        self.addCleanup(neo4j_service.delete_profile, self.profile)
+
+    def fill(self, notes: int = 6) -> str:
+        """A subject with two topics, notes with cached questions and call logs, glossary cards,
+        plus days, progress, a talk, concepts and a capsule on the profile. Returns the planet id."""
+        planet = neo4j_service.create_planet(self.profile, PlanetCreate(name="삭제 시험", difficulty=3, orbitRadius=10, orbitSpeed=0.1, initialAngle=0.0, color="#7fb2ff"))["id"]
+        with neo4j_client.get_session() as session:
+            for m in range(2):
+                moon = neo4j_service.create_moon(self.profile, planet, MoonCreate(name=f"주제 {m}", difficulty=2, orbitRadius=1.5, orbitSpeed=0.1, initialAngle=0.0, color="#7fb2ff"))["id"]
+                for n in range(notes):
+                    record = neo4j_service.create_record(self.profile, KnowledgeRecordCreate(
+                        moonId=moon, title=f"기록 {n}", summary="", content="<p>x</p>", tags=[], understandingLevel=40))["id"]
+                    session.run("MATCH (r:KnowledgeRecord {id: $id}) UNWIND range(1, 4) AS i "
+                                "CREATE (r)-[:HAS_QUESTION]->(:Question {id: $id + '-q' + toString(i), pkpsTest: $p})", id=record, p=self.profile).consume()
+                session.run("MATCH (m:Moon {id: $id}) UNWIND range(1, 8) AS i "
+                            "CREATE (m)-[:HAS_ENCOUNTER_LOG]->(:EncounterLog {id: $id + '-l' + toString(i), moonId: $id, pkpsTest: $p}) "
+                            "CREATE (m)-[:HAS_SUPPLY]->(:Supply {id: $id + '-s' + toString(i), pkpsTest: $p})", id=moon, p=self.profile).consume()
+            session.run("MATCH (pl:Planet {id: $planet}) UNWIND range(1, 30) AS i "
+                        "CREATE (pl)-[:HAS_TERM]->(:Term {id: $planet + '-t' + toString(i), term: 't', definition: 'd', pkpsTest: $p})", planet=planet, p=self.profile).consume()
+            session.run("MATCH (pr:Profile {id: $p}) UNWIND range(1, 40) AS i "
+                        "CREATE (pr)-[:HAS_DAY]->(:StudyDay {date: 'd' + toString(i), pkpsTest: $p}) "
+                        "CREATE (pr)-[:HAS_PROGRESS]->(:ProgressDay {date: 'd' + toString(i), planetId: $planet, pkpsTest: $p}) "
+                        "CREATE (pr)-[:HAS_CONCEPT]->(:Concept {id: $p + '-c' + toString(i), pkpsTest: $p}) "
+                        "CREATE (pr)-[:HAS_CAPSULE]->(:Capsule {id: $p + '-k' + toString(i), pkpsTest: $p}) "
+                        "CREATE (pr)-[:HAS_TALK]->(:TalkLog {id: $p + '-g' + toString(i), pkpsTest: $p})", p=self.profile, planet=planet).consume()
+        return planet
+
+    def left(self) -> dict:
+        """Labels still in the database from this test's profile (the planets, moons and notes carry no mark, so by reach too)."""
+        with neo4j_client.get_session() as session:
+            marked = session.run("MATCH (n {pkpsTest: $p}) RETURN labels(n)[0] AS label, count(*) AS c", p=self.profile)
+            counts = {row["label"]: row["c"] for row in marked}
+            reach = session.run("MATCH (:Profile {id: $p})-[*1..4]->(n) WHERE n:Planet OR n:Moon OR n:KnowledgeRecord "
+                                "RETURN labels(n)[0] AS label, count(DISTINCT n) AS c", p=self.profile)
+            counts.update({row["label"]: row["c"] for row in reach})
+        return counts
+
+    def test_deleting_a_subject_takes_its_topics_notes_cards_and_progress(self):
+        planet = self.fill()
+        started = time.time()
+        self.assertTrue(neo4j_service.delete_planet(self.profile, planet))
+        self.assertLess(time.time() - started, 10)
+        self.assertEqual(self.left(), {"StudyDay": 40, "Concept": 40, "Capsule": 40, "TalkLog": 40})
+
+    def test_reset_keeps_the_profile_and_its_study_days(self):
+        self.fill()
+        started = time.time()
+        self.assertEqual(neo4j_service.reset_universe(self.profile), {"planets": 1, "moons": 2, "records": 12})
+        self.assertLess(time.time() - started, 10)
+        self.assertEqual(self.left(), {"StudyDay": 40, "TalkLog": 40})
+        self.assertTrue(any(p["id"] == self.profile for p in neo4j_service.get_profiles()))
+        self.assertIsNone(neo4j_service.reset_universe("no-such-profile"))
+
+    def test_deleting_a_profile_leaves_nothing(self):
+        self.fill()
+        started = time.time()
+        self.assertTrue(neo4j_service.delete_profile(self.profile))
+        self.assertLess(time.time() - started, 10)
+        self.assertEqual(self.left(), {})
+        self.assertFalse(neo4j_service.delete_profile(self.profile))
+
+
 if __name__ == "__main__":
     unittest.main()
 

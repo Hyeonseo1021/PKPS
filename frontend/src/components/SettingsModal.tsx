@@ -171,6 +171,8 @@ export const SettingsModal = ({ onClose }: { onClose: () => void }) => {
       setBackupNote(`프로필 ${result.restored.profiles}개, 기록 ${result.restored.records}개를 되살렸어요. 되살리기 전 상태는 ${result.safetyBackup}에 남겨 뒀어요.`);
       await loadProfiles();
       await Promise.all([fetchPlanets(), fetchRecords(), fetchTerms()]);
+      const store = useAppStore.getState();
+      void store.fetchConceptGraph(); void store.fetchCapsules(); void store.fetchStudyStats();
       void loadBackupStatus();
     } catch (cause) {
       setError(requestErrorMessage(cause, '백업을 되살리지 못했습니다. 백엔드 연결을 확인해 주세요.'));

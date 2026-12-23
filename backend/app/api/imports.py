@@ -2,6 +2,7 @@
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
@@ -71,9 +72,10 @@ async def preview_file(file: UploadFile = File(...)):
                                 detail=f"파일은 {settings.MAX_UPLOAD_BYTES // (1024 * 1024)}MB 이하여야 합니다.")
     finally:
         await file.close()
+    # Reading the file and asking the model take minutes: in a worker thread, so the rest of the app keeps answering.
     if lower.endswith(".pdf"):
-        return _preview("pdf", name, lambda: import_service.pdf_text(content))
-    return _preview("file", name, lambda: import_service.decode_text(content))
+        return await run_in_threadpool(_preview, "pdf", name, lambda: import_service.pdf_text(content))
+    return await run_in_threadpool(_preview, "file", name, lambda: import_service.decode_text(content))
 
 
 @router.post("/save/{moon_id}", response_model=List[KnowledgeRecord])

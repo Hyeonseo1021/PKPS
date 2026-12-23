@@ -276,7 +276,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectProfile: (profile) => {
     localStorage.setItem('cosmos_username', profile.name);
     localStorage.setItem('cosmos_profile_id', profile.id);
-    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], capsules: [], studyStats: null, practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
+    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], capsules: [], conceptGraph: null, openConceptId: null, studyStats: null, practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
   },
   renameProfile: async (name) => {
     const profileId = get().profileId;
@@ -293,14 +293,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Clear the name too, or loadProfiles would pick this profile again automatically.
     localStorage.removeItem('cosmos_profile_id');
     localStorage.removeItem('cosmos_username');
-    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], capsules: [], studyStats: null, practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
+    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], capsules: [], conceptGraph: null, openConceptId: null, studyStats: null, practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
   },
   resetUniverse: async () => {
     const profileId = get().profileId;
     if (!profileId) throw new ApiRequestError('프로필을 선택한 뒤 다시 시도해 주세요.');
     await sendMutation(`${API_BASE}/profiles/${profileId}/universe`, { method: 'DELETE' }, '태양계를 초기화하지 못했습니다. 백엔드 연결을 확인해 주세요.');
     set({ selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
+    set({ conceptGraph: null, capsules: [] });
     await Promise.all([get().fetchPlanets(), get().fetchRecords(), get().fetchTerms()]);
+    void get().fetchConceptGraph(); void get().fetchCapsules(); void get().fetchStudyStats();
   },
   setUsername: async (name) => {
     const response = await fetch(`${API_BASE}/profiles/`, {
@@ -362,6 +364,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { fetchPlanets, fetchRecords } = get();
       await fetchPlanets();
       await fetchRecords();
+      // Cards, concepts and capsules that hung on what was deleted are gone or changed too.
+      void get().fetchTerms(); void get().fetchConceptGraph(); void get().fetchCapsules();
   },
 
   addMoon: async (planetId, name, difficulty) => {
@@ -406,6 +410,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { fetchPlanets, fetchRecords } = get();
       await fetchPlanets();
       await fetchRecords();
+      // Cards, concepts and capsules that hung on what was deleted are gone or changed too.
+      void get().fetchTerms(); void get().fetchConceptGraph(); void get().fetchCapsules();
   },
 
 
@@ -538,7 +544,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!profileId) return;
     try {
       const res = await fetch(`${API_BASE}/concepts/`, { headers: { 'X-Profile-Id': profileId } });
-      set({ conceptGraph: await readApiResponse<ConceptGraph>(res, '개념 지도를 불러오지 못했습니다.') });
+      const graph = await readApiResponse<ConceptGraph>(res, '개념 지도를 불러오지 못했습니다.');
+      if (get().profileId === profileId) set({ conceptGraph: graph });
     } catch {
       // The map is an extra; the rest of the app works without it.
     }
@@ -673,5 +680,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       await sendMutation(`${API_BASE}/records/${id}`, { method: 'DELETE', headers: { 'X-Profile-Id': profileId } }, '기록을 삭제하지 못했습니다. 다시 시도해 주세요.');
       const { fetchRecords } = get();
       await fetchRecords();
+      void get().fetchConceptGraph(); void get().fetchCapsules();
   }
 }));

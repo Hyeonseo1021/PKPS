@@ -1,21 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 
 /** Profile picker: each profile is its own solar system. */
 export const Onboarding = () => {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const creating = useRef(false);
   const { profiles, loadProfiles, selectProfile, setUsername } = useAppStore();
   useEffect(() => { void loadProfiles().catch(() => setError('프로필 목록을 불러오지 못했습니다. 백엔드 연결을 확인해 주세요.')); }, [loadProfiles]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || creating.current) return;  // a second Enter must not make a second profile
+    creating.current = true;
     try {
       setError('');
       await setUsername(name.trim());
     } catch {
       setError('프로필을 만들지 못했습니다. 백엔드 연결을 확인해 주세요.');
+    } finally {
+      creating.current = false;
     }
   };
 

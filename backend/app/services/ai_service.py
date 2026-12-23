@@ -193,7 +193,7 @@ def generate_feynman_question(topic_name: str, content: str, language: str = DEF
     asked in the planet's study language.
     """
     language = normalize_language(language)
-    content = _plain_text(content)[:settings.MAX_AI_INPUT_CHARS]
+    content = _plain_text(content)[:settings.AI_NOTE_CHARS]
     if language == DEFAULT_LANGUAGE:
         system = "너는 지구인의 지식을 테스트하는 외계인 학자이다. 반드시 한국어 존댓말로 질문 한 문장만 작성하라. 자기소개, 서론, 해설, 인사말은 쓰지 말고 물음표(?)로 끝내라."
         instruction = "이 내용 중에서 가장 핵심이 되는 한 가지 개념을 골라, 그걸 전혀 모르는 사람에게 어떻게 설명할지 묻는 한국어 질문을 한 문장으로 작성해 주세요. 반드시 완결된 문장으로 끝내고 마지막에 물음표(?)를 붙여 주세요."
@@ -216,9 +216,10 @@ def generate_feynman_question(topic_name: str, content: str, language: str = DEF
     return _retry_format(attempt)
 
 def _conversation(question: str, answer: str, follow_ups: list[dict] | None) -> str:
-    lines = [f"외계인: {question}", f"지구인: {answer}"]
+    # Long answers are cut so the note, the call and the reply all fit in the model's context.
+    lines = [f"외계인: {question[:600]}", f"지구인: {answer[:settings.AI_ANSWER_CHARS]}"]
     for turn in follow_ups or []:
-        lines += [f"외계인(꼬리 질문): {turn['question']}", f"지구인: {turn['answer']}"]
+        lines += [f"외계인(꼬리 질문): {turn['question'][:400]}", f"지구인: {turn['answer'][:settings.AI_ANSWER_CHARS // 3]}"]
     return "\n".join(lines)
 
 
@@ -250,7 +251,7 @@ def generate_follow_up(topic_name: str, content: str, question: str, answer: str
     """
     language = normalize_language(language)
     name = language_name(language)
-    content = _plain_text(content)[:settings.MAX_AI_INPUT_CHARS]
+    content = _plain_text(content)[:settings.AI_NOTE_CHARS]
     style = "한국어 존댓말로" if language == DEFAULT_LANGUAGE else f"{name}로만, 말로 답하기 좋은 구어체로"
     messages = [
         {"role": "system", "content": (
@@ -286,7 +287,7 @@ def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer
     the feedback also corrects grammar and expression in the study language.
     """
     language = normalize_language(language)
-    content = _plain_text(content)[:settings.MAX_AI_INPUT_CHARS]
+    content = _plain_text(content)[:settings.AI_NOTE_CHARS]
     instruction = "이 답변이 정답 기준 지식을 논리적이고 정확하게 잘 설명했는지 1~5점 척도로 평가하고, 그 이유를 피드백해라."
     if follow_ups:
         instruction = ("꼬리 질문에 대한 답까지 대화 전체를 보고, 지구인이 정답 기준 지식을 논리적이고 정확하게 설명했는지 "
@@ -325,10 +326,10 @@ def evaluate_blank_sheet(topic_name: str, content: str, user_answer: str) -> dic
     """
     Evaluates a blank sheet recall attempt and returns JSON with remembered and missed concepts.
     """
-    content = _plain_text(content)[:settings.MAX_AI_INPUT_CHARS]
+    content = _plain_text(content)[:settings.AI_NOTE_CHARS]
     messages = [
         {"role": "system", "content": "너는 지구인의 백지 복습 훈련을 채점하는 스캐너이다. 사용자의 응답과 원본 지식을 비교하여, 사용자가 잘 기억해낸 개념(remembered)과 아예 빼먹거나 틀린 핵심 개념(missed)을 각각 간결한 문장으로 찾아내라. 반드시 오직 JSON 포맷으로만 응답해야 하며 마크다운 코드 블록이나 다른 말은 절대 덧붙이지 마라.\n\n{\"remembered\": [\"개념1 요약\", \"개념2 요약\"], \"missed\": [\"누락된 개념3\", \"누락된 개념4\"]}"},
-        {"role": "user", "content": f"정답 기준 지식:\n[주제: {topic_name}]\n{content}\n\n지구인의 백지 복습 내용:\n{user_answer}"}
+        {"role": "user", "content": f"정답 기준 지식:\n[주제: {topic_name}]\n{content}\n\n지구인의 백지 복습 내용:\n{user_answer[:settings.AI_ANSWER_CHARS + 1000]}"}
     ]
 
     error = "AI가 백지 복습 결과를 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요."
@@ -351,7 +352,7 @@ def generate_moon_summary(moon_name: str, records: list) -> str:
         return "아직 기록된 지식이 없습니다. 새로운 지식을 주입하여 코어를 활성화하세요."
 
     combined_knowledge = "\n".join(
-        f"- {r.get('title', '')}: {_plain_text(r.get('content') or r.get('summary') or '')[:2000]}"
+        f"- {r.get('title', '')}: {_plain_text(r.get('content') or r.get('summary') or '')[:400]}"
         for r in records[:15] if r.get('sourceType') != 'Memo'
     )
 
@@ -473,7 +474,7 @@ def extract_terms(title: str, content: str, language: str = DEFAULT_LANGUAGE, ex
     )
     messages = [
         {"role": "system", "content": "너는 학습 노트에서 용어장을 만드는 도우미이다. 반드시 JSON 배열로만 답하라. 각 항목은 {\"term\": 용어, \"definition\": 한두 문장 뜻, \"example\": 짧은 예시나 예문} 형식이다. 마크다운이나 설명은 쓰지 마라." + vocab_rule},
-        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이미 용어장에 있는 용어(제외): {skip or '없음'}\n\n이 노트에서 복습할 가치가 있는 핵심 용어를 최대 8개 뽑아라. 노트에 실제로 나오는 용어만 고르라."},
+        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.AI_NOTE_CHARS]}\n\n이미 용어장에 있는 용어(제외): {skip or '없음'}\n\n이 노트에서 복습할 가치가 있는 핵심 용어를 최대 8개 뽑아라. 노트에 실제로 나오는 용어만 고르라."},
     ]
     error = "AI가 용어 목록을 올바른 형식으로 보내지 않았습니다. 다시 시도해 주세요."
     schema = _array_of(_object(term=STRING, definition=STRING, example=STRING), "terms")
@@ -512,7 +513,7 @@ def generate_quiz_questions(title: str, content: str, language: str = DEFAULT_LA
             "객관식: {\"type\": \"choice\", \"question\": 질문, \"choices\": [보기 4개], \"answer\": 정답 보기와 똑같은 문자열, \"explanation\": 한 문장 해설}\n"
             "단답형: {\"type\": \"short\", \"question\": 질문, \"choices\": [], \"answer\": 짧은 모범 답, \"explanation\": 한 문장 해설}\n"
             "마크다운이나 다른 말은 쓰지 마라. 기본은 한국어다." + lang_rule},
-        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.MAX_AI_INPUT_CHARS]}\n\n이 노트 내용만으로 풀 수 있는 문제를 객관식 3개, 단답형 1개 만들어라. 단순 암기보다 이해를 확인하는 문제를 우선하라."
+        {"role": "user", "content": f"노트 제목: {title}\n노트 내용:\n{_plain_text(content)[:settings.AI_NOTE_CHARS]}\n\n이 노트 내용만으로 풀 수 있는 문제를 객관식 3개, 단답형 1개 만들어라. 단순 암기보다 이해를 확인하는 문제를 우선하라."
             + ("\n\n이미 낸 문제(같은 것을 묻지 말고 다른 부분이나 다른 각도로 물어라):\n" + "\n".join(f"- {q}" for q in avoid[:20]) if avoid else "")},
     ]
     item_schema = _object(type={"type": "string", "enum": ["choice", "short"]}, question=STRING, choices=STRINGS, answer=STRING, explanation=STRING)

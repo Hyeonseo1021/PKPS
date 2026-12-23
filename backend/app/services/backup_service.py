@@ -8,6 +8,7 @@ rebuilt from the notes the next time search runs.
 import io
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -16,6 +17,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.core.config import settings
+from neo4j.exceptions import ConstraintError
+
 from app.db.neo4j_client import DatabaseUnavailable, neo4j_client
 
 logger = logging.getLogger("uvicorn.error")
@@ -48,6 +51,10 @@ LINKS = (
     ("ABOUT", "Term", "Concept"),
     ("CONCEPT_LINK", "Concept", "Concept"),
 )
+
+
+class EmptyLibrary(Exception):
+    """There is no profile to back up."""
 
 
 class BackupError(Exception):
@@ -121,25 +128,35 @@ def counts(data: dict) -> dict:
 
 # ---------- restore ----------
 def read_zip(file) -> tuple[dict, dict[str, bytes]]:
+    damaged = "백업 파일 안에 학습 데이터가 없거나 손상되었습니다."
     try:
         archive = zipfile.ZipFile(file)
     except zipfile.BadZipFile as exc:
         raise BackupError("PKPS 백업 파일(.zip)이 아닙니다.") from exc
     with archive:
         try:
+            # The size is checked before unpacking: a small zip can claim to hold gigabytes.
+            if archive.getinfo(JSON_NAME).file_size > settings.MAX_BACKUP_BYTES:
+                raise BackupError(damaged)
             data = json.loads(archive.read(JSON_NAME).decode("utf-8"))
-        except (KeyError, ValueError, UnicodeDecodeError) as exc:
-            raise BackupError("백업 파일 안에 학습 데이터가 없거나 손상되었습니다.") from exc
+        except (KeyError, ValueError, UnicodeDecodeError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
+            raise BackupError(damaged) from exc
         if not isinstance(data, dict) or data.get("format") != FORMAT:
             raise BackupError("PKPS 백업 파일이 아닙니다.")
-        if int(data.get("version", 0)) > FORMAT_VERSION:
+        version = data.get("version", 0)
+        if isinstance(version, bool) or not isinstance(version, int):
+            raise BackupError(damaged)
+        if version > FORMAT_VERSION:
             raise BackupError("더 새로운 버전의 PKPS에서 만든 백업입니다. 앱을 업데이트한 뒤 다시 시도해 주세요.")
         assets = {}
-        for info in archive.infolist():
-            name = info.filename.removeprefix("assets/")
-            # Only flat image names: nothing can be written outside the assets folder.
-            if info.filename.startswith("assets/") and ASSET_NAME.match(name) and info.file_size <= settings.MAX_IMAGE_BYTES:
-                assets[name] = archive.read(info)
+        try:
+            for info in archive.infolist():
+                name = info.filename.removeprefix("assets/")
+                # Only flat image names: nothing can be written outside the assets folder.
+                if info.filename.startswith("assets/") and ASSET_NAME.match(name) and info.file_size <= settings.MAX_IMAGE_BYTES:
+                    assets[name] = archive.read(info)
+        except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
+            raise BackupError("백업 파일의 이미지가 손상되었습니다.") from exc
     _validate(data)
     return data, assets
 
@@ -171,6 +188,20 @@ def restore(data: dict, assets: dict[str, bytes]) -> dict:
     """Puts every profile in the backup back. A profile already here with the same id is replaced
     as a whole; other profiles are left alone. All in one transaction, so a failure changes nothing."""
     profile_ids = [p["id"] for p in data.get("Profile", [])]
+    try:
+        _restore_graph(data, profile_ids)
+    except ConstraintError as exc:
+        # An id in the backup is already used by something outside the profiles being replaced.
+        raise BackupError("백업의 일부 항목이 지금 있는 다른 프로필의 항목과 겹쳐서 되살리지 못했습니다. 바뀐 것은 없습니다.", 409) from exc
+    folder = _assets_dir()
+    for name, content in assets.items():
+        target = folder / name
+        if not target.exists():
+            target.write_bytes(content)
+    return counts(data)
+
+
+def _restore_graph(data: dict, profile_ids: list[str]):
     with neo4j_client.get_session() as session:
         with session.begin_transaction() as tx:
             tx.run("MATCH (p:Profile) WHERE p.id IN $ids OPTIONAL MATCH (p)-[*1..5]->(n) DETACH DELETE n, p",
@@ -195,20 +226,21 @@ def restore(data: dict, assets: dict[str, bytes]) -> dict:
                         links=links,
                     ).consume()
             tx.commit()
-    folder = _assets_dir()
-    for name, content in assets.items():
-        target = folder / name
-        if not target.exists():
-            target.write_bytes(content)
-    return counts(data)
 
 
 # ---------- automatic daily backup ----------
 def write_backup(prefix: str = "auto") -> Path:
     data = export_data()
+    if prefix == "auto" and not data["Profile"]:
+        # A database that is empty (a new or lost volume) has nothing worth keeping, and a run of
+        # empty automatic backups would push the last good ones out of the kept set.
+        raise EmptyLibrary()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     path = backup_dir() / f"pkps-{prefix}-{stamp}.zip"
-    path.write_bytes(build_zip(data))
+    # Written whole or not at all: a half-written zip would count as today's backup.
+    temp = path.with_suffix(".tmp")
+    temp.write_bytes(build_zip(data))
+    os.replace(temp, path)
     _prune(prefix)
     return path
 
@@ -241,7 +273,7 @@ def _auto_backup_loop(stop: threading.Event):
         try:
             path = write_backup()
             logger.info("Wrote automatic backup %s", path)
-        except DatabaseUnavailable:
+        except (DatabaseUnavailable, EmptyLibrary):
             continue
         except Exception:
             logger.exception("Automatic backup failed")

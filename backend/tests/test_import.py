@@ -78,6 +78,16 @@ class ReadingTests(unittest.TestCase):
 
 
 class UrlTests(unittest.TestCase):
+    def test_malformed_addresses_are_refused_with_a_message(self):
+        for url in ("http://a..b/", "http://host:99999/", "http://host:abc/", "ftp://example.com/x", "http://127.0.0.1:8001/health"):
+            with self.subTest(url=url), self.assertRaises(imp.SourceError):
+                imp._check_public(url)
+
+    def test_a_pdf_that_cannot_be_parsed_is_a_readable_error(self):
+        with patch.object(imp.pypdf, "PdfReader", side_effect=KeyError("/Root")):
+            with self.assertRaises(imp.SourceError):
+                imp.pdf_text(b"%PDF-1.7 damaged")
+
     def test_only_public_web_addresses(self):
         for url in ("ftp://example.com", "file:///C:/x", "http://127.0.0.1:8001/api", "http://localhost/", "http://192.168.0.1/"):
             with self.subTest(url=url), self.assertRaises(imp.SourceError):

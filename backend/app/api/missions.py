@@ -74,7 +74,7 @@ def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Head
     evaluation = evaluate_feynman_answer(topic_name, content, payload.question, payload.userAnswer,
                                          normalize_language(record.get("planetLanguage")), follow_ups)
     # The log keeps the whole call so it can be reread later.
-    full_answer = payload.userAnswer + "".join(f"\n\n[꼬리 질문] {t['question']}\n{t['answer']}" for t in follow_ups)
+    full_answer = (payload.userAnswer + "".join(f"\n\n[꼬리 질문] {t['question']}\n{t['answer']}" for t in follow_ups))[:20_000]
     log = neo4j_service.create_encounter_log_and_update_srs(
         record_id=record["id"], moon_id=payload.moonId, question=payload.question,
         user_answer=full_answer, feedback=evaluation["feedback"], score=evaluation["score"],

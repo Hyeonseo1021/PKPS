@@ -15,6 +15,8 @@ export default defineConfig({
       },
     },
   },
+  // The backend only accepts this address (CORS), so fail loudly instead of moving to another port.
+  server: { port: 5173, strictPort: true },
   plugins: [
     react(),
     electron({

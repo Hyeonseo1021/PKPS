@@ -54,6 +54,16 @@ class BackupFileTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             backup_service.read_zip(zipped({**DATA, "version": 99}))
 
+    def test_a_backup_with_a_meaningless_version_is_refused(self):
+        for version in ("x", None, 1.5, True):
+            with self.subTest(version=version), self.assertRaises(BackupError):
+                backup_service.read_zip(zipped({**DATA, "version": version}))
+
+    def test_a_backup_claiming_a_huge_library_is_refused_before_unpacking(self):
+        with patch.object(backup_service.settings, "MAX_BACKUP_BYTES", 10):
+            with self.assertRaises(BackupError):
+                backup_service.read_zip(zipped(DATA))
+
     def test_old_backups_are_pruned_per_kind_and_the_new_one_always_stays(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(backup_service.settings, "BACKUP_DIR", folder):
             for name in ("auto-20261201-000000", "auto-20261202-000000", "auto-20261203-000000", "manual-20261201-000000"):
@@ -65,6 +75,23 @@ class BackupFileTests(unittest.TestCase):
             with patch.object(backup_service.settings, "BACKUP_KEEP", 0):
                 backup_service._prune("manual")
             self.assertTrue((Path(folder) / "pkps-manual-20261201-000000.zip").exists())
+
+    def test_an_empty_library_is_not_backed_up_automatically(self):
+        # A lost or new database must not fill the kept set with empty backups.
+        with tempfile.TemporaryDirectory() as folder, patch.object(backup_service.settings, "BACKUP_DIR", folder), \
+             patch.object(backup_service, "export_data", return_value={**DATA, "Profile": []}):
+            with self.assertRaises(backup_service.EmptyLibrary):
+                backup_service.write_backup()
+            self.assertEqual(list(Path(folder).iterdir()), [])
+            # Asked for by hand (or before a restore), it is still written.
+            self.assertTrue(backup_service.write_backup("manual").exists())
+
+    def test_a_backup_leaves_no_partial_file(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(backup_service.settings, "BACKUP_DIR", folder), \
+             patch.object(backup_service.settings, "ASSETS_DIR", folder), patch.object(backup_service, "export_data", return_value=DATA):
+            path = backup_service.write_backup()
+            self.assertEqual([p.name for p in Path(folder).iterdir()], [path.name])
+            self.assertEqual(backup_service.read_zip(path)[0]["Profile"], DATA["Profile"])
 
     def test_counts(self):
         self.assertEqual(backup_service.counts(DATA), {"profiles": 1, "planets": 1, "moons": 1, "records": 1, "terms": 0})

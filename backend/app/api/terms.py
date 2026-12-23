@@ -31,6 +31,9 @@ class TermUpdate(BaseModel):
     def at_least_one(self):
         if not self.model_fields_set:
             raise ValueError("At least one field must be updated")
+        # An explicit null would remove the property, and a card needs both.
+        if any(name in self.model_fields_set and getattr(self, name) is None for name in ("term", "definition")):
+            raise ValueError("term and definition cannot be null")
         return self
 
 
@@ -67,6 +70,9 @@ def update_term(term_id: str, payload: TermUpdate, x_profile_id: str = ProfileHe
 def delete_term(term_id: str, x_profile_id: str = ProfileHeader) -> dict:
     if not practice_service.delete_term(x_profile_id, term_id):
         raise HTTPException(status_code=404, detail="용어를 찾을 수 없습니다.")
+    # A concept only this card was about goes with it, as for notes.
+    from app.services.concept_service import remove_orphans
+    remove_orphans(x_profile_id)
     return {"status": "success"}
 
 

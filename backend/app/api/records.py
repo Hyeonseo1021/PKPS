@@ -15,7 +15,7 @@ def get_records(x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, m
 def create_record(record: KnowledgeRecordCreate, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
     created = neo4j_service.create_record(x_profile_id, record)
     if not created:
-        raise HTTPException(status_code=500, detail="Failed to create record")
+        raise HTTPException(status_code=404, detail="기록을 넣을 위성을 찾을 수 없습니다.")
     return created
 
 @router.put("/{record_id}", response_model=KnowledgeRecord)

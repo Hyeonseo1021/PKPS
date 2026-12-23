@@ -97,7 +97,7 @@ function Case({ ctx, earnedAt, onClose }: { ctx: BadgeContext; earnedAt: Record<
                     <p className={s.earned ? 'text-white' : 'text-white/55'}>{s.badge.name}</p>
                     <p className="text-xs leading-5 text-white/50">{s.badge.desc}</p>
                     {s.earned
-                      ? earnedAt[s.badge.id] && <p className="text-xs text-white/35">{earnedAt[s.badge.id].slice(0, 10)}</p>
+                      ? earnedAt[s.badge.id] && <p className="text-xs text-white/35">{localDate(earnedAt[s.badge.id])}</p>
                       : (
                         <div className="mt-1.5 flex items-center gap-2">
                           <span className="h-1 flex-1 rounded-full bg-white/[0.08]"><span className="block h-full rounded-full" style={{ width: `${s.progress * 100}%`, background: GROUP_HUE[group] }} /></span>
@@ -117,6 +117,13 @@ function Case({ ctx, earnedAt, onClose }: { ctx: BadgeContext; earnedAt: Record<
 }
 
 /** Watches for new medals (a short notice in the corner) and shows the case when asked. */
+/** The day a badge was earned, as this computer's date (the stored time is UTC, a day behind before 9 a.m. in Korea). */
+const localDate = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export const BadgeLayer = () => {
   const profileId = useAppStore(s => s.profileId);
   const open = useAppStore(s => s.badgeCaseOpen);

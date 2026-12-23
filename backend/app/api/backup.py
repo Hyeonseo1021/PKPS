@@ -2,6 +2,7 @@
 import io
 from datetime import datetime
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
@@ -31,14 +32,16 @@ async def import_backup(file: UploadFile = File(...)):
         await file.close()
     if len(content) > settings.MAX_BACKUP_BYTES:
         raise HTTPException(status_code=413, detail=f"백업 파일은 {settings.MAX_BACKUP_BYTES // (1024 * 1024)}MB 이하여야 합니다.")
-    try:
+    def work():
         data, assets = backup_service.read_zip(io.BytesIO(content))
+        # Keep what is here now, in case the restore was a mistake.
+        safety = backup_service.write_backup(prefix="before-restore")
+        return {"restored": backup_service.restore(data, assets), "safetyBackup": safety.name}
+
+    try:
+        return await run_in_threadpool(work)
     except BackupError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    # Keep what is here now, in case the restore was a mistake.
-    safety = backup_service.write_backup(prefix="before-restore")
-    restored = backup_service.restore(data, assets)
-    return {"restored": restored, "safetyBackup": safety.name}
 
 
 @router.get("/status")

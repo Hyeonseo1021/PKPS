@@ -9,7 +9,7 @@ AUDIENCES = {
     "beginner": "이 분야를 처음 접하는 사람들",
     "interviewer": "면접관",
 }
-MATERIAL_CHARS = 12_000
+MATERIAL_CHARS = 3_500  # material and transcript each: together they must fit the local model's context
 
 
 def _speak_rule(language: str) -> str:
@@ -97,7 +97,7 @@ def evaluate_talk(topic: str, material: str, transcript: str, qa: list[dict], mi
     if language != DEFAULT_LANGUAGE:
         name = language_name(language)
         corrections = (f', "corrections": [어색하거나 틀린 {name} 표현 최대 3개를 "원래 표현 → 자연스러운 표현" 형식으로]')
-    qa_text = "\n".join(f"질문: {t['question']}\n답: {t['answer']}" for t in qa) or "(질의응답 없음)"
+    qa_text = "\n".join(f"질문: {t['question'][:300]}\n답: {t['answer'][:500]}" for t in qa) or "(질의응답 없음)"
     messages = [
         {"role": "system", "content": (
             "너는 발표를 평가하는 코치이다. 피드백은 한국어로, 구체적으로 써라." + _speak_rule(language) + " 반드시 JSON 객체 하나로만 답하라: "

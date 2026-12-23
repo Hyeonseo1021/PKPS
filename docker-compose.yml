@@ -1,8 +1,12 @@
+# Fixed project name: the data volume (pkps_neo4j_data) stays the same if this folder is renamed or copied.
+name: pkps
+
 services:
   neo4j:
     # Pinned so an image update can't open the data with a newer, incompatible Neo4j.
-    # start-dev.ps1 writes the running version into .env the first time (NEO4J_VERSION).
-    image: neo4j:${NEO4J_VERSION:-latest}
+    # start-dev.ps1 writes the running version into .env the first time (NEO4J_VERSION); without it,
+    # the version the data was last opened with, never "latest".
+    image: neo4j:${NEO4J_VERSION:-2026.07.1}
     container_name: cosmos_neo4j
     ports:
       - "127.0.0.1:7474:7474" # HTTP

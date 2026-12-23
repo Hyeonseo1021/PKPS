@@ -24,7 +24,9 @@ export const ConceptPage = () => {
   const load = useCallback(async (id: string) => {
     try {
       const res = await fetch(`${API_BASE}/concepts/${encodeURIComponent(id)}`, { headers: profileHeaders(profileId) });
-      setDetail(await readApiResponse<ConceptDetail>(res, '개념을 불러오지 못했습니다.'));
+      const loaded = await readApiResponse<ConceptDetail>(res, '개념을 불러오지 못했습니다.');
+      if (useAppStore.getState().openConceptId !== id) return;  // another concept was opened meanwhile
+      setDetail(loaded);
       setError('');
     } catch (cause) {
       setError(requestErrorMessage(cause, '개념을 불러오지 못했습니다.'));

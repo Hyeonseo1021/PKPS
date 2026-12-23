@@ -5,6 +5,15 @@
 param([switch]$Force)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+# This runs hidden, so a failure would leave no trace: note it in logs\reminder.log.
+trap {
+    try {
+        $logDir = Join-Path $root 'logs'
+        New-Item -ItemType Directory -Force $logDir | Out-Null
+        Add-Content -Path (Join-Path $logDir 'reminder.log') -Value "$(Get-Date -Format s) $_" -Encoding UTF8
+    } catch { }
+    exit 1
+}
 $file = Join-Path $root 'backend\data\review-due.json'
 $today = (Get-Date).ToString('yyyy-MM-dd')
 $yesterday = (Get-Date).AddDays(-1)

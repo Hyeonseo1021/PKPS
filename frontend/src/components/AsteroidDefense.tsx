@@ -334,6 +334,7 @@ export const AsteroidDefense = () => {
           <input
             key={missFlash}
             ref={inputRef}
+            autoFocus
             value={typed}
             onChange={e => setTyped(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); fire(); } }}

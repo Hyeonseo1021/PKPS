@@ -46,8 +46,8 @@ def pdf_text(content: bytes) -> str:
             total += len(text)
             if total >= settings.MAX_AI_INPUT_CHARS:
                 break
-    except (pypdf.errors.PdfReadError, ValueError) as exc:
-        raise SourceError("PDF 파일을 읽을 수 없습니다.") from exc
+    except Exception as exc:  # pypdf raises many kinds for encrypted or damaged files
+        raise SourceError("PDF 파일을 읽을 수 없습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다.") from exc
     return "\n\n".join(parts)
 
 
@@ -142,15 +142,22 @@ def html_text(page: str) -> tuple[str, str]:
 
 def _check_public(url: str):
     """Only http(s) to public addresses: the backend must not be steered at this computer or the LAN."""
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+        port = parsed.port  # raises on "host:abc" or "host:99999"
+    except ValueError as exc:
+        raise SourceError("웹 주소가 올바르지 않습니다.") from exc
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise SourceError("http:// 또는 https:// 로 시작하는 웹 주소를 넣어 주세요.")
     try:
-        infos = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
-    except socket.gaierror as exc:
+        infos = socket.getaddrinfo(parsed.hostname, port or (443 if parsed.scheme == "https" else 80))
+    except (socket.gaierror, UnicodeError, OverflowError) as exc:
         raise SourceError("웹 주소를 찾을 수 없습니다. 주소와 인터넷 연결을 확인해 주세요.") from exc
     for info in infos:
-        address = ipaddress.ip_address(info[4][0])
+        try:
+            address = ipaddress.ip_address(info[4][0].split("%")[0])  # a link-local address carries "%scope"
+        except ValueError as exc:
+            raise SourceError("이 컴퓨터나 내부망 주소는 가져올 수 없습니다.") from exc
         if not address.is_global:
             raise SourceError("이 컴퓨터나 내부망 주소는 가져올 수 없습니다.")
 
@@ -176,10 +183,13 @@ def fetch_url(url: str) -> tuple[str, str]:
         if response.status_code >= 400:
             raise SourceError(f"웹 페이지가 열리지 않습니다 (HTTP {response.status_code}).")
         body = b""
-        for chunk in response.iter_content(64 * 1024):
-            body += chunk
-            if len(body) > MAX_PAGE_BYTES:
-                raise SourceError("웹 페이지가 너무 큽니다 (3MB 넘음).")
+        try:
+            for chunk in response.iter_content(64 * 1024):
+                body += chunk
+                if len(body) > MAX_PAGE_BYTES:
+                    raise SourceError("웹 페이지가 너무 큽니다 (3MB 넘음).")
+        except requests.RequestException as exc:  # the connection dropped part-way
+            raise SourceError("웹 페이지를 끝까지 받지 못했습니다. 다시 시도해 주세요.") from exc
         kind = (response.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if kind == "application/pdf" or body[:5] == b"%PDF-":
             return urlparse(current).path.rsplit("/", 1)[-1] or current, pdf_text(body)

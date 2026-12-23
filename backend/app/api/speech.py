@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.languages import LANGUAGE_PATTERN
@@ -24,7 +25,8 @@ async def transcribe_audio(
     if not content:
         raise HTTPException(status_code=400, detail="녹음된 소리가 없습니다. 다시 녹음해 주세요.")
 
-    result = speech_service.transcribe(content, language)
+    # Transcribing (and the first model download) is slow: in a worker thread, so other requests are not held up.
+    result = await run_in_threadpool(speech_service.transcribe, content, language)
     if not result["text"]:
         raise HTTPException(status_code=422, detail="말소리를 알아듣지 못했습니다. 마이크 가까이에서 다시 말해 주세요.")
     return result

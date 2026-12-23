@@ -1,3 +1,5 @@
+import subprocess
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -17,7 +19,7 @@ def _run(action):
         return action()
     except ReminderError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except (OSError, TimeoutError) as exc:
+    except (OSError, TimeoutError, subprocess.SubprocessError) as exc:
         raise HTTPException(status_code=500, detail="Windows 예약 작업을 다루지 못했습니다.") from exc
 
 
