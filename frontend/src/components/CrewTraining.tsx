@@ -43,6 +43,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
   const [points, setPoints] = useState(() => readPoints(profileId));
   const [earned, setEarned] = useState(0);
   const [round, setRound] = useState(0);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [recordId, setRecordId] = useState(scope.recordId);
   const started = useRef(0);
 
@@ -87,11 +88,12 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
       window.dispatchEvent(new Event('pkps:progress'));
       // The note's review schedule and weak spots, and today's study history.
       const headers = profileHeaders(profileId, true);
-      await Promise.allSettled([
+      const saves = await Promise.allSettled([
         fetch(`${API_BASE}/practice/outcomes`, { method: 'POST', headers, body: JSON.stringify({ outcomes: [{ kind: 'record', id: graded.recordId, correct: graded.passed }] }) }),
         fetch(`${API_BASE}/practice/record-result`, { method: 'POST', headers, body: JSON.stringify({ recordId: graded.recordId, score: reviewScore(graded) }) }),
         fetch(`${API_BASE}/practice/session`, { method: 'POST', headers, body: JSON.stringify({ total: graded.errors, correct: graded.caught, seconds: Math.min(86_400, Math.round((Date.now() - started.current) / 1000)) }) }),
       ]);
+      setSaveFailed(saves.some(r => r.status === 'rejected' || !r.value.ok));
       void fetchRecords(); void fetchStudyStats();
     } catch (cause) {
       setError(requestErrorMessage(cause, '교정 결과를 확인하지 못했어요.'));
@@ -210,7 +212,9 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                   오작동 {result.errors}개 중 {result.caught}개를 잡았어요{result.falseAlarms ? ` · 맞는 문장 ${result.falseAlarms}개를 오작동이라고 함` : ''} · +{earned}점
                 </p>
                 {rank.index > before.index && <p className="mt-2 text-hologram-cyan">{CREW_NAME}가 {rank.name} 버전으로 업데이트됐어요!</p>}
-                <p className="mt-2 text-sm text-white/50">결과는 이 기록의 복습 일정과 약점, 오늘의 학습 기록에 반영됐어요.</p>
+                {saveFailed
+                  ? <p className="mt-2 text-sm text-rose-200">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>
+                  : <p className="mt-2 text-sm text-white/50">결과는 이 기록의 복습 일정과 약점, 오늘의 학습 기록에 반영됐어요.</p>}
                 {error && <p className="mt-2 text-sm text-rose-200">{error}</p>}
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                   <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">닫기</button>

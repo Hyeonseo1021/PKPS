@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { MAX_PICK } from '../utils/noteTables';
+import { useArmed } from '../utils/useArmed';
 
 type Box = { top: number; left: number; width: number };
 
@@ -76,6 +77,7 @@ export const NoteTableTools = ({ editorRef, disabled }: { editorRef: RefObject<H
   const layer = useRef<HTMLDivElement>(null);
   const cellRef = useRef<HTMLTableCellElement | null>(null);
   const [box, setBox] = useState<Box | null>(null);
+  const { armed, press } = useArmed();
 
   // The table being edited gets room above it (CSS: table[data-editing]) for the tool bar, so the
   // bar never covers its first row or the line above. The mark is not saved (sanitizeHtml drops it).
@@ -225,7 +227,7 @@ export const NoteTableTools = ({ editorRef, disabled }: { editorRef: RefObject<H
           <button className={button} title="오른쪽에 열 추가" onClick={() => addColumn(true)}>오른쪽</button>
           <button className={button} title="이 열 지우기" onClick={removeColumn}>빼기</button>
           <span className="mx-1 h-4 w-px bg-white/15" />
-          <button className={`${button} hover:text-rose-200`} title="표 전체 지우기" onClick={removeTable}>표 지우기</button>
+          <button className={`${button} hover:text-rose-200`} title="표 전체 지우기" onClick={() => press('table', removeTable)}>{armed ? '한 번 더 누르면 지워요' : '표 지우기'}</button>
         </div>
       )}
     </div>

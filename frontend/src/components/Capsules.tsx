@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useArmed } from '../utils/useArmed';
 import { createPortal } from 'react-dom';
 import { useAppStore } from '../store/appStore';
 import { API_BASE, profileHeaders } from '../utils/api';
@@ -212,13 +213,21 @@ function Vault({ onClose }: { onClose: () => void }) {
   const fetchCapsules = useAppStore(s => s.fetchCapsules);
   const profileId = useAppStore(s => s.profileId);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState('');
+  const { armed, press } = useArmed();
   const [now] = useState(() => Date.now());
   useEffect(() => { void fetchCapsules(); }, [fetchCapsules]);
   const { arrived, waiting, opened } = groupCapsules(capsules);
   const current = capsules.find(c => c.id === openId);
 
   const remove = async (id: string) => {
-    await fetch(`${API_BASE}/capsules/${id}`, { method: 'DELETE', headers: profileHeaders(profileId) }).catch(() => undefined);
+    setRemoveError('');
+    try {
+      const res = await fetch(`${API_BASE}/capsules/${id}`, { method: 'DELETE', headers: profileHeaders(profileId) });
+      if (!res.ok) throw new Error();
+    } catch {
+      setRemoveError('캡슐을 버리지 못했어요. 백엔드 연결을 확인해 주세요.');
+    }
     void fetchCapsules();
   };
 
@@ -254,13 +263,14 @@ function Vault({ onClose }: { onClose: () => void }) {
             {waiting.length > 0 && (
               <section className="mt-6">
                 <h3 className="text-sm text-white/55">기다리는 캡슐 {waiting.length}개</h3>
+                {removeError && <p className="mt-1 text-sm text-rose-200">{removeError}</p>}
                 <ul className="mt-2 space-y-2">
                   {waiting.map(c => (
                     <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.08] p-4">
                       <Pod />
                       <span className="min-w-0 flex-1"><span className="block truncate text-white/85">{c.question}</span><span className="text-sm text-white/50">{c.recordTitle}</span></span>
                       <span className="shrink-0 text-sm text-white/60">{arrivalText(c.opensAt, now)}</span>
-                      <button onClick={() => void remove(c.id)} className="shrink-0 rounded-lg px-2 py-1 text-xs text-white/40 hover:text-rose-200">버리기</button>
+                      <button onClick={() => press(c.id, () => void remove(c.id))} className={`shrink-0 rounded-lg px-2 py-1 text-xs hover:text-rose-200 ${armed === c.id ? 'text-rose-200' : 'text-white/40'}`}>{armed === c.id ? '한 번 더 누르면 버려요' : '버리기'}</button>
                     </li>
                   ))}
                 </ul>

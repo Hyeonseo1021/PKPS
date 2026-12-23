@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useAppStore, type Term } from '../store/appStore';
 import { requestErrorMessage } from '../utils/apiError';
+import { useArmed } from '../utils/useArmed';
 import { isTermDue } from '../utils/practice';
 
 /** A planet's glossary: add, search, edit and delete terms. */
@@ -91,6 +92,7 @@ const TermForm = ({ initial, onSave, onCancel, onDelete }: {
   onDelete?: () => void;
 }) => {
   const [term, setTerm] = useState(initial?.term ?? '');
+  const { armed, press } = useArmed();
   const [definition, setDefinition] = useState(initial?.definition ?? '');
   const [example, setExample] = useState(initial?.example ?? '');
   const field = 'w-full rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2 text-sm text-white outline-none placeholder:text-white/45 focus:border-white/25';
@@ -100,7 +102,7 @@ const TermForm = ({ initial, onSave, onCancel, onDelete }: {
       <textarea value={definition} onChange={e => setDefinition(e.target.value)} placeholder="뜻" rows={2} className={`${field} resize-none`} />
       <input value={example} onChange={e => setExample(e.target.value)} placeholder="예시나 예문 (선택)" className={field} />
       <div className="flex items-center justify-between">
-        {onDelete ? <button onClick={onDelete} className="text-sm text-white/60 hover:text-danger">삭제</button> : <span />}
+        {onDelete ? <button onClick={() => press('term', onDelete)} className={`text-sm hover:text-danger ${armed ? 'text-danger' : 'text-white/60'}`}>{armed ? '한 번 더 누르면 지워요' : '삭제'}</button> : <span />}
         <div className="flex gap-2">
           <button onClick={onCancel} className="rounded-lg px-3 py-1.5 text-sm text-white/72 hover:text-white">취소</button>
           <button onClick={() => onSave({ term: term.trim(), definition: definition.trim(), example: example.trim() })} disabled={!term.trim() || !definition.trim()} className="rounded-lg bg-hologram-cyan px-4 py-1.5 text-sm font-medium text-black disabled:opacity-30">저장</button>

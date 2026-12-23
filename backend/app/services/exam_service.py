@@ -8,6 +8,9 @@ from app.db.neo4j_client import neo4j_client
 from app.services.srs import exam_plan, local_today
 
 PLANET = "(:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planetId})"
+# Moving a review remembers where it was (kept when the exam date is only changed), so clearing the exam can put it back.
+MOVE = ("SET {x}.preExamReview = CASE WHEN {x}.examReview IS NOT NULL AND {x}.examReview = {x}.nextReviewDate "
+        "THEN {x}.preExamReview ELSE {x}.nextReviewDate END, {x}.examReview = row.date, {x}.nextReviewDate = row.date")
 
 
 def _items(session, profile_id: str, planet_id: str) -> list[dict]:
@@ -37,6 +40,12 @@ def set_exam(profile_id: str, planet_id: str, exam_date: str | None, exam_name: 
         if not found:
             return None
         if not exam_date:
+            # Reviews the exam pulled forward go back to their own day, unless they were done since.
+            for match in (f"MATCH {PLANET}-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(x:KnowledgeRecord)", f"MATCH {PLANET}-[:HAS_TERM]->(x:Term)"):
+                session.run(match + " WHERE x.examReview IS NOT NULL "
+                            "SET x.nextReviewDate = CASE WHEN x.nextReviewDate = x.examReview AND x.preExamReview > $today "
+                            "THEN x.preExamReview ELSE x.nextReviewDate END REMOVE x.examReview, x.preExamReview",
+                            profileId=profile_id, planetId=planet_id, today=today).consume()
             return {"moved": 0}
         items = _items(session, profile_id, planet_id)
         plan = exam_plan(items, exam_date, today)
@@ -45,8 +54,8 @@ def set_exam(profile_id: str, planet_id: str, exam_date: str | None, exam_name: 
         terms = [{"id": i, "date": d} for i, d in plan.items() if kinds[i] == "term"]
         if records:
             session.run(f"UNWIND $rows AS row MATCH {PLANET}-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(r:KnowledgeRecord {{id: row.id}}) "
-                        "SET r.nextReviewDate = row.date", profileId=profile_id, planetId=planet_id, rows=records)
+                        + MOVE.format(x="r"), profileId=profile_id, planetId=planet_id, rows=records).consume()
         if terms:
             session.run(f"UNWIND $rows AS row MATCH {PLANET}-[:HAS_TERM]->(t:Term {{id: row.id}}) "
-                        "SET t.nextReviewDate = row.date", profileId=profile_id, planetId=planet_id, rows=terms)
+                        + MOVE.format(x="t"), profileId=profile_id, planetId=planet_id, rows=terms).consume()
         return {"moved": len(plan)}

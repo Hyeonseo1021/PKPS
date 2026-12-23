@@ -29,6 +29,7 @@ function Game({ scope, onClose }: { scope: { moonId: string; recordId?: string }
   const [radio, setRadio] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const [round, setRound] = useState(0);
+  const [saveFailed, setSaveFailed] = useState(false);
   const started = useRef(0);
   const saved = useRef(false);
   const done = mission !== null && mission.steps.length > 0 && docked === mission.steps.length;
@@ -74,7 +75,10 @@ function Game({ scope, onClose }: { scope: { moonId: string; recordId?: string }
       fetch(`${API_BASE}/practice/outcomes`, { method: 'POST', headers, body: JSON.stringify({ outcomes: [{ kind: 'record', id: mission.recordId, correct: dockingPassed(errors) }] }) }),
       fetch(`${API_BASE}/practice/record-result`, { method: 'POST', headers, body: JSON.stringify({ recordId: mission.recordId, score: dockingScore(errors) }) }),
       fetch(`${API_BASE}/practice/session`, { method: 'POST', headers, body: JSON.stringify({ total: n, correct: Math.max(0, n - errors), seconds: Math.min(86_400, Math.round((Date.now() - started.current) / 1000)) }) }),
-    ]).then(() => { void fetchRecords(); void fetchStudyStats(); });
+    ]).then(results => {
+      setSaveFailed(results.some(r => r.status === 'rejected' || !r.value.ok));
+      void fetchRecords(); void fetchStudyStats();
+    });
     if (dockingPassed(errors) && profileId) countForBadges(dockingsKey(profileId));
   }, [done, mission, errors, profileId, fetchRecords, fetchStudyStats]);
 
@@ -157,6 +161,7 @@ function Game({ scope, onClose }: { scope: { moonId: string; recordId?: string }
                 <p className="text-2xl">{errors === 0 ? '완벽한 도킹!' : dockingPassed(errors) ? '도킹 성공' : '도킹은 했지만 흔들렸어요'}</p>
                 <p className="mt-2 text-white/70">{steps.length}단계 · 실패 {errors}번 · {timeText(elapsed)}</p>
                 <p className="mt-3 text-sm text-white/50">{dockingPassed(errors) ? '이 기록의 복습 일정에 좋은 결과로 반영했어요.' : '순서가 헷갈린 기록이라 약점 목록에 올렸어요.'}</p>
+                {saveFailed && <p className="mt-1 text-sm text-rose-200">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>}
                 <div className="mt-6 flex flex-wrap gap-3">
                   <button onClick={() => { setMission(null); setRound(r => r + 1); }} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]">다시 도킹</button>
                   <button onClick={onClose} className="rounded-xl bg-hologram-cyan/20 px-5 py-2.5 hover:bg-hologram-cyan/30">닫기</button>

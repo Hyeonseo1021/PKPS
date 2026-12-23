@@ -178,6 +178,13 @@ class Neo4jService:
     def delete_moon(self, profile_id: str, planet_id: str, moon_id: str):
         query = """
         MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet {id: $planet_id})-[:HAS_MOON]->(m:Moon {id: $id})
+        WITH p, m, [(m)-[:HAS_RECORD]->(r) | r.id] AS notes
+        OPTIONAL MATCH (p)-[:HAS_TERM]->(t:Term) WHERE t.moonId = m.id OR t.sourceRecordId IN notes
+        WITH m, notes, collect(t) AS cards
+        // Glossary cards filed under the topic stay in the subject, no longer pointing at what is gone.
+        FOREACH (card IN cards | SET card.moonId = CASE WHEN card.moonId = m.id THEN null ELSE card.moonId END,
+                                     card.sourceRecordId = CASE WHEN card.sourceRecordId IN notes THEN null ELSE card.sourceRecordId END)
+        WITH m
         OPTIONAL MATCH (m)-[:HAS_RECORD|HAS_QUESTION|HAS_ENCOUNTER_LOG|HAS_SUPPLY*1..2]->(n)
         WITH m, collect(DISTINCT n) AS children
         FOREACH (child IN children | DETACH DELETE child)
@@ -278,14 +285,17 @@ class Neo4jService:
         set_clauses = ", ".join([f"r.{k} = ${k}" for k in update_data.keys()])
         query = f"""
         MATCH (:Profile {{id: $profileId}})-[:OWNS]->(:Planet)-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(r:KnowledgeRecord {{id: $id}})
+        WITH r, r {{.title, .summary, .content}} AS before
         SET {set_clauses}, r.updatedAt = toString(datetime())
-        RETURN r
+        RETURN r, before
         """
         with neo4j_client.get_session() as session:
             result = session.run(query, profileId=profile_id, id=record_id, **update_data)
             r = result.single()
-            if r and {"title", "summary", "content"} & update_data.keys():
-                session.run("MATCH (:KnowledgeRecord {id: $id})-[:HAS_QUESTION]->(q:Question) DETACH DELETE q", id=record_id)
+            # The saved quiz is about the old text: dropped only when the text really changed
+            # (the editor sends every field on each save, and making a quiz again takes the model a while).
+            if r and any(key in update_data and update_data[key] != r["before"].get(key) for key in ("title", "summary", "content")):
+                session.run("MATCH (:KnowledgeRecord {id: $id})-[:HAS_QUESTION]->(q:Question) DETACH DELETE q", id=record_id).consume()
             return dict(r["r"]) if r else None
 
     def delete_record(self, profile_id: str, record_id: str):
@@ -298,7 +308,13 @@ class Neo4jService:
         RETURN count(r) AS deleted
         """
         with neo4j_client.get_session() as session:
-            return session.run(query, profileId=profile_id, id=record_id).single()["deleted"] > 0
+            deleted = session.run(query, profileId=profile_id, id=record_id).single()["deleted"] > 0
+            if deleted:
+                # Glossary cards made from the note stay, without pointing at a note that is gone; so does nothing of its search data.
+                session.run("MATCH (:Profile {id: $profileId})-[:OWNS]->(:Planet)-[:HAS_TERM]->(t:Term {sourceRecordId: $id}) REMOVE t.sourceRecordId",
+                            profileId=profile_id, id=record_id).consume()
+                session.run("MATCH (e:RecordEmbedding {recordId: $id}) DETACH DELETE e", id=record_id).consume()
+            return deleted
 
     def exam_date_of_record(self, record_id: str) -> str | None:
         query = "MATCH (p:Planet)-[:HAS_MOON]->(:Moon)-[:HAS_RECORD]->(:KnowledgeRecord {id: $id}) RETURN p.examDate AS examDate"

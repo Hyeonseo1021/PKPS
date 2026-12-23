@@ -71,9 +71,13 @@ class ServiceTests(unittest.TestCase):
 
     def test_clearing_and_missing_planet(self):
         client, session = self.session_with()
+        session.run.side_effect = None  # clearing reads nothing back
+        session.run.return_value.single.return_value = {"id": "p"}
         with patch.object(exam_service, "neo4j_client", client):
             self.assertEqual(exam_service.set_exam("pr", "p", None, "x", today="2026-12-15"), {"moved": 0})
         self.assertIsNone(session.run.call_args_list[0].kwargs["examName"])
+        # Reviews the exam had pulled forward are put back, for notes and for glossary cards.
+        self.assertEqual(sum("preExamReview" in call.args[0] for call in session.run.call_args_list), 2)
         client, _ = self.session_with(found=False)
         with patch.object(exam_service, "neo4j_client", client):
             self.assertIsNone(exam_service.set_exam("pr", "p", "2026-12-20", None))

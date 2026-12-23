@@ -7,8 +7,9 @@ import unittest
 import uuid
 
 from app.db.neo4j_client import DatabaseUnavailable, neo4j_client
-from app.models.schemas import KnowledgeRecordCreate, MoonCreate, PlanetCreate
+from app.models.schemas import KnowledgeRecordCreate, KnowledgeRecordUpdate, MoonCreate, PlanetCreate
 from app.services import concept_service as cs
+from app.services import exam_service
 from app.services import exploration_service as ex
 from app.services import expression_service
 from app.services.neo4j_service import neo4j_service
@@ -160,6 +161,48 @@ class LiveDeleteTests(unittest.TestCase):
                                 "RETURN labels(n)[0] AS label, count(DISTINCT n) AS c", p=self.profile)
             counts.update({row["label"]: row["c"] for row in reach})
         return counts
+
+    def test_what_hung_on_a_deleted_note_or_topic_is_let_go_and_a_cleared_exam_puts_reviews_back(self):
+        planet = neo4j_service.create_planet(self.profile, PlanetCreate(name="흔적 시험", difficulty=3, orbitRadius=10, orbitSpeed=0.1, initialAngle=0.0, color="#7fb2ff"))["id"]
+        moons = [neo4j_service.create_moon(self.profile, planet, MoonCreate(name=f"주제 {i}", difficulty=2, orbitRadius=1.5, orbitSpeed=0.1, initialAngle=0.0, color="#7fb2ff"))["id"] for i in range(2)]
+        notes = [neo4j_service.create_record(self.profile, KnowledgeRecordCreate(moonId=moon, title="기록", summary="", content="<p>x</p>", tags=[], understandingLevel=40))["id"] for moon in moons]
+
+        def run(query, **params):
+            with neo4j_client.get_session() as session:
+                return session.run(query, **params).data()
+
+        run("MATCH (pl:Planet {id: $planet}) UNWIND range(0, 1) AS i "
+            "CREATE (pl)-[:HAS_TERM]->(:Term {id: $planet + '-t' + toString(i), term: 't', definition: 'd', moonId: $moons[i], sourceRecordId: $notes[i], nextReviewDate: '2099-03-01'})",
+            planet=planet, moons=moons, notes=notes)
+        run("MATCH (r:KnowledgeRecord) WHERE r.id IN $notes SET r.nextReviewDate = '2099-02-01' "
+            "CREATE (r)-[:HAS_QUESTION]->(:Question {id: r.id + '-q'})", notes=notes)
+        cards = lambda: {row["id"][-1]: (row["moonId"], row["source"]) for row in run(
+            "MATCH (:Planet {id: $planet})-[:HAS_TERM]->(t) RETURN t.id AS id, t.moonId AS moonId, t.sourceRecordId AS source", planet=planet)}
+        questions = lambda: run("MATCH (r:KnowledgeRecord {id: $id})-[:HAS_QUESTION]->(q) RETURN count(q) AS c", id=notes[0])[0]["c"]
+
+        # Saving the same text again keeps the quiz; changed text drops it.
+        neo4j_service.update_record(self.profile, notes[0], KnowledgeRecordUpdate(title="기록", summary="", content="<p>x</p>", understandingLevel=60))
+        self.assertEqual(questions(), 1)
+        neo4j_service.update_record(self.profile, notes[0], KnowledgeRecordUpdate(content="<p>y</p>"))
+        self.assertEqual(questions(), 0)
+
+        # An exam pulls reviews forward; clearing it puts them back, except one done meanwhile.
+        dates = lambda: {row["id"]: row["d"] for row in run(
+            "MATCH (:Planet {id: $planet})-[:HAS_MOON|HAS_RECORD|HAS_TERM*1..2]->(x) WHERE x:KnowledgeRecord OR x:Term RETURN x.id AS id, x.nextReviewDate AS d", planet=planet)}
+        self.assertEqual(exam_service.set_exam(self.profile, planet, "2099-01-10", "기말", today="2099-01-01")["moved"], 4)
+        self.assertTrue(all(d < "2099-01-10" for d in dates().values()))
+        exam_service.set_exam(self.profile, planet, "2099-01-20", "기말", today="2099-01-01")  # only the date changes
+        run("MATCH (r:KnowledgeRecord {id: $id}) SET r.nextReviewDate = '2099-01-05x'", id=notes[1])  # reviewed since
+        exam_service.set_exam(self.profile, planet, None, None, today="2099-01-01")
+        after = dates()
+        self.assertEqual(after[notes[0]], "2099-02-01")
+        self.assertEqual(after[notes[1]], "2099-01-05x")
+        self.assertEqual(after[planet + "-t0"], "2099-03-01")
+
+        self.assertTrue(neo4j_service.delete_record(self.profile, notes[0]))
+        self.assertEqual(cards(), {"0": (moons[0], None), "1": (moons[1], notes[1])})
+        self.assertTrue(neo4j_service.delete_moon(self.profile, planet, moons[1]))
+        self.assertEqual(cards(), {"0": (moons[0], None), "1": (None, None)})
 
     def test_deleting_a_subject_takes_its_topics_notes_cards_and_progress(self):
         planet = self.fill()
