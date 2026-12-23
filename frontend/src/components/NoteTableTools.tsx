@@ -111,78 +111,110 @@ export const NoteTableTools = ({ editorRef, disabled }: { editorRef: RefObject<H
     window.requestAnimationFrame(() => place(cellOf(caretTo, editorRef.current)));
   }, [editorRef, place]);
 
+  /** Changes the table the caret is in through the editor, so Ctrl+Z puts the old table back:
+   *  a copy is changed, then swapped in for the table with insertHTML. `change` gets the copy and
+   *  the copy of the caret's cell and returns the cell the caret should go to. */
+  const apply = useCallback((change: (table: HTMLTableElement, cell: HTMLTableCellElement) => HTMLTableCellElement | null, from?: HTMLTableCellElement) => {
+    const editor = editorRef.current;
+    const cell = from ?? cellRef.current;
+    const table = cell?.closest('table');
+    if (!editor || !cell || !table) return;
+    const rows = Array.from(table.rows);
+    const at = [rows.indexOf(cell.parentElement as HTMLTableRowElement), Array.from((cell.parentElement as HTMLTableRowElement).cells).indexOf(cell)];
+    const tableIndex = Array.from(editor.querySelectorAll('table')).indexOf(table);
+    const copy = table.cloneNode(true) as HTMLTableElement;
+    copy.removeAttribute('data-editing');
+    const target = change(copy, copy.rows[at[0]].cells[at[1]]);
+    const targetRow = target ? Array.from(copy.rows).indexOf(target.parentElement as HTMLTableRowElement) : 0;
+    const targetCol = target ? Array.from((target.parentElement as HTMLTableRowElement).cells).indexOf(target) : 0;
+    const range = document.createRange();
+    range.selectNode(table);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    document.execCommand('insertHTML', false, copy.outerHTML);
+    const fresh = editor.querySelectorAll('table')[tableIndex] ?? null;
+    changed(fresh?.rows[targetRow]?.cells[Math.max(0, targetCol)] ?? fresh?.querySelector('th, td') ?? null);
+  }, [changed, editorRef]);
+
   const removeTable = useCallback(() => {
     const table = cellRef.current?.closest('table');
     if (!table) return;
-    const after = table.nextElementSibling ?? table.previousElementSibling;
-    table.remove();
+    // Through the editor too, so Ctrl+Z brings it back.
+    const range = document.createRange();
+    range.selectNode(table);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    document.execCommand('delete');
     cellRef.current = null;
     setBox(null);
-    if (after) changed(after); else editorRef.current?.dispatchEvent(new Event('input', { bubbles: true }));
-  }, [changed, editorRef]);
+    editorRef.current?.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [editorRef]);
 
-  const addRow = useCallback((below: boolean, from?: HTMLTableCellElement | null) => {
-    const cell = from ?? cellRef.current;
-    const row = cell?.parentElement as HTMLTableRowElement | null;
-    if (!cell || !row) return null;
-    const table = row.closest('table');
-    const count = Array.from(row.cells).reduce((s, c) => s + (c.colSpan || 1), 0);
-    const fresh = document.createElement('tr');
-    for (let i = 0; i < count; i++) fresh.appendChild(emptyCell('td'));
-    // A new row next to the header row goes into the body.
-    if (row.parentElement?.tagName === 'THEAD') {
-      const body = table?.tBodies[0] ?? table?.appendChild(document.createElement('tbody'));
-      if (!below) return null;
-      body?.insertBefore(fresh, body.firstChild);
-    } else {
-      row.parentElement?.insertBefore(fresh, below ? row.nextSibling : row);
-    }
-    changed(fresh.cells[Math.min(columnOf(cell), fresh.cells.length - 1)]);
-    return fresh;
-  }, [changed]);
+  const addRow = useCallback((below: boolean, from?: HTMLTableCellElement) => {
+    apply((table, cell) => {
+      const row = cell.parentElement as HTMLTableRowElement;
+      const count = Array.from(row.cells).reduce((n, c) => n + (c.colSpan || 1), 0);
+      const fresh = document.createElement('tr');
+      for (let i = 0; i < count; i++) fresh.appendChild(emptyCell('td'));
+      // A new row next to the header row goes into the body.
+      if (row.parentElement?.tagName === 'THEAD') {
+        if (!below) return cell;
+        const body = table.tBodies[0] ?? table.appendChild(document.createElement('tbody'));
+        body.insertBefore(fresh, body.firstChild);
+      } else {
+        row.parentElement?.insertBefore(fresh, below ? row.nextSibling : row);
+      }
+      return fresh.cells[Math.min(columnOf(cell), fresh.cells.length - 1)];
+    }, from);
+  }, [apply]);
 
   const removeRow = useCallback(() => {
-    const cell = cellRef.current;
-    const row = cell?.parentElement as HTMLTableRowElement | null;
-    const table = row?.closest('table');
-    if (!row || !table) return;
+    const table = cellRef.current?.closest('table');
+    if (!table) return;
     if (table.rows.length <= 1) { removeTable(); return; }
-    const next = (row.nextElementSibling ?? row.previousElementSibling ?? table.rows[0]) as HTMLTableRowElement;
-    const col = columnOf(cell!);
-    row.remove();
-    changed(next && next.isConnected ? cellAtColumn(next, col) : table.rows[0]?.cells[0] ?? null);
-  }, [changed, removeTable]);
+    apply((copy, cell) => {
+      const row = cell.parentElement as HTMLTableRowElement;
+      const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLTableRowElement | null;
+      const col = columnOf(cell);
+      row.remove();
+      // An emptied header or body section goes too.
+      for (const section of Array.from(copy.querySelectorAll('thead, tbody'))) if (section.children.length === 0) section.remove();
+      const to = next && copy.contains(next) ? next : copy.rows[0];
+      return to ? cellAtColumn(to, col) : null;
+    });
+  }, [apply, removeTable]);
 
   const addColumn = useCallback((right: boolean) => {
-    const cell = cellRef.current;
-    const table = cell?.closest('table');
-    if (!cell || !table) return;
-    const col = columnOf(cell);
-    let target: Element | null = null;
-    for (const row of Array.from(table.rows)) {
-      const at = cellAtColumn(row, col);
-      const fresh = emptyCell(row.parentElement?.tagName === 'THEAD' ? 'th' : 'td');
-      if (at) row.insertBefore(fresh, right ? at.nextSibling : at); else row.appendChild(fresh);
-      if (row === cell.parentElement) target = fresh;
-    }
-    changed(target);
-  }, [changed]);
+    apply((copy, cell) => {
+      const col = columnOf(cell);
+      let target: HTMLTableCellElement | null = null;
+      for (const row of Array.from(copy.rows)) {
+        const at = cellAtColumn(row, col);
+        const fresh = emptyCell(row.parentElement?.tagName === 'THEAD' ? 'th' : 'td') as HTMLTableCellElement;
+        if (at) row.insertBefore(fresh, right ? at.nextSibling : at); else row.appendChild(fresh);
+        if (row === cell.parentElement) target = fresh;
+      }
+      return target;
+    });
+  }, [apply]);
 
   const removeColumn = useCallback(() => {
-    const cell = cellRef.current;
-    const table = cell?.closest('table');
-    if (!cell || !table) return;
-    const width = Math.max(...Array.from(table.rows).map(r => r.cells.length));
-    if (width <= 1) { removeTable(); return; }
-    const col = columnOf(cell);
-    const ownRow = cell.parentElement as HTMLTableRowElement;
-    for (const row of Array.from(table.rows)) {
-      const at = cellAtColumn(row, col);
-      if (!at) continue;
-      if ((at.colSpan || 1) > 1) at.colSpan -= 1; else at.remove();
-    }
-    changed(cellAtColumn(ownRow, Math.max(0, col - 1)));
-  }, [changed, removeTable]);
+    const table = cellRef.current?.closest('table');
+    if (!table) return;
+    if (Math.max(...Array.from(table.rows).map(r => r.cells.length)) <= 1) { removeTable(); return; }
+    apply((copy, cell) => {
+      const col = columnOf(cell);
+      const ownRow = cell.parentElement as HTMLTableRowElement;
+      for (const row of Array.from(copy.rows)) {
+        const at = cellAtColumn(row, col);
+        if (!at) continue;
+        if ((at.colSpan || 1) > 1) at.colSpan -= 1; else at.remove();
+      }
+      return cellAtColumn(ownRow, Math.max(0, col - 1));
+    });
+  }, [apply, removeTable]);
 
   // Tab / Shift+Tab between cells; Tab in the last cell adds a row.
   useEffect(() => {
@@ -199,7 +231,6 @@ export const NoteTableTools = ({ editorRef, disabled }: { editorRef: RefObject<H
       const next = cells[at + (e.shiftKey ? -1 : 1)];
       if (next) { putCaret(next); return; }
       if (!e.shiftKey) {
-        cellRef.current = cell;
         const lastRow = table.rows[table.rows.length - 1];
         addRow(true, lastRow.cells[0] as HTMLTableCellElement);
       }
