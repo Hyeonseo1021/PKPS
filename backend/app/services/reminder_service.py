@@ -61,16 +61,33 @@ def term_due_date(term: dict) -> str:
     return str(term.get("nextReviewDate") or ALWAYS_DUE)[:10]
 
 
+def _local_date(stamp, tz=None) -> str | None:
+    try:
+        moment = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(tz).date().isoformat()
+
+
 def build_snapshot(profiles: list[dict], records: list[dict], terms: list[dict], days: list[dict],
-                   now: datetime | None = None, tz=None, exams: list[dict] | None = None) -> dict:
+                   now: datetime | None = None, tz=None, exams: list[dict] | None = None,
+                   capsules: list[dict] | None = None) -> dict:
     """Rows carry `profileId`; the result groups due counts by date for each profile.
 
-    `exams` (planet, name, date) still ahead are listed too, soonest first, for the D-day line.
+    `exams` (planet, name, date) still ahead are listed too, soonest first, for the D-day line, and
+    the local day each unopened time capsule arrives (`capsules`, sorted), for the capsule line.
     """
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(tz).date()
     oldest_day = (today - timedelta(days=STUDY_DAYS_KEPT)).isoformat()
-    by_profile = {p["id"]: {"id": p["id"], "name": p.get("name") or "", "due": {}, "studyDays": [], "exams": []} for p in profiles}
+    by_profile = {p["id"]: {"id": p["id"], "name": p.get("name") or "", "due": {}, "studyDays": [], "exams": [], "capsules": []} for p in profiles}
+    for capsule in capsules or []:
+        entry = by_profile.get(capsule.get("profileId"))
+        day = _local_date(capsule.get("opensAt"), tz) if capsule.get("opensAt") else None
+        if entry is not None and day and not capsule.get("openedAt"):
+            entry["capsules"].append(day)
     for exam in exams or []:
         entry = by_profile.get(exam.get("profileId"))
         if entry is not None and exam.get("date") and str(exam["date"])[:10] >= today.isoformat():
@@ -97,6 +114,7 @@ def build_snapshot(profiles: list[dict], records: list[dict], terms: list[dict],
         entry["due"] = sorted(entry["due"].values(), key=lambda slot: slot["date"])
         entry["studyDays"] = sorted(set(entry["studyDays"]))
         entry["exams"].sort(key=lambda exam: exam["date"])
+        entry["capsules"].sort()
         result.append(entry)
     return {"version": 1, "writtenAt": now.isoformat(), "profiles": result}
 
@@ -123,7 +141,9 @@ def collect_snapshot() -> dict:
     days = _rows("MATCH (p:Profile)-[:HAS_DAY]->(d:StudyDay) RETURN p.id AS profileId, d.date AS date, d.items AS items")
     exams = _rows("MATCH (p:Profile)-[:OWNS]->(pl:Planet) WHERE pl.examDate IS NOT NULL "
                   "RETURN p.id AS profileId, pl.name AS planet, pl.examName AS name, pl.examDate AS date")
-    return build_snapshot(neo4j_service.get_profiles(), records, terms, days, exams=exams)
+    capsules = _rows("MATCH (p:Profile)-[:HAS_CAPSULE]->(c:Capsule) WHERE c.openedAt IS NULL "
+                     "RETURN p.id AS profileId, c.opensAt AS opensAt, c.openedAt AS openedAt")
+    return build_snapshot(neo4j_service.get_profiles(), records, terms, days, exams=exams, capsules=capsules)
 
 
 def snapshot_path() -> Path:

@@ -107,3 +107,13 @@ class ExamLineTests(unittest.TestCase):
             {"planet": "물리", "name": "기말", "date": "2026-12-22"},
         ])
         self.assertEqual(rs.build_snapshot(PROFILES[:1], [], [], [], now=NOW, tz=KST)["profiles"][0]["exams"], [])
+
+    def test_capsule_arrival_days_in_local_time(self):
+        capsules = [{"profileId": "p1", "opensAt": "2026-12-20T16:30:00Z", "openedAt": None},  # 12/21 01:30 in Seoul
+                    {"profileId": "p1", "opensAt": "2026-12-14T00:00:00Z", "openedAt": None},
+                    {"profileId": "p1", "opensAt": "2026-12-10T00:00:00Z", "openedAt": "2026-12-11T00:00:00Z"},
+                    {"profileId": "p1", "opensAt": "not a date", "openedAt": None},
+                    {"profileId": "zz", "opensAt": "2026-12-14T00:00:00Z", "openedAt": None}]
+        snap = rs.build_snapshot(PROFILES[:1], [], [], [], now=NOW, tz=KST, capsules=capsules)
+        self.assertEqual(snap["profiles"][0]["capsules"], ["2026-12-14", "2026-12-21"])
+        self.assertEqual(rs.build_snapshot(PROFILES[:1], [], [], [], now=NOW, tz=KST)["profiles"][0]["capsules"], [])

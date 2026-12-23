@@ -24,6 +24,7 @@ $lines = @()
 $streakLine = $null
 $examLine = $null
 $examSoon = $false
+$capsules = 0
 $total = 0
 if (Test-Path $file) {
     $data = Get-Content -Path $file -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -50,6 +51,9 @@ if (Test-Path $file) {
             if ($streak -ge 2 -and -not $streakLine) { $streakLine = "연속 $streak일째 공부 중이에요. 오늘도 이어가요!" }
         }
 
+        # Time capsules that have arrived and wait to be opened.
+        foreach ($day in @($entry.capsules)) { if ($day -and [string]$day -le $today) { $capsules++ } }
+
         # The nearest exam within two weeks (the backend lists them soonest first).
         foreach ($exam in @($entry.exams)) {
             if (-not $exam -or -not $exam.date -or $examLine) { continue }
@@ -62,15 +66,16 @@ if (Test-Path $file) {
     }
 }
 
-# Nothing due: stay quiet, unless an exam is three days away or less.
-if ($total -eq 0 -and -not $Force -and -not $examSoon) { exit 0 }
+# Nothing due: stay quiet, unless an exam is three days away or less, or a time capsule has arrived.
+if ($total -eq 0 -and -not $Force -and -not $examSoon -and $capsules -eq 0) { exit 0 }
 
 $title = if ($total -gt 0) { 'PKPS 오늘의 복습' } else { 'PKPS 복습 알림' }
 if ($lines.Count -eq 0) { $lines = @('아직 복습 정보가 없어요. 앱을 한 번 켜 주세요.') }
 $body = ($lines -join "`n")
 if ($total -eq 0 -and (Test-Path $file)) { $body = '오늘은 복습할 기록이 없어요.' }
 $texts = "<text>$(Escape $title)</text><text>$(Escape $body)</text>"
-$extra = @($examLine, $streakLine) | Where-Object { $_ }
+$capsuleLine = if ($capsules -gt 0) { "시간 캡슐 $capsules개 도착" } else { $null }
+$extra = @($examLine, $capsuleLine, $streakLine) | Where-Object { $_ }
 if ($extra) { $texts += "<text>$(Escape ($extra -join ' · '))</text>" }
 
 # Clicking the notification starts PKPS (the same launcher as the desktop shortcut).
