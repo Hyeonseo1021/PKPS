@@ -56,6 +56,21 @@ if (-not $lmReady) {
     }
 }
 
+# PKPS's own copy of the model, when backend/.env asks for it (LM_MODEL_NAME=pkps), so other programs
+# using the same model can't fill its context. On the CPU, because they usually fill the GPU memory.
+$lms = Join-Path $Env:USERPROFILE '.lmstudio\bin\lms.exe'
+if ((Test-Path $lms) -and (Select-String -Path (Join-Path $root 'backend\.env') -Pattern '^LM_MODEL_NAME=pkps\s*$' -Quiet)) {
+    $loaded = $false
+    try { $loaded = @((& $lms ps --json 2>$null | Out-String | ConvertFrom-Json) | ForEach-Object { $_.identifier }) -contains 'pkps' } catch { }
+    if ($loaded) {
+        Write-Host 'PKPS_MODEL=already loaded'
+    } else {
+        Write-Host 'Loading the PKPS model...'
+        & $lms load google/gemma-4-e2b --identifier pkps --context-length 8192 --parallel 1 --gpu off -y *> $null
+        Write-Host "PKPS_MODEL_EXIT=$LASTEXITCODE"
+    }
+}
+
 if (-not $Quick) {
     Write-Host '== 2/5 Backend packages'
     Set-Location (Join-Path $root 'backend')

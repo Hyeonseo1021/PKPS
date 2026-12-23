@@ -153,7 +153,7 @@ def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | No
     if schema:
         payload["response_format"] = _schema_format(schema)
     try:
-        response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=60)
+        response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=settings.LM_TIMEOUT)
         if schema and response.status_code == 400:
             return _call_local(messages, temperature)
         # A busy server (another program using the same model filled its memory: "Context size has
@@ -161,7 +161,7 @@ def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | No
         if _status(response) >= 500:
             _log_refusal(response)
             time.sleep(LM_RETRY_WAIT)
-            response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=60)
+            response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=settings.LM_TIMEOUT)
         if _status(response) >= 400:
             _log_refusal(response)
             if _context_full(response):

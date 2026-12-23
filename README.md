@@ -42,7 +42,9 @@ PKPS는 행성·위성에 학습 주제를 정리하고 기록, 복습 일정, �
 
    Vite가 Electron 개발 창을 실행합니다. 브라우저에서도 `http://127.0.0.1:5173/`에 접속할 수 있습니다. 백엔드 상태는 `http://127.0.0.1:8001/health`에서 확인합니다.
 
-AI 미션과 질문 생성에는 LM Studio의 로컬 API 서버가 필요합니다. 기본 주소는 `http://localhost:1234/v1/chat/completions`이며, 모델 이름과 주소는 `backend/.env`의 `LM_MODEL_NAME`, `LM_STUDIO_URL`로 바꿀 수 있습니다. 추론 모델이 출력 토큰을 많이 사용할 경우 `LM_MAX_TOKENS`를 조정할 수 있으며 기본값은 2048입니다. AI 서버가 꺼져 있어도 일반적인 학습 데이터 기능은 사용할 수 있습니다.
+AI 미션과 질문 생성에는 LM Studio의 로컬 API 서버가 필요합니다. 기본 주소는 `http://localhost:1234/v1/chat/completions`이며, 모델 이름과 주소는 `backend/.env`의 `LM_MODEL_NAME`, `LM_STUDIO_URL`로 바꿀 수 있습니다. 추론 모델이 출력 토큰을 많이 사용할 경우 `LM_MAX_TOKENS`를 조정할 수 있으며 기본값은 2048입니다. 답을 기다리는 시간은 `LM_TIMEOUT`(초, 기본 150)입니다. AI 서버가 꺼져 있어도 일반적인 학습 데이터 기능은 사용할 수 있습니다.
+
+다른 프로그램과 모델을 나눠 쓰면 컨텍스트가 가득 차 AI 기능이 실패할 수 있습니다. `backend/.env`에 `LM_MODEL_NAME=pkps`를 넣으면 `run-app.bat`과 `start-dev.bat`이 `google/gemma-4-e2b`를 PKPS 전용(`pkps`, 컨텍스트 8192, 동시 요청 1개)으로 따로 올립니다. 그래픽 메모리를 차지하지 않도록 CPU에서 돌며 메모리를 약 4GB 씁니다.
 
 ### 외계인 전화 음성 (말로 답하기)
 

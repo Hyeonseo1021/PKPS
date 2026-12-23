@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     LM_STUDIO_URL: str = "http://localhost:1234/v1/chat/completions"
     LM_MODEL_NAME: str = "local-model"
     LM_MAX_TOKENS: int = Field(default=2048, ge=256, le=8192)
+    # Seconds to wait for one local reply. Long enough for a full-length answer from a model on the CPU.
+    LM_TIMEOUT: int = Field(default=150, ge=10, le=600)
     # Which model answers: "lmstudio" (local, default) or "claude" (Claude API, needs ANTHROPIC_API_KEY).
     # LLM_GRADING_PROVIDER, when set, is used only for grading (answers, recalls, talks), e.g. "claude"
     # for steadier scores while questions stay local. Embeddings always come from LM Studio.
