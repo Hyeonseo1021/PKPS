@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useAppStore } from '../store/appStore';
 import { API_BASE, profileHeaders } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { countForBadges, voyagesKey } from '../utils/badges';
 import {
   clockText, creditSeconds, distanceText, DURATIONS, flown, MIN_CREDIT_SECONDS, pause, resume, startClock, voyageLog, type Clock,
 } from '../utils/focusVoyage';
@@ -110,7 +109,7 @@ export const FocusVoyage = () => {
     setResult({ flownMs: ms, finished, saved: false, error: null });
     if (finished) {
       chime();
-      if (profileId) countForBadges(voyagesKey(profileId));
+      void useAppStore.getState().countAchievement('voyages');
       try {
         if (document.hidden || !document.hasFocus()) new Notification('집중 항해 완료', { body: `${plan?.destination ?? '목적지'}에 도착했어요. ${plan?.minutes ?? 0}분 집중했어요.` });
       } catch { /* notifications off */ }

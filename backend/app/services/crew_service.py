@@ -12,7 +12,7 @@ import uuid
 
 from app.core.languages import DEFAULT_LANGUAGE, language_name, normalize_language
 from app.db.neo4j_client import neo4j_client
-from app.services import concept_service
+from app.services import achievement_service, concept_service
 from app.services.ai_service import AIServiceError, STRING, STRUCTURED, _array_of, _json_reply, _object, _plain_text
 
 MIN_SENTENCES, MAX_SENTENCES = 4, 7
@@ -217,8 +217,15 @@ def grade(profile_id: str, lesson_id: str, marks: list[dict]) -> dict | None:
     result = score(sentences, marked, verdicts)
     with _lock:
         _lessons.pop(lesson_id, None)
+    # The robot's points live on the profile (medals, backups).
+    try:
+        saved = achievement_service.count(profile_id, "crewPoints", result["points"])
+        total = saved["crewPoints"] if saved else None
+    except Exception:
+        total = None
     return {
         **result,
+        "crewPoints": total,
         "recordId": lesson["record"]["id"],
         "sentences": [{
             "text": s["text"], "wrong": s["wrong"], "fix": s["fix"], "why": s["why"],

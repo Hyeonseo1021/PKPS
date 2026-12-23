@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useAppStore } from '../store/appStore';
 import { API_BASE, profileHeaders } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { countForBadges, dockingsKey } from '../utils/badges';
 import { dockingPassed, dockingScore, shuffledOrder, type DockingMission } from '../utils/docking';
 import { timeText } from '../utils/race';
 
@@ -79,7 +78,7 @@ function Game({ scope, onClose }: { scope: { moonId: string; recordId?: string }
       setSaveFailed(results.some(r => r.status === 'rejected' || !r.value.ok));
       void fetchRecords(); void fetchStudyStats();
     });
-    if (dockingPassed(errors) && profileId) countForBadges(dockingsKey(profileId));
+    if (dockingPassed(errors)) void useAppStore.getState().countAchievement('dockings');
   }, [done, mission, errors, profileId, fetchRecords, fetchStudyStats]);
 
   const pick = (step: number) => {

@@ -41,6 +41,7 @@ function App() {
   const fetchTerms = useAppStore((state) => state.fetchTerms);
   const fetchConceptGraph = useAppStore((state) => state.fetchConceptGraph);
   const fetchCapsules = useAppStore((state) => state.fetchCapsules);
+  const fetchAchievements = useAppStore((state) => state.fetchAchievements);
   const weeklyOpen = useAppStore((state) => state.weeklyOpen);
   const setWeeklyOpen = useAppStore((state) => state.setWeeklyOpen);
   const hasRecords = useAppStore((state) => state.knowledgeRecords.length > 0);
@@ -64,8 +65,9 @@ function App() {
       void fetchTerms();
       void fetchConceptGraph();
       void fetchCapsules();
+      void fetchAchievements();
     }
-  }, [profileId, fetchPlanets, fetchRecords, fetchTerms, fetchConceptGraph, fetchCapsules]);
+  }, [profileId, fetchPlanets, fetchRecords, fetchTerms, fetchConceptGraph, fetchCapsules, fetchAchievements]);
 
   // The weekly report opens by itself the first time the app is used in a new week (from Monday),
   // once there is something to report on.

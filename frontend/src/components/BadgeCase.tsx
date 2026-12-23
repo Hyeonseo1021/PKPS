@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppStore } from '../store/appStore';
-import { alignmentsKey, badgesKey, badgeStates, dockingsKey, newlyEarned, voyagesKey, type Badge, type BadgeContext, type BadgeGroup } from '../utils/badges';
-import { calibrate, emptyTotals, totalsKey } from '../utils/confidence';
-import { pointsKey } from '../utils/crew';
+import { SEEDED } from '../utils/achievements';
+import { badgeStates, newlyEarned, type Badge, type BadgeContext, type BadgeGroup } from '../utils/badges';
+import { calibrate } from '../utils/confidence';
 import { moonGrowth } from '../utils/moonGrowth';
 
 const readNumber = (key: string) => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
-const readJson = <T,>(key: string, fallback: T): T => { try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch { return fallback; } };
 
 /** Everything the medals look at, from the store and the small counters kept in this browser. */
 function useBadgeContext(): BadgeContext | null {
@@ -18,6 +17,7 @@ function useBadgeContext(): BadgeContext | null {
   const stats = useAppStore(s => s.studyStats);
   const graph = useAppStore(s => s.conceptGraph);
   const capsules = useAppStore(s => s.capsules);
+  const achievements = useAppStore(s => s.achievements);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const bump = () => setTick(t => t + 1);
@@ -30,27 +30,26 @@ function useBadgeContext(): BadgeContext | null {
 
   return useMemo(() => {
     void tick;
-    if (!profileId || !stats || !graph) return null;
+    if (!profileId || !stats || !graph || !achievements) return null;
     const cities = planets.flatMap(p => p.moons).filter(m => moonGrowth(records.filter(r => r.moonId === m.id), now).stage === 3).length;
     const planetsOf = new Map(graph.concepts.map(c => [c.id, new Set(c.planetIds)]));
     const crossLinks = graph.concepts.filter(c => c.planetIds.length >= 2).length + graph.links.filter(l => {
       const a = planetsOf.get(l.source), b = planetsOf.get(l.target);
       return a && b && a.size > 0 && b.size > 0 && ![...a].some(id => b.has(id));
     }).length;
-    const totals = readJson(totalsKey(profileId), emptyTotals());
-    const calibration = calibrate(totals);
+    const calibration = calibrate(achievements.confidence);
     return {
       notes: records.filter(r => r.sourceType !== 'Memo').length,
       terms: terms.length, cities, streak: stats.streak,
       studyMinutes: Math.round(stats.days.reduce((s, d) => s + d.seconds, 0) / 60),
       concepts: graph.concepts.length, crossLinks,
       capsulesBuried: capsules.length, capsulesGrown: capsules.filter(c => c.rating === 'better').length,
-      robotPoints: readNumber(pointsKey(profileId)), voyages: readNumber(voyagesKey(profileId)),
+      robotPoints: achievements.crewPoints, voyages: achievements.voyages,
       defenseBest: Math.max(0, ...planets.map(p => readNumber(`pkps-defense-best-${p.id}`))),
-      dockings: readNumber(dockingsKey(profileId)), alignments: readNumber(alignmentsKey(profileId)),
+      dockings: achievements.dockings, alignments: achievements.alignments,
       calibratedRated: calibration?.rated ?? 0, calibratedBias: calibration?.bias ?? null,
     };
-  }, [profileId, planets, records, terms, stats, graph, capsules, tick, now]);
+  }, [profileId, planets, records, terms, stats, graph, capsules, achievements, tick, now]);
 }
 
 const GROUP_HUE: Record<BadgeGroup, string> = { 기록: '#7dd3fc', 항해: '#fcd34d', 별자리: '#c4b5fd', 훈련: '#86efac' };
@@ -131,7 +130,9 @@ export const BadgeLayer = () => {
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
   const hasStats = useAppStore(s => s.studyStats !== null);
   const ctx = useBadgeContext();
-  const [earnedAt, setEarnedAt] = useState<Record<string, string>>({});
+  const saved = useAppStore(s => s.achievements?.badges ?? null);
+  const addBadges = useAppStore(s => s.addBadges);
+  const sending = useRef('');
   const [toast, setToast] = useState<{ title: string; text: string } | null>(null);
   const hideTimer = useRef(0);
 
@@ -143,23 +144,26 @@ export const BadgeLayer = () => {
     hideTimer.current = window.setTimeout(() => setToast(null), 6000);
   }, []);
 
+  // New medals are saved on the profile; each is announced once (the profile remembers the date).
   useEffect(() => {
-    if (!ctx || !profileId) return;
-    const key = badgesKey(profileId);
-    let saved: Record<string, string> | null = null;
-    try { const raw = localStorage.getItem(key); saved = raw ? JSON.parse(raw) : null; } catch { saved = {}; }
-    const { fresh, next } = newlyEarned(badgeStates(ctx), saved ?? {}, new Date().toISOString());
-    if (fresh.length > 0 || !saved) {
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* not kept */ }
-    }
+    if (!ctx || !profileId || !saved) return;
+    const nowIso = new Date().toISOString();
+    const first = !saved[SEEDED];
+    const { fresh, next } = newlyEarned(badgeStates(ctx), saved, nowIso);
+    if (fresh.length === 0 && !first) return;
+    const earned: Record<string, string> = Object.fromEntries(fresh.map(b => [b.id, next[b.id]]));
+    if (first) earned[SEEDED] = nowIso;
+    const signature = Object.keys(earned).sort().join(',');
+    if (sending.current === signature) return;
+    sending.current = signature;
+    void addBadges(earned);
     window.setTimeout(() => {
-      setEarnedAt(next);
       // The first time, medals already deserved are given quietly, with one line about them.
-      if (!saved) { if (fresh.length) show('항해 훈장', `이미 훈장 ${fresh.length}개를 받았어요. 훈장 진열장에서 볼 수 있어요.`); }
+      if (first) { if (fresh.length) show('항해 훈장', `이미 훈장 ${fresh.length}개를 받았어요. 훈장 진열장에서 볼 수 있어요.`); }
       else if (fresh.length === 1) show('새 훈장', `${fresh[0].name} · ${fresh[0].desc}`);
-      else if (fresh.length > 1) show('새 훈장', fresh.map((b: Badge) => b.name).join(', '));
+      else show('새 훈장', fresh.map((b: Badge) => b.name).join(', '));
     }, 0);
-  }, [ctx, profileId, show]);
+  }, [ctx, profileId, saved, addBadges, show]);
 
   return createPortal(
     <>
@@ -172,7 +176,7 @@ export const BadgeLayer = () => {
           <span><span className="block text-sm text-amber-200">{toast.title}</span><span className="block text-white">{toast.text}</span></span>
         </button>
       )}
-      {open && ctx && <Case ctx={ctx} earnedAt={earnedAt} onClose={() => setOpen(false)} />}
+      {open && ctx && <Case ctx={ctx} earnedAt={saved ?? {}} onClose={() => setOpen(false)} />}
     </>,
     document.body,
   );

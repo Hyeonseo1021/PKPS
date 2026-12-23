@@ -6,6 +6,8 @@ import type { ProbeRequest } from '../utils/exploration.ts';
 import type { ConceptGraph } from '../utils/concepts.ts';
 import type { Capsule } from '../utils/capsules.ts';
 import type { AlignmentPair } from '../utils/alignment.ts';
+import { hasLocalData, importedKey, localAchievements, type Achievements, type CounterKey } from '../utils/achievements.ts';
+import type { Totals } from '../utils/confidence.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 import type { PlanetKind } from '../utils/planetSurface';
 
@@ -190,6 +192,12 @@ interface AppState {
   setCapsuleBuryFor: (recordId: string | null) => void;
   capsuleVaultOpen: boolean;
   badgeCaseOpen: boolean;
+  /** What the medals count, kept on the profile (see utils/achievements.ts). */
+  achievements: Achievements | null;
+  fetchAchievements: () => Promise<void>;
+  countAchievement: (key: CounterKey) => Promise<void>;
+  addConfidence: (totals: Totals) => Promise<void>;
+  addBadges: (earned: Record<string, string>) => Promise<void>;
   dockingScope: { moonId: string; recordId?: string } | null;
   alignmentPair: AlignmentPair | null;
   openAlignment: (pair: AlignmentPair) => void;
@@ -276,7 +284,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectProfile: (profile) => {
     localStorage.setItem('cosmos_username', profile.name);
     localStorage.setItem('cosmos_profile_id', profile.id);
-    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], capsules: [], conceptGraph: null, openConceptId: null, studyStats: null, practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
+    set({ username: profile.name, profileId: profile.id, planets: [], knowledgeRecords: [], terms: [], capsules: [], achievements: null, conceptGraph: null, openConceptId: null, studyStats: null, practiceScope: null, planetsLoadError: false, recordsLoadError: false, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null });
   },
   renameProfile: async (name) => {
     const profileId = get().profileId;
@@ -293,7 +301,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Clear the name too, or loadProfiles would pick this profile again automatically.
     localStorage.removeItem('cosmos_profile_id');
     localStorage.removeItem('cosmos_username');
-    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], capsules: [], conceptGraph: null, openConceptId: null, studyStats: null, practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
+    set({ profileId: null, username: null, planets: [], knowledgeRecords: [], terms: [], capsules: [], achievements: null, conceptGraph: null, openConceptId: null, studyStats: null, practiceScope: null, selectedPlanetId: null, selectedMoonId: null, alienEncounterPlanetId: null, alienEncounterMoonId: null, alienEncounterRecordId: null, isSidebarOpen: false });
   },
   resetUniverse: async () => {
     const profileId = get().profileId;
@@ -572,6 +580,56 @@ export const useAppStore = create<AppState>((set, get) => ({
   setCapsuleBuryFor: (recordId) => set({ capsuleBuryFor: recordId }),
   capsuleVaultOpen: false,
   badgeCaseOpen: false,
+  achievements: null,
+  fetchAchievements: async () => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      // Once per profile on this computer: bring over what local storage kept before.
+      let imported = true;
+      try { imported = localStorage.getItem(importedKey(profileId)) === '1'; } catch { imported = true; }
+      if (!imported) {
+        const local = localAchievements(profileId, key => { try { return localStorage.getItem(key); } catch { return null; } });
+        if (hasLocalData(local)) {
+          const res = await fetch(`${API_BASE}/achievements/import`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify(local) });
+          await readApiResponse(res, '예전 훈장 기록을 옮기지 못했습니다.');
+        }
+        try { localStorage.setItem(importedKey(profileId), '1'); } catch { /* asked again next time */ }
+      }
+      const res = await fetch(`${API_BASE}/achievements/`, { headers: { 'X-Profile-Id': profileId } });
+      const data = await readApiResponse<Achievements>(res, '훈장 기록을 불러오지 못했습니다.');
+      if (get().profileId === profileId) set({ achievements: data });
+    } catch {
+      // Medals are an extra; the rest of the app works without them.
+    }
+  },
+  countAchievement: async (key) => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/count`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ key, by: 1 }) });
+      const data = await readApiResponse<Achievements>(res, '기록하지 못했습니다.');
+      if (get().profileId === profileId) set({ achievements: data });
+    } catch { /* a missed count only delays a medal */ }
+  },
+  addConfidence: async (totals) => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/confidence`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify(totals) });
+      const data = await readApiResponse<Achievements>(res, '확신도 기록을 저장하지 못했습니다.');
+      if (get().profileId === profileId) set({ achievements: data });
+    } catch { /* the gauge shows this round anyway */ }
+  },
+  addBadges: async (earned) => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/badges`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ earned }) });
+      const data = await readApiResponse<Achievements>(res, '훈장을 저장하지 못했습니다.');
+      if (get().profileId === profileId) set({ achievements: data });
+    } catch { /* tried again on the next change */ }
+  },
   dockingScope: null,
   alignmentPair: null,
   openAlignment: (pair) => set({ alignmentPair: pair, isSidebarOpen: false }),

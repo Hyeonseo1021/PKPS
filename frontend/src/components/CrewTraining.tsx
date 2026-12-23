@@ -3,12 +3,8 @@ import { createPortal } from 'react-dom';
 import { useAppStore } from '../store/appStore';
 import { API_BASE, profileHeaders } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { CREW_NAME, pointsKey, rankOf, reviewScore, type CrewLesson, type CrewResult } from '../utils/crew';
+import { CREW_NAME, rankOf, reviewScore, type CrewLesson, type CrewResult } from '../utils/crew';
 
-const readPoints = (profileId: string | null) => {
-  if (!profileId) return 0;
-  try { return Number(localStorage.getItem(pointsKey(profileId))) || 0; } catch { return 0; }
-};
 
 const VERDICT: Record<string, { text: string; tone: string }> = {
   good: { text: '정확히 고침', tone: 'text-emerald-300' },
@@ -40,7 +36,10 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
   const [marks, setMarks] = useState<Record<number, string>>({});
   const [grading, setGrading] = useState(false);
   const [result, setResult] = useState<CrewResult | null>(null);
-  const [points, setPoints] = useState(() => readPoints(profileId));
+  const stored = useAppStore(s => s.achievements?.crewPoints ?? 0);
+  // The total the last grading reported, until the profile is read again.
+  const [after, setAfter] = useState<number | null>(null);
+  const points = after ?? stored;
   const [earned, setEarned] = useState(0);
   const [round, setRound] = useState(0);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -82,9 +81,9 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
       const graded = await readApiResponse<CrewResult>(res, '교정 결과를 확인하지 못했어요.');
       setResult(graded);
       setEarned(graded.points);
-      const total = readPoints(profileId) + graded.points;
-      try { if (profileId) localStorage.setItem(pointsKey(profileId), String(total)); } catch { /* not kept */ }
-      setPoints(total);
+      // The server added the points to the profile; it says the new total.
+      setAfter(graded.crewPoints ?? stored + graded.points);
+      void useAppStore.getState().fetchAchievements();
       window.dispatchEvent(new Event('pkps:progress'));
       // The note's review schedule and weak spots, and today's study history.
       const headers = profileHeaders(profileId, true);
@@ -100,7 +99,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
     } finally {
       setGrading(false);
     }
-  }, [lesson, grading, marks, profileId, fetchRecords, fetchStudyStats]);
+  }, [lesson, grading, marks, profileId, stored, fetchRecords, fetchStudyStats]);
 
   const again = (sameRecord: boolean) => {
     setLesson(null); setResult(null); setMarks({}); setError(null); setEarned(0);

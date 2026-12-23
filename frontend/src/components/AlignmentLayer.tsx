@@ -4,7 +4,6 @@ import { useAppStore } from '../store/appStore';
 import { alignmentMemoryKey, alignmentPairs, emptyMemory, remember, todaysAlignment, type AlignmentMemory, type AlignmentPair } from '../utils/alignment';
 import { API_BASE, profileHeaders } from '../utils/api';
 import { readApiResponse, requestErrorMessage } from '../utils/apiError';
-import { alignmentsKey, countForBadges } from '../utils/badges';
 import { and, object, subject } from '../utils/focusVoyage';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -61,7 +60,7 @@ function Observation({ pair, onClose }: { pair: AlignmentPair; onClose: () => vo
 
   const finish = (v: { correct: boolean | null; reason: string }) => {
     setVerdict(v);
-    if (profileId) countForBadges(alignmentsKey(profileId));
+    void useAppStore.getState().countAchievement('alignments');
   };
 
   const check = async () => {

@@ -10,7 +10,7 @@ import { ListenButton } from './ListenButton';
 import { DEFAULT_LANGUAGE, getStudyLanguage, needsKoreanMeaning } from '../utils/languages';
 import { SHADOW_PASS, compareShadow, shadowSentences, type ShadowResult, type ShadowSentence } from '../utils/shadowing';
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
-import { ENABLED_KEY, emptyTotals, tally, totalsKey, type Confidence, type Totals } from '../utils/confidence';
+import { ENABLED_KEY, emptyTotals, tally, type Confidence } from '../utils/confidence';
 import { ConfidenceBar, ConfidenceReport } from './ConfidenceGauge';
 import { RaceTrack } from './RaceTrack';
 import { raceKey, readRun, saveRun, verdict, type Run } from '../utils/race';
@@ -46,10 +46,6 @@ const itemLabel = (item: Item) => {
   const text = item.kind === 'term' ? item.term.term : item.kind === 'recall' ? item.record.title : item.kind === 'cloze' ? item.title
     : item.kind === 'quiz' ? item.question.question : item.sentence.text;
   return text.length > 60 ? `${text.slice(0, 58)}…` : text;
-};
-const readTotals = (profileId: string | null): Totals => {
-  if (!profileId) return emptyTotals();
-  try { return { ...emptyTotals(), ...JSON.parse(localStorage.getItem(totalsKey(profileId)) || '{}') }; } catch { return emptyTotals(); }
 };
 const readEnabled = () => { try { return localStorage.getItem(ENABLED_KEY) !== 'off'; } catch { return true; } };
 
@@ -95,7 +91,8 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const [streak, setStreak] = useState(0);
   const [confidence, setConfidence] = useState<Confidence | null>(null);
   const [gaugeOn, setGaugeOn] = useState(readEnabled);
-  const [overall, setOverall] = useState<Totals>(() => readTotals(profileId));
+  const overall = useAppStore(s => s.achievements?.confidence) ?? emptyTotals();
+  const addConfidence = useAppStore(s => s.addConfidence);
   // Racing the last round with the same scope and mode.
   const [ghost, setGhost] = useState<Run | null>(null);
   const [raceSeconds, setRaceSeconds] = useState(0);
@@ -283,9 +280,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       saveRun(key, run);
     }
     if (all.some(r => r.confidence)) {
-      const next = tally(all, readTotals(profileId));
-      try { if (profileId) localStorage.setItem(totalsKey(profileId), JSON.stringify(next)); } catch { /* not kept */ }
-      setOverall(next);
+      void addConfidence(tally(all));
     }
     const byRecord = new Map<string, { correct: number; total: number }>();
     for (const { item, correct } of all) {

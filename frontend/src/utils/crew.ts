@@ -11,6 +11,8 @@ export interface CrewSentence {
 export interface CrewResult {
   caught: number; errors: number; falseAlarms: number; passed: boolean; points: number;
   recordId: string; sentences: CrewSentence[];
+  /** The robot's points on the profile after this lesson (null if they couldn't be saved). */
+  crewPoints?: number | null;
 }
 
 export const CREW_NAME = '노바';
@@ -37,4 +39,3 @@ export function reviewScore(r: Pick<CrewResult, 'caught' | 'errors' | 'passed' |
   return r.caught > 0 ? 3 : 2;
 }
 
-export const pointsKey = (profileId: string) => `pkps.crew.${profileId}`;

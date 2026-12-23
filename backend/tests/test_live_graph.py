@@ -292,3 +292,16 @@ class LiveCapsuleTests(unittest.TestCase):
         self.assertEqual(again["steps"], steps)
         self.assertEqual(again["process"], "분산 계산")
         self.assertEqual(reply.call_count, 1)
+
+    def test_achievements_live_on_the_profile(self):
+        from app.services import achievement_service as ach
+        self.assertEqual(ach.get(self.profile)["voyages"], 0)
+        ach.count(self.profile, "voyages", 2)
+        ach.count(self.profile, "crewPoints", 5)
+        ach.add_confidence(self.profile, {"sure": {"n": 3, "correct": 2}})
+        ach.add_badges(self.profile, {"first-landing": "2026-12-23T00:00:00Z"})
+        now = ach.import_local(self.profile, {"voyages": 1, "crewPoints": 9, "badges": {"first-landing": "2026-12-24T00:00:00Z"}})
+        self.assertEqual((now["voyages"], now["crewPoints"]), (2, 9))
+        self.assertEqual(now["confidence"]["sure"], {"n": 3, "correct": 2})
+        self.assertEqual(ach.get(self.profile)["badges"], {"first-landing": "2026-12-23T00:00:00Z"})
+        self.assertIsNone(ach.get("__no_such_profile__"))

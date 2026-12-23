@@ -60,14 +60,3 @@ export function newlyEarned(states: BadgeState[], saved: Record<string, string>,
   }
   return { fresh, next };
 }
-
-export const badgesKey = (profileId: string) => `pkps.badges.${profileId}`;
-export const voyagesKey = (profileId: string) => `pkps.voyages.${profileId}`;
-export const dockingsKey = (profileId: string) => `pkps.dockings.${profileId}`;
-export const alignmentsKey = (profileId: string) => `pkps.alignments.${profileId}`;
-
-/** Adds one to a counter kept for the medals (voyages, dockings, alignments) and tells the medal watcher. */
-export function countForBadges(key: string) {
-  try { localStorage.setItem(key, String((Number(localStorage.getItem(key)) || 0) + 1)); } catch { /* not kept */ }
-  window.dispatchEvent(new Event('pkps:progress'));
-}
