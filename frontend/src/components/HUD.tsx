@@ -5,6 +5,7 @@ import { DailyDiary } from './DailyDiary';
 import { SettingsModal } from './SettingsModal';
 import { SearchPalette } from './SearchPalette';
 import { SpaceEventLayer } from './SpaceEventLayer';
+import { FeatureGuide } from './FeatureGuide';
 
 export const HUD = ({ children }: { children: ReactNode }) => {
   const addPlanet = useAppStore(s => s.addPlanet);
@@ -17,6 +18,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const practiceScope = useAppStore(s => s.practiceScope);
   const talkScope = useAppStore(s => s.talkScope);
@@ -120,6 +122,14 @@ export const HUD = ({ children }: { children: ReactNode }) => {
             지식 별자리
           </button>
           <button
+            onClick={() => setShowGuide(true)}
+            title="기능 안내"
+            aria-label="기능 안내"
+            className="h-12 w-12 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-base text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
+          >
+            ?
+          </button>
+          <button
             onClick={() => setShowSettings(true)}
             className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
           >
@@ -143,6 +153,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
       </div>
 
       {/* Modals & Overlays */}
+      {showGuide && <FeatureGuide onClose={() => setShowGuide(false)} />}
       {showAddModal && (
         <AddSubjectModal
           title="행성 추가"
