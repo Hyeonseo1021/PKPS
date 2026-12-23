@@ -138,6 +138,7 @@ def main():
             assert 4 <= len(lesson["sentences"]) <= 7 and 1 <= lesson["errors"] <= 2
             graded = call("POST", "/crew/grade", {"lessonId": lesson["lessonId"], "marks": [{"index": 0, "fix": "모르겠음"}]}, pid)
             show("정답(오작동)", [{"문장": s["text"], "고친 문장": s["fix"], "이유": s["why"]} for s in graded["sentences"] if s["wrong"]])
+            assert all(s["fix"] and s["fix"] != s["text"] for s in graded["sentences"] if s["wrong"]), "오작동 문장이 바른 문장과 같음"
             assert graded["crewPoints"] is not None, "로봇 점수가 프로필에 저장되지 않음"
             return f"(오작동 {lesson['errors']}개, 점수 {graded['points']}, 누적 {graded['crewPoints']})"
         crew()
@@ -158,7 +159,7 @@ def main():
             g = call("POST", "/alignment/grade", {"question": q["question"], "expected": q["answer"],
                                                  "given": "모델이 데이터에 따라 많이 흔들리는 것, 즉 예측의 분산이 크다는 뜻이다."}, pid)
             show("채점", g)
-            return f"(채점 {'맞음' if g.get('correct') else '틀림'})"
+            return f"(채점 {g.get('verdict') or ('맞음' if g.get('correct') else '틀림')})"
         alignment()
     finally:
         try:

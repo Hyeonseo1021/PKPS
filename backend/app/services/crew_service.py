@@ -26,8 +26,6 @@ MOON_RECORDS = ("MATCH (:Profile {id: $profileId})-[:OWNS]->(p:Planet)-[:HAS_MOO
                 "WHERE coalesce(r.sourceType, '') <> 'Memo' "
                 "RETURN r.id AS id, coalesce(r.understandingLevel, 0) AS understanding")
 
-BOOLEAN = {"type": "boolean"}
-
 _lessons: dict[str, dict] = {}
 _lock = threading.Lock()
 
@@ -71,6 +69,7 @@ def load_record(profile_id: str, record_id: str) -> dict | None:
     if not row:
         return None
     record = dict(row)
+    record["terms"] = key_terms(record["text"] or "")
     record["text"] = _plain_text(record["text"] or "")[:4000]
     record["language"] = normalize_language(record["language"])
     return record
@@ -91,58 +90,172 @@ def _sentence(text) -> str:
     return re.sub(r"\s+", " ", str(text or "")).strip()[:400]
 
 
-def clean_lesson(data) -> list[dict] | None:
-    """The model's sentences, kept only if the lesson is usable: 4~7 sentences and 1~2 of them
-    wrong, each wrong one with what is right and why. Extra wrong ones are dropped."""
+# Misconceptions are made by changing one key word of a correct sentence, not by the model: a
+# small model asked to slip in mistakes mostly rewords correct sentences and calls them wrong.
+# Opposites first (the commonest real mistakes), longer words before the words inside them.
+OPPOSITES = [
+    ("반대 방향", "같은 방향"), ("앞쪽", "뒤쪽"), ("앞으로", "뒤로"), ("출력층", "입력층"), ("순전파", "역전파"),
+    ("과적합", "과소적합"), ("증가", "감소"), ("커지", "작아지"), ("커진", "작아진"), ("늘어나", "줄어들"), ("늘어난", "줄어든"),
+    ("높아", "낮아"), ("높은", "낮은"), ("최대", "최소"), ("많은", "적은"), ("많아", "적어"), ("먼저", "나중에"), ("처음", "마지막"),
+    ("마지막", "처음"), ("더한", "뺀"), ("더하", "빼"), ("곱한", "나눈"), ("제곱", "절댓값"), ("절댓값", "제곱"), ("희소", "조밀"),
+    ("크면", "작으면"), ("클수록", "작을수록"), ("세진다", "약해진다"), ("양수", "음수"), ("이전", "다음"), ("출력", "입력"),
+    ("increase", "decrease"), ("larger", "smaller"), ("higher", "lower"), ("before", "after"), ("forward", "backward"),
+    ("input", "output"), ("output", "input"), ("more", "less"), ("maximum", "minimum"), ("positive", "negative"),
+]
+# Both directions, except one-letter words (too likely to sit inside other words).
+OPPOSITES += [(b, a) for a, b in OPPOSITES if len(a) > 1 and len(b) > 1 and (b, a) not in OPPOSITES]
+
+
+def _has_final(word: str) -> bool | None:
+    """Whether a word ends in a Hangul syllable with a final consonant (None: not Hangul)."""
+    code = ord(word.strip()[-1]) - 0xAC00 if word.strip() else -1
+    return code % 28 != 0 if 0 <= code < 11172 else None
+
+
+def why_text(said: str, right: str) -> str:
+    """"'A'가 아니라 'B'예요." with the particles that fit A and B."""
+    a = {True: "이", False: "가", None: "이(가)"}[_has_final(said)]
+    b = {True: "이에요", False: "예요", None: "이에요"}[_has_final(right)]
+    return f"'{said}'{a} 아니라 '{right}'{b}."
+
+
+def key_terms(html: str) -> list[str]:
+    """The words the note marks as important (bold), for swapping one key term for another."""
+    found = [re.sub(r"\s+", " ", _plain_text(m)).strip() for m in re.findall(r"<(?:b|strong)\b[^>]*>(.*?)</(?:b|strong)>", html or "", flags=re.I | re.S)]
+    out: list[str] = []
+    for term in found:
+        if 1 < len(term) <= 30 and term not in out:
+            out.append(term)
+    return out[:20]
+
+
+def clean_sentences(data) -> list[str] | None:
+    """The model's correct explanation: 4~7 distinct sentences, or None."""
     if isinstance(data, dict):
         data = data.get("sentences")
     if not isinstance(data, list):
         return None
-    sentences, wrong = [], 0
+    out: list[str] = []
     for item in data:
-        if not isinstance(item, dict):
-            continue
-        text = _sentence(item.get("text"))
-        if not text or any(s["text"] == text for s in sentences):
-            continue
-        is_wrong = item.get("wrong") is True
-        fix, why = _sentence(item.get("fix")), _sentence(item.get("why"))
-        if is_wrong and (wrong >= 2 or not fix):
-            continue
-        wrong += is_wrong
-        sentences.append({"text": text, "wrong": is_wrong, "fix": fix if is_wrong else "", "why": why if is_wrong else ""})
-        if len(sentences) == MAX_SENTENCES:
-            break
-    if len(sentences) < MIN_SENTENCES or wrong == 0:
+        text = _sentence(item.get("text") if isinstance(item, dict) else item)
+        if text and text not in out:
+            out.append(text)
+    out = out[:MAX_SENTENCES]
+    return out if len(out) >= MIN_SENTENCES else None
+
+
+def corrupt(sentence: str, terms: list[str], rand=random.random) -> tuple[str, str, str] | None:
+    """One plausible mistake in a correct sentence: (wrong sentence, what it says, what is right).
+    An opposite word, or a key term of the note swapped for another of its key terms."""
+    lower = sentence.lower()
+    choices: list[tuple[str, str]] = []
+    for a, b in OPPOSITES:
+        if a.lower() in lower:
+            choices.append((a, b))
+    inside = [t for t in terms if t in sentence]
+    outside = [t for t in terms if t not in sentence and not any(t in i or i in t for i in inside)]
+    for a in inside:
+        for b in outside:
+            choices.append((a, b))
+    if not choices:
         return None
-    return sentences
+    # Opposites are the likelier slip; with several, pick one at random.
+    opposites = [c for c in choices if c in OPPOSITES]
+    pool = opposites or choices
+    a, b = pool[min(len(pool) - 1, int(rand() * len(pool)))]
+    at = lower.find(a.lower())
+    wrong = sentence[:at] + b + sentence[at + len(a):]
+    return (wrong, b, sentence[at:at + len(a)]) if wrong != sentence else None
+
+
+def build_lesson(sentences: list[str], terms: list[str], rand=random.random) -> list[dict] | None:
+    """Correct sentences with one or two turned into malfunctions (never the first, which sets the
+    topic). None when no sentence can be changed."""
+    candidates = []
+    for index, text in enumerate(sentences):
+        if index == 0:
+            continue
+        made = corrupt(text, terms, rand)
+        if made:
+            candidates.append((index, made))
+    if not candidates:
+        return None
+    count = 2 if len(sentences) >= 5 and len(candidates) >= 2 and rand() < 0.5 else 1
+    picked = []
+    for _ in range(count):
+        choice = candidates.pop(min(len(candidates) - 1, int(rand() * len(candidates))))
+        picked.append(choice)
+    wrong = dict(picked)
+    lesson = []
+    for index, text in enumerate(sentences):
+        if index in wrong:
+            changed, said, right = wrong[index]
+            lesson.append({"text": changed, "wrong": True, "fix": text, "why": why_text(said, right)})
+        else:
+            lesson.append({"text": text, "wrong": False, "fix": "", "why": ""})
+    return lesson
+
+
+def corrupt_with_model(sentence: str, note: str, language: str) -> tuple[str, str] | None:
+    """When no key word can be swapped: the model changes one fact of a single sentence; kept only if
+    it really changed a word (not just the wording around it)."""
+    schema = _object(wrong=STRING, why=STRING)
+    messages = [
+        {"role": "system", "content": "너는 시험 문제 출제자다. 오직 JSON으로만 답한다."},
+        {"role": "user", "content": (
+            f"노트 내용:\n{note[:1500]}\n\n바른 문장: {sentence}\n\n"
+            "이 문장에서 핵심 단어나 숫자 하나만 바꿔서, 학습자가 헷갈릴 만한 틀린 문장을 만들어라. "
+            "말투와 나머지 단어는 그대로 둬라. 뜻이 실제로 틀려야 한다(같은 뜻으로 바꿔 말하기는 안 된다). "
+            "wrong: 틀린 문장, why: 무엇이 왜 틀렸는지 한국어 한 문장.\n"
+            '형식: {"wrong": "...", "why": "..."}'
+        )},
+    ]
+    try:
+        data = _json_reply(messages, "오작동 문장 형식 오류", STRUCTURED, schema)
+    except AIServiceError:
+        return None
+    wrong, why = _sentence(data.get("wrong") if isinstance(data, dict) else ""), _sentence(data.get("why") if isinstance(data, dict) else "")
+    words = lambda t: set(re.findall(r"[\w]+", t.lower()))
+    if not wrong or wrong == sentence or not (words(wrong) - words(sentence)) or len(wrong) > len(sentence) * 1.6:
+        return None
+    return wrong, why or "노트 내용과 달라요."
 
 
 def write_lesson(record: dict, mixups: list[str]) -> list[dict]:
     language = record["language"]
-    lang_rule = "" if language == DEFAULT_LANGUAGE else (
-        f" 학습 언어가 {language_name(language)}이므로 text와 fix는 {language_name(language)}로, why는 한국어로 써라.")
-    schema = _array_of(_object(text=STRING, wrong=BOOLEAN, fix=STRING, why=STRING), "sentences")
+    lang_rule = "" if language == DEFAULT_LANGUAGE else f" 문장은 {language_name(language)}로 써라."
+    schema = _array_of(STRING, "sentences")
     messages = [
         {"role": "system", "content": "너는 우주선의 훈련 로봇이다. 학습자의 노트를 학습해서 다시 설명한다. 오직 JSON으로만 답한다."},
         {"role": "user", "content": (
             f"과목: {record['planet']} / 주제: {record['moon']}\n노트 제목: {record['title']}\n노트 내용:\n{record['text'] or record['title']}\n\n"
-            + (f"이 노트와 이어진 개념 관계(헷갈리기 쉬운 곳): {'; '.join(mixups)}\n" if mixups else "")
-            + f"이 노트 내용을 {MIN_SENTENCES + 1}~{MAX_SENTENCES - 1}개의 짧은 문장으로 차례대로 설명하라. 그중 정확히 1개나 2개 문장에는 "
-            "실제 학습자가 저지를 법한 그럴듯한 오개념을 넣어라(반대로 말하기, 비슷한 개념과 바꾸기, 조건 빼먹기, 원인과 결과 뒤집기). "
-            "티 나게 엉뚱하거나 말투로 들키면 안 된다. 나머지 문장은 노트 내용에 맞게 정확해야 하고, 노트에 없는 사실은 지어내지 마라. "
-            "각 문장: text 문장, wrong 틀린 문장이면 true, fix 틀린 문장이면 바르게 고친 문장(맞는 문장은 빈 문자열), "
-            f"why 틀린 문장이면 무엇이 왜 틀렸는지 한 문장(맞는 문장은 빈 문자열).{lang_rule}\n"
-            '형식: {"sentences": [{"text": "...", "wrong": false, "fix": "", "why": ""}]}'
+            f"이 노트 내용을 {MIN_SENTENCES + 1}~{MAX_SENTENCES - 1}개의 짧은 문장으로 차례대로, 노트에 맞게 정확히 설명하라. "
+            "노트의 핵심 용어를 그대로 쓰고, 노트에 없는 사실은 지어내지 마라. 첫 문장은 무엇에 대한 설명인지 말한다."
+            f"{lang_rule}\n"
+            '형식: {"sentences": ["...", "..."]}'
         )},
     ]
+    terms = list(record.get("terms") or [])
+    for pair in mixups:
+        for name in re.split(r"\s*↔\s*", pair) if "↔" in pair else []:
+            if name and name not in terms:
+                terms.append(name)
     for _ in range(2):
         try:
-            sentences = clean_lesson(_json_reply(messages, "훈련 로봇 출력 형식 오류", STRUCTURED, schema))
+            sentences = clean_sentences(_json_reply(messages, "훈련 로봇 출력 형식 오류", STRUCTURED, schema))
         except AIServiceError:
             sentences = None
-        if sentences:
-            return sentences
+        if not sentences:
+            continue
+        lesson = build_lesson(sentences, terms)
+        if lesson:
+            return lesson
+        # No key word to swap: let the model change one fact of one sentence.
+        for index in sorted(range(1, len(sentences)), key=lambda i: -len(sentences[i])):
+            made = corrupt_with_model(sentences[index], record["text"], language)
+            if made:
+                return [{"text": made[0], "wrong": True, "fix": t, "why": made[1]} if i == index
+                        else {"text": t, "wrong": False, "fix": "", "why": ""} for i, t in enumerate(sentences)]
     raise AIServiceError("훈련 로봇이 출력을 준비하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
 
 

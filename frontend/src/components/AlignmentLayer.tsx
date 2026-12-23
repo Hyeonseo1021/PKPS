@@ -36,7 +36,7 @@ function Observation({ pair, onClose }: { pair: AlignmentPair; onClose: () => vo
   const [error, setError] = useState('');
   const [answer, setAnswer] = useState('');
   const [hint, setHint] = useState(false);
-  const [verdict, setVerdict] = useState<{ correct: boolean | null; reason: string } | null>(null);
+  const [verdict, setVerdict] = useState<{ correct: boolean | null; reason: string; verdict?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
 
@@ -58,7 +58,7 @@ function Observation({ pair, onClose }: { pair: AlignmentPair; onClose: () => vo
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
 
-  const finish = (v: { correct: boolean | null; reason: string }) => {
+  const finish = (v: { correct: boolean | null; reason: string; verdict?: string }) => {
     setVerdict(v);
     void useAppStore.getState().countAchievement('alignments');
   };
@@ -68,7 +68,7 @@ function Observation({ pair, onClose }: { pair: AlignmentPair; onClose: () => vo
     setBusy(true);
     try {
       const res = await fetch(`${API_BASE}/alignment/grade`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify({ question: q.question, expected: q.answer, given: answer.trim() }) });
-      finish(await readApiResponse<{ correct: boolean; reason: string }>(res, '채점하지 못했어요.'));
+      finish(await readApiResponse<{ correct: boolean; reason: string; verdict?: string }>(res, '채점하지 못했어요.'));
     } catch {
       finish({ correct: null, reason: '자동 채점을 못 했어요. 모범 답과 직접 비교해 보세요.' });
     } finally {
@@ -115,7 +115,7 @@ function Observation({ pair, onClose }: { pair: AlignmentPair; onClose: () => vo
             )}
             {verdict && (
               <div className="mt-5 space-y-3">
-                {verdict.correct !== null && <p className={verdict.correct ? 'text-emerald-300' : 'text-rose-200'}>{verdict.correct ? '두 행성을 이었어요!' : '아직 다리가 덜 놓였어요.'} <span className="text-white/65">{verdict.reason}</span></p>}
+                {verdict.correct !== null && <p className={verdict.correct ? 'text-emerald-300' : 'text-rose-200'}>{verdict.verdict === 'partly' ? '다리는 놓였어요. 조금만 더 단단히!' : verdict.correct ? '두 행성을 이었어요!' : '아직 다리가 덜 놓였어요.'} <span className="text-white/65">{verdict.reason}</span></p>}
                 {verdict.correct === null && verdict.reason && <p className="text-white/60">{verdict.reason}</p>}
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
                   <p className="text-sm text-white/50">모범 답</p>

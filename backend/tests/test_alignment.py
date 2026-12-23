@@ -59,11 +59,22 @@ class ApiTests(unittest.TestCase):
             api.make_question(payload, "p")
         self.assertEqual(e.exception.status_code, 503)
 
-    @patch.object(al, "grade_short_answer", return_value={"correct": True, "reason": "좋아요"})
-    def test_grade(self, grade):
-        out = api.grade(api.GradeIn(question="q", expected="e", given="g"), "p")
-        self.assertTrue(out["correct"])
-        grade.assert_called_once_with("q", "e", "g")
+    @patch.object(al, "_json_reply", return_value={"verdict": "partly", "reason": "한쪽만 말했어요"})
+    def test_grade_counts_partly_as_right(self, reply):
+        out = api.grade(api.GradeIn(question="q", expected="e", given="good enough answer"), "p")
+        self.assertEqual((out["correct"], out["verdict"]), (True, "partly"))
+        reply.return_value = {"verdict": "no", "reason": "틀림"}
+        self.assertFalse(al.grade("q", "e", "a wrong answer here")["correct"])
+
+    @patch.object(al, "_json_reply")
+    def test_grade_empty_answer_skips_the_model(self, reply):
+        self.assertEqual(al.grade("q", "e", "  ")["verdict"], "no")
+        reply.assert_not_called()
+
+    @patch.object(al, "_json_reply", return_value={"verdict": "maybe"})
+    def test_grade_bad_verdict_is_an_error(self, _reply):
+        with self.assertRaises(al.AIFormatError):
+            al.grade("q", "e", "some answer text")
 
 
 if __name__ == "__main__":
