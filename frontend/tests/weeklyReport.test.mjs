@@ -63,3 +63,25 @@ test('a quiet week says so', () => {
   assert.equal(r.busiest, null);
   assert.ok(r.advice.length >= 1);
 });
+
+test('training this week from the profile and capsules', () => {
+  const achievements = {
+    crewPoints: 20, voyages: 4, dockings: 2, alignments: 1,
+    confidence: { sure: { n: 10, correct: 3 }, maybe: { n: 0, correct: 0 }, guess: { n: 0, correct: 0 } },
+    badges: { _seeded: `${day(-30)}T00:00:00Z`, 'first-landing': `${day(-20)}T00:00:00Z`, 'city-1': `${day(-1)}T09:00:00`, 'voyage-1': `${day(-2)}T09:00:00` },
+  };
+  const capsules = [
+    { id: 'c1', openedAt: `${day(-1)}T10:00:00`, rating: 'better' },
+    { id: 'c2', openedAt: `${day(-3)}T10:00:00`, rating: 'same' },
+    { id: 'c3', openedAt: null, rating: null },
+    { id: 'c4', openedAt: `${day(-10)}T10:00:00`, rating: 'better' },
+  ];
+  const r = buildWeeklyReport({ planets, records: [], terms: [], days: [], graph: null, now: NOW, achievements, capsules });
+  assert.deepEqual(r.training.medals, ['첫 집중 항해', '첫 도시']);
+  assert.equal(r.training.capsulesOpened, 2);
+  assert.equal(r.training.capsulesGrown, 1);
+  assert.equal(r.training.robot, 'v1.0');
+  assert.ok(r.training.calibration.bias < -0.15);
+  assert.ok(r.advice.some(a => a.includes('확실하다고 고른')));
+  assert.equal(buildWeeklyReport({ planets, records: [], terms: [], days: [], graph: null, now: NOW }).training, null);
+});

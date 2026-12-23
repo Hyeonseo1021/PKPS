@@ -29,6 +29,7 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
   const setConstellationOpen = useAppStore(s => s.setConstellationOpen);
   const capsules = useAppStore(s => s.capsules);
+  const achievements = useAppStore(s => s.achievements);
   const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
   const [now] = useState(() => Date.now());
 
@@ -40,8 +41,8 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
   }, [onClose]);
 
   const report = useMemo(
-    () => buildWeeklyReport({ planets, records, terms, days: stats?.days ?? [], graph, now }),
-    [planets, records, terms, stats, graph, now],
+    () => buildWeeklyReport({ planets, records, terms, days: stats?.days ?? [], graph, now, achievements, capsules }),
+    [planets, records, terms, stats, graph, now, achievements, capsules],
   );
 
   return createPortal(
@@ -127,6 +128,23 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
               <p key={e.planet + e.name} className="mt-2 text-sm text-amber-200/90">{e.planet} {e.name}: {e.daysLeft === 0 ? '오늘' : `${e.daysLeft}일 남음`}</p>
             ))}
           </Section>
+
+          {report.training && (
+            <Section title="훈련 기록">
+              {report.training.medals.length > 0
+                ? <p className="text-white/85">이번 주 받은 훈장: <span className="text-amber-200">{report.training.medals.join(', ')}</span></p>
+                : <p className="text-white/55">이번 주에 새로 받은 훈장은 없어요.</p>}
+              {report.training.capsulesOpened > 0 && (
+                <p className="mt-2 text-sm text-white/70">시간 캡슐 {report.training.capsulesOpened}개를 열었어요{report.training.capsulesGrown > 0 ? ` · 그중 ${report.training.capsulesGrown}개는 그때보다 잘 알았어요` : ''}.</p>
+              )}
+              {report.training.calibration
+                ? <p className="mt-2 text-sm text-white/70">확신도 감(지금까지 {report.training.calibration.rated}개): {report.training.calibration.verdict.split('.')[0]}.</p>
+                : <p className="mt-2 text-sm text-white/50">연습할 때 확신도를 고르면 내 감이 얼마나 맞는지 알려 줘요.</p>}
+              <p className="mt-2 text-sm text-white/55">
+                훈련 로봇 {report.training.robot} · 집중 항해 {report.training.voyages}번 · 도킹 {report.training.dockings}번 · 행성 직렬 {report.training.alignments}번 (지금까지)
+              </p>
+            </Section>
+          )}
 
           <Section title="추천 항로">
             <ol className="list-decimal space-y-2 pl-5 text-white/85">
