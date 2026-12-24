@@ -1,5 +1,5 @@
 @echo off
-rem PKPS: checks the newer features (time capsules, docking, training robot, planet alignment,
+rem PKPS: checks the newer features (time capsules, repair calls, training robot, planet alignment,
 rem tables, medals) against the running backend, Neo4j and LM Studio, in a temporary profile.
 rem Start the app first (start-dev.bat or run-app.bat). The result goes to logs\feature-test.log.
 chcp 65001 >nul

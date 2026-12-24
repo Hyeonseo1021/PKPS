@@ -281,17 +281,22 @@ class LiveCapsuleTests(unittest.TestCase):
         self.assertTrue(caps.delete(self.profile, buried["id"]))
         self.assertEqual(caps.list_capsules(self.profile), [])
 
-    def test_docking_steps_are_kept_on_the_note(self):
-        from unittest.mock import patch
-        from app.services import docking_service as ds
-        steps = ["평균을 구한다", "각 값에서 평균을 뺀다", "차이를 제곱한다", "제곱한 값을 평균 낸다"]
-        with patch.object(ds, "_json_reply", return_value={"process": "분산 계산", "steps": steps}) as reply:
-            first = ds.steps_for_record(self.profile, self.record)
-            again = ds.steps_for_record(self.profile, self.record)
-        self.assertEqual(first["steps"], steps)
-        self.assertEqual(again["steps"], steps)
-        self.assertEqual(again["process"], "분산 계산")
-        self.assertEqual(reply.call_count, 1)
+    def test_old_docking_count_becomes_repairs(self):
+        from app.db.neo4j_client import neo4j_client
+        from app.services import achievement_service as ach
+        with neo4j_client.get_session() as session:
+            session.run("MATCH (p:Profile {id: $id}) SET p.dockings = 3, p.badgesJson = $b", id=self.profile,
+                        b='{"docking-1": "2026-12-22T00:00:00Z"}').consume()
+        now = ach.get(self.profile)
+        self.assertEqual(now["repairs"], 3)
+        self.assertIn("repair-1", now["badges"])
+        self.assertEqual(ach.count(self.profile, "repairs")["repairs"], 4)
+        ach.add_badges(self.profile, {"first-landing": "2026-12-24T00:00:00Z"})
+        self.assertEqual(ach.get(self.profile)["repairs"], 4)
+        with neo4j_client.get_session() as session:
+            props = session.run("MATCH (p:Profile {id: $id}) RETURN properties(p) AS p", id=self.profile).single()["p"]
+        self.assertNotIn("dockings", props)
+        self.assertNotIn("docking-1", props["badgesJson"])
 
     def test_achievements_live_on_the_profile(self):
         from app.services import achievement_service as ach

@@ -63,6 +63,9 @@ class Neo4jClient:
         with driver.session() as session:
             for statement in statements:
                 session.run(statement).consume()
+            # Docking was removed (12/24): drop the steps it kept on notes. Cheap once nothing is left.
+            session.run("MATCH (r:KnowledgeRecord) WHERE r.dockingSteps IS NOT NULL OR r.dockingKey IS NOT NULL "
+                        "OR r.dockingProcess IS NOT NULL REMOVE r.dockingSteps, r.dockingKey, r.dockingProcess").consume()
 
     def close(self):
         if self.driver:

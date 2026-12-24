@@ -53,7 +53,7 @@ export const KnowledgeRecordModal = () => {
   const openPractice = useAppStore(s => s.openPractice);
   const openTalk = useAppStore(s => s.openTalk);
   const openCrew = useAppStore(s => s.openCrew);
-  const openDocking = useAppStore(s => s.openDocking);
+  const openRepair = useAppStore(s => s.openRepair);
   const setCapsuleBuryFor = useAppStore(s => s.setCapsuleBuryFor);
   const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
   const capsuleCount = useAppStore(s => s.capsules.length);
@@ -719,7 +719,7 @@ export const KnowledgeRecordModal = () => {
                   <>
                   <button onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 발표 연습</button>
                   <button onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 로봇 교정</button>
-                  <button onClick={() => openDocking({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 도킹 작전</button>
+                  <button onClick={() => openRepair({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 긴급 고장 신고</button>
                   <button onClick={() => setCapsuleBuryFor(selectedRecord.id)} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">시간 캡슐 묻기</button>
                   {capsuleCount > 0 && <button onClick={() => setCapsuleVaultOpen(true)} className="py-1 text-sm text-white/55 transition-colors hover:text-white">캡슐 보관함 ({capsuleCount})</button>}
                   </>
@@ -835,7 +835,7 @@ export const KnowledgeRecordModal = () => {
                 <div className="col-span-2 bg-panel p-5"><p className="text-sm text-white/70">오늘 복습할 기록</p><p className="mt-1 text-3xl text-white tabular-nums">{dueCount}</p></div>
               </section>
               <button onClick={() => openPractice({ kind: 'moon', moonId: selectedMoonId })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 위성 연습하기</button>
-              <button onClick={() => openDocking({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">도킹 작전 (순서 맞추기)</button>
+              <button onClick={() => openRepair({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">긴급 고장 신고 (응용)</button>
               <button onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">훈련 로봇 교정</button>
               <button onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">발표 연습</button>
               <button onClick={() => setIsIngestModalOpen(true)} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">PDF·웹·글에서 기록 만들기</button>

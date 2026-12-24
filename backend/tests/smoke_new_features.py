@@ -1,5 +1,5 @@
 """Opt-in end-to-end check of the newer features against the running backend, Neo4j and LM Studio:
-achievements, time capsules, docking, the training robot, planet alignment, tables in notes and
+achievements, time capsules, repair calls, the training robot, planet alignment, tables in notes and
 concept extraction. Prints what the AI made (steps, sentences, questions) so its quality can be read
 from the log. Everything lives in a temporary profile that is deleted at the end.
 
@@ -85,7 +85,7 @@ def main():
                                           "content": BACKPROP, "tags": ["smoke"], "understandingLevel": 40}, pid)
         r_reg = call("POST", "/records/", {"moonId": reg["id"], "title": "L1과 L2 규제 비교", "summary": "벌점을 더해 과적합을 막는다",
                                            "content": REGULAR, "tags": ["smoke"], "understandingLevel": 50}, pid)
-        r_var = call("POST", "/records/", {"moonId": var["id"], "title": "분산", "summary": "퍼진 정도",
+        call("POST", "/records/", {"moonId": var["id"], "title": "분산", "summary": "퍼진 정도",
                                            "content": VARIANCE, "tags": ["smoke"], "understandingLevel": 60}, pid)
 
         @scenario("표가 저장·읽기에서 살아남음")
@@ -119,17 +119,17 @@ def main():
             return "(묻기·봉인·도착 전 409·버리기)"
         capsules()
 
-        @scenario("도킹 작전 (AI)")
-        def docking():
-            m = call("POST", "/docking/mission", {"recordId": r_bp["id"]}, pid)
-            show("도킹 단계: " + (m.get("process") or ""), m["steps"])
-            assert 4 <= len(m["steps"]) <= 7, f"단계 수 {len(m['steps'])}"
-            again = call("POST", "/docking/mission", {"recordId": r_bp["id"]}, pid, timeout=10)
-            assert again["steps"] == m["steps"], "저장된 단계를 다시 쓰지 않음"
-            flat = call("POST", "/docking/mission", {"recordId": r_var["id"]}, pid)
-            show("과정이 약한 기록의 단계", flat["steps"])
-            return f"({len(m['steps'])}단계, 두 번째는 저장분)"
-        docking()
+        @scenario("긴급 고장 신고 (AI)")
+        def repair():
+            c = call("POST", "/repair/call", {"recordId": r_bp["id"]}, pid)
+            show("고장 신고", {"report": c["report"], "ask": c["ask"], "concept(힌트)": c["concept"]})
+            assert c["report"] and c["ask"] and "answer" not in c
+            g = call("POST", "/repair/grade", {"callId": c["callId"], "answer": "출력과 정답의 오차로 손실을 구하고, 체인 룰로 기울기를 뒤쪽 층으로 전달해 각 가중치를 기울기 반대 방향으로 고친다.", "hinted": False}, pid)
+            show("채점", {k: g[k] for k in ("verdict", "reason", "answer", "why", "repairs")})
+            assert g["verdict"] in ("good", "partly", "no")
+            call("POST", "/repair/grade", {"callId": c["callId"], "answer": "x"}, pid, ok=(404,))
+            return f"(채점 {g['verdict']}, 누적 {g['repairs']})"
+        repair()
 
         @scenario("훈련 로봇 교정 (AI)")
         def crew():

@@ -66,7 +66,7 @@ test('a quiet week says so', () => {
 
 test('training this week from the profile and capsules', () => {
   const achievements = {
-    crewPoints: 20, voyages: 4, dockings: 2, alignments: 1,
+    crewPoints: 20, voyages: 4, repairs: 2, alignments: 1,
     confidence: { sure: { n: 10, correct: 3 }, maybe: { n: 0, correct: 0 }, guess: { n: 0, correct: 0 } },
     badges: { _seeded: `${day(-30)}T00:00:00Z`, 'first-landing': `${day(-20)}T00:00:00Z`, 'city-1': `${day(-1)}T09:00:00`, 'voyage-1': `${day(-2)}T09:00:00` },
   };

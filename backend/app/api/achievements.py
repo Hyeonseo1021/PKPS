@@ -22,7 +22,7 @@ class Totals(BaseModel):
 
 
 class CountIn(BaseModel):
-    key: Literal["voyages", "dockings", "alignments"]
+    key: Literal["voyages", "repairs", "alignments"]
     by: int = Field(default=1, ge=1, le=100)
 
 
@@ -33,7 +33,8 @@ class BadgesIn(BaseModel):
 class ImportIn(BaseModel):
     crewPoints: int = Field(default=0, ge=0, le=1_000_000)
     voyages: int = Field(default=0, ge=0, le=1_000_000)
-    dockings: int = Field(default=0, ge=0, le=1_000_000)
+    repairs: int = Field(default=0, ge=0, le=1_000_000)
+    dockings: int = Field(default=0, ge=0, le=1_000_000)  # old name, read as repairs
     alignments: int = Field(default=0, ge=0, le=1_000_000)
     confidence: Totals = Totals()
     badges: Dict[str, str] = Field(default_factory=dict, max_length=200)

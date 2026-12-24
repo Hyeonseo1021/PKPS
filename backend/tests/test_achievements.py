@@ -46,6 +46,15 @@ def fake_tx(props):
 
 
 class ServiceTests(unittest.TestCase):
+    def test_old_docking_count_is_read_as_repairs_and_settled_on_write(self):
+        client, state = fake_tx({"dockings": 2, "badgesJson": json.dumps({"docking-1": "2026-12-22"})})
+        with patch.object(ach, "neo4j_client", client):
+            out = ach.add_badges("p", {"city-1": "2026-12-24"})
+        self.assertEqual(out["repairs"], 2)
+        self.assertEqual(out["badges"], {"repair-1": "2026-12-22", "city-1": "2026-12-24"})
+        self.assertEqual((state["props"]["repairs"], state["props"]["dockings"]), (2, None))
+
+
     def test_confidence_adds_up(self):
         client, state = fake_tx({"confidenceJson": json.dumps({"sure": {"n": 1, "correct": 1}})})
         with patch.object(ach, "neo4j_client", client):
@@ -61,7 +70,7 @@ class ServiceTests(unittest.TestCase):
             once = ach.import_local("p", local)
             twice = ach.import_local("p", local)
         self.assertEqual(once, twice)
-        self.assertEqual((twice["crewPoints"], twice["voyages"], twice["dockings"]), (20, 5, 1))
+        self.assertEqual((twice["crewPoints"], twice["voyages"], twice["repairs"]), (20, 5, 1))
         self.assertEqual(twice["confidence"]["sure"], {"n": 4, "correct": 3})
         self.assertEqual(twice["badges"], {"first-landing": "2026-12-20", "city-1": "2026-12-21"})
 

@@ -10,7 +10,7 @@ import { FocusVoyage } from './components/FocusVoyage';
 import { CrewTraining } from './components/CrewTraining';
 import { CapsuleLayer } from './components/Capsules';
 import { BadgeLayer } from './components/BadgeCase';
-import { DockingGame } from './components/DockingGame';
+import { RepairCall } from './components/RepairCall';
 import { AlignmentLayer } from './components/AlignmentLayer';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
@@ -122,7 +122,7 @@ function App() {
         <CrewTraining />
         <CapsuleLayer />
         <BadgeLayer />
-        <DockingGame />
+        <RepairCall />
         <AlignmentLayer />
         {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />

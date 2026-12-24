@@ -198,12 +198,12 @@ interface AppState {
   countAchievement: (key: CounterKey) => Promise<void>;
   addConfidence: (totals: Totals) => Promise<void>;
   addBadges: (earned: Record<string, string>) => Promise<void>;
-  dockingScope: { moonId: string; recordId?: string } | null;
+  repairScope: { moonId: string; recordId?: string } | null;
   alignmentPair: AlignmentPair | null;
   openAlignment: (pair: AlignmentPair) => void;
   closeAlignment: () => void;
-  openDocking: (scope: { moonId: string; recordId?: string }) => void;
-  closeDocking: () => void;
+  openRepair: (scope: { moonId: string; recordId?: string }) => void;
+  closeRepair: () => void;
   setBadgeCaseOpen: (open: boolean) => void;
   setCapsuleVaultOpen: (open: boolean) => void;
   openCrew: (scope: { moonId: string; recordId?: string }) => void;
@@ -630,12 +630,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (get().profileId === profileId) set({ achievements: data });
     } catch { /* tried again on the next change */ }
   },
-  dockingScope: null,
+  repairScope: null,
   alignmentPair: null,
   openAlignment: (pair) => set({ alignmentPair: pair, isSidebarOpen: false }),
   closeAlignment: () => set({ alignmentPair: null }),
-  openDocking: (scope) => set({ dockingScope: scope, isSidebarOpen: false }),
-  closeDocking: () => set({ dockingScope: null }),
+  openRepair: (scope) => set({ repairScope: scope, isSidebarOpen: false }),
+  closeRepair: () => set({ repairScope: null }),
   setBadgeCaseOpen: (open) => set({ badgeCaseOpen: open, isSidebarOpen: false }),
   setCapsuleVaultOpen: (open) => set({ capsuleVaultOpen: open, isSidebarOpen: false }),
   openCrew: (scope) => set({ crewScope: scope, isSidebarOpen: false }),
