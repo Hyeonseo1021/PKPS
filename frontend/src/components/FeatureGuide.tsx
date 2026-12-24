@@ -18,6 +18,7 @@ export const FeatureGuide = ({ onClose }: { onClose: () => void }) => {
     const s = store.getState();
     if (action === 'search') s.setSearchOpen(true);
     else if (action === 'focus') s.setFocusOpen(true);
+    else if (action === 'radio') s.setRadioOpen(true);
     else if (action === 'badges') s.setBadgeCaseOpen(true);
     else if (action === 'weekly') s.setWeeklyOpen(true);
     else if (action === 'constellation') s.setConstellationOpen(true);

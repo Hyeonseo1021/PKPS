@@ -73,7 +73,7 @@ app.add_middleware(
 
 from fastapi.staticfiles import StaticFiles
 
-from app.api import achievements, alignment, assets, backup, capsules, concepts, crew, exploration, repair, expressions, imports, missions, moons, planets, practice, profiles, records, reminder, search, speech, status, talks, terms
+from app.api import achievements, alignment, assets, backup, capsules, concepts, crew, exploration, radio, repair, expressions, imports, missions, moons, planets, practice, profiles, records, reminder, search, speech, status, talks, terms
 
 app.include_router(planets.router, prefix="/api/planets", tags=["planets"])
 app.include_router(moons.router, prefix="/api/moons", tags=["moons"])
@@ -95,6 +95,7 @@ app.include_router(exploration.router, prefix="/api/exploration", tags=["explora
 app.include_router(expressions.router, prefix="/api/expressions", tags=["expressions"])
 app.include_router(crew.router, prefix="/api/crew", tags=["crew"])
 app.include_router(repair.router, prefix="/api/repair", tags=["repair"])
+app.include_router(radio.router, prefix="/api/radio", tags=["radio"])
 app.include_router(capsules.router, prefix="/api/capsules", tags=["capsules"])
 app.include_router(alignment.router, prefix="/api/alignment", tags=["alignment"])
 app.include_router(achievements.router, prefix="/api/achievements", tags=["achievements"])

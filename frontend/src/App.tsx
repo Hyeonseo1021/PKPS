@@ -11,6 +11,7 @@ import { CrewTraining } from './components/CrewTraining';
 import { CapsuleLayer } from './components/Capsules';
 import { BadgeLayer } from './components/BadgeCase';
 import { RepairCall } from './components/RepairCall';
+import { RadioPlayer } from './components/RadioPlayer';
 import { AlignmentLayer } from './components/AlignmentLayer';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
@@ -123,6 +124,7 @@ function App() {
         <CapsuleLayer />
         <BadgeLayer />
         <RepairCall />
+        <RadioPlayer />
         <AlignmentLayer />
         {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />
