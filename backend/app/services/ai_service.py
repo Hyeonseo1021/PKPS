@@ -187,7 +187,12 @@ def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | No
         raise AIFormatError("로컬 AI 서버가 빈 응답을 보냈습니다. 다시 시도해 주세요.")
     return content.strip()
 
-def generate_feynman_question(topic_name: str, content: str, language: str = DEFAULT_LANGUAGE, relation: str | None = None) -> str:
+def _persona_line(persona: str | None) -> str:
+    return f" 너의 성격: {persona} 말투와 묻는 방식에만 이 성격이 드러나게 하라." if persona else ""
+
+
+def generate_feynman_question(topic_name: str, content: str, language: str = DEFAULT_LANGUAGE, relation: str | None = None,
+                              persona: str | None = None, memory: dict | None = None) -> str:
     """
     Generates a Feynman technique question based on the user's actual record content,
     asked in the planet's study language.
@@ -201,7 +206,13 @@ def generate_feynman_question(topic_name: str, content: str, language: str = DEF
         name = language_name(language)
         system = f"너는 지구인의 지식을 테스트하는 외계인 학자이다. 지구인은 지금 {name}로 말하기를 연습하고 있다. 반드시 {name}로만 질문 한 문장을 작성하라. 한국어나 번역, 자기소개, 해설은 쓰지 말고 물음표로 끝내라."
         instruction = f"이 내용 중에서 가장 핵심이 되는 한 가지 개념을 골라, 그걸 전혀 모르는 사람에게 어떻게 설명할지 묻는 질문을 {name}로 한 문장만 작성해 주세요. 말로 대답하기 좋은 자연스러운 구어체로, 마지막에 물음표를 붙여 주세요."
-    if relation:
+    system += _persona_line(persona)
+    if memory:
+        # The alien remembers the last call on this note that went badly, and goes back to the gap.
+        instruction += (f" 지난번 통화에서 지구인은 이 질문에 잘 답하지 못했다: \"{memory['question'][:300]}\" "
+                        f"(그때 평가: {memory['feedback'][:300]}). 이번에는 그때 부족했던 부분을 다른 각도에서 다시 확인하는 질문을 하라. "
+                        "같은 질문을 되풀이하지 말고, '지난번에' 같은 말도 붙이지 마라.")
+    elif relation:
         # From the concept map: ask about how two ideas connect, the best test of understanding.
         instruction += f" 단, 이번에는 개념 지도에 있는 이 관계를 설명하게 하는 질문으로 하라: {relation}. 관계를 그대로 말해 주지 말고, 왜 그런지나 어떻게 다른지를 묻는다."
     messages = [
@@ -242,7 +253,7 @@ def _repeats(question: str, earlier: list[str], threshold: float = 0.6) -> bool:
 
 
 def generate_follow_up(topic_name: str, content: str, question: str, answer: str,
-                       follow_ups: list[dict] | None = None, language: str = DEFAULT_LANGUAGE) -> str | None:
+                       follow_ups: list[dict] | None = None, language: str = DEFAULT_LANGUAGE, persona: str | None = None) -> str | None:
     """Asks about the weakest point of the learner's explanation, or returns None when it is complete.
 
     The model first lists what the learner already said and what is still missing, then asks
@@ -260,6 +271,7 @@ def generate_follow_up(topic_name: str, content: str, question: str, answer: str
             "missing: 정답 기준 지식의 핵심 중 covered에 없거나, 지구인이 틀리게 말한 것을 짧게 나열. 이미 말한 것은 절대 넣지 마라.\n"
             f"question: missing 중 가장 중요한 하나만 {style} 한 문장으로 묻고 물음표로 끝내라. "
             "이미 물어본 질문과 같은 것을 묻지 마라. missing이 비었으면 question은 빈 문자열로 둬라."
+            + _persona_line(persona)
         )},
         {"role": "user", "content": f"정답 기준 지식:\n[주제: {topic_name}]\n{content}\n\n지금까지의 대화:\n{_conversation(question, answer, follow_ups)}"},
     ]
@@ -281,7 +293,7 @@ def generate_follow_up(topic_name: str, content: str, question: str, answer: str
 
 
 def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer: str, language: str = DEFAULT_LANGUAGE,
-                            follow_ups: list[dict] | None = None) -> dict:
+                            follow_ups: list[dict] | None = None, persona: str | None = None) -> dict:
     """
     Evaluates the user's answer based on the original content. For non-Korean planets
     the feedback also corrects grammar and expression in the study language.
@@ -300,6 +312,8 @@ def evaluate_feynman_answer(topic_name: str, content: str, question: str, answer
             f" 어색하거나 틀린 {name} 표현을 최대 3개까지 '원래 표현 → 자연스러운 표현' 형식으로 고쳐 주고,"
             " 고칠 것이 없으면 잘한 표현을 하나 칭찬하라. 피드백 안에는 대괄호를 쓰지 마라."
         )
+    if persona:
+        instruction += f" 피드백 말투에는 너의 성격({persona})이 살짝 드러나게 하되, 점수와 내용 평가는 성격과 상관없이 똑같이 정확하게 하라."
     messages = [
         {"role": "system", "content": "너는 지식을 평가하는 외계인이다. 결과를 오직 다음 포맷으로만 반환하라. 다른 말은 절대 덧붙이지 마라.\n[SCORE: (1부터 5까지 숫자)]\n[FEEDBACK: (피드백 내용)]"},
         {"role": "user", "content": (

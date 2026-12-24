@@ -8,9 +8,14 @@ import { KoreanMeaning } from './KoreanMeaning';
 import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/voice';
 import { speakingFeedback, type SpeakingFeedback } from '../utils/speakingFeedback';
 import { SpeakingFeedbackPanel } from './SpeakingFeedbackPanel';
+import { subject } from '../utils/focusVoyage';
 
 interface CallTurn { question: string; answer: string }
+/** The planet's alien (see backend alien_service) and the earlier call it remembers. */
+interface Persona { id: string; name: string; title: string }
+interface Memory { date: string; question: string; score: number }
 const MAX_FOLLOW_UPS = 2;
+const memoryDate = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '지난번' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
 
 export const AlienEncounterModal = () => {
   const alienEncounterPlanetId = useAppStore(s => s.alienEncounterPlanetId);
@@ -47,6 +52,8 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
   const [inFollowUp, setInFollowUp] = useState(false);
   const spokenAnswers = useRef<Transcription[]>([]);
   const [speech, setSpeech] = useState<SpeakingFeedback | null>(null);
+  const [persona, setPersona] = useState<Persona | null>(null);
+  const [memory, setMemory] = useState<Memory | null>(null);
 
   // The planet's language decides what the alien speaks and what Whisper listens for.
   const studyLanguage = getStudyLanguage(planet.language);
@@ -86,7 +93,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
       fetch(`${API_BASE}/missions/daily?${params}`, {
         headers: { 'X-Profile-Id': profileId ?? '' }, signal: controller.signal
       })
-        .then(res => readApiResponse<{ question?: unknown; record_id?: unknown }>(res, '질문을 가져오지 못했습니다. 다시 시도해 주세요.'))
+        .then(res => readApiResponse<{ question?: unknown; record_id?: unknown; persona?: Persona | null; memory?: Memory | null }>(res, '질문을 가져오지 못했습니다. 다시 시도해 주세요.'))
         .then(data => {
           if (cancelled) return;
           if (typeof data.question !== 'string' || !data.question.trim()) {
@@ -97,6 +104,8 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
           }
           setRecordId(data.record_id);
           setQuestion(data.question);
+          setPersona(data.persona ?? null);
+          setMemory(data.memory ?? null);
           timer = window.setTimeout(() => setStatus('questioning'), 1500);
         })
         .catch(err => {
@@ -229,6 +238,11 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
               <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444] animate-pulse shadow-[0_0_12px_rgba(var(--danger-rgb),0.9)]" />
               <span className="text-white/95 tracking-[0.2em] text-sm font-medium pt-px uppercase">통화 중</span>
             </div>
+            {persona && (
+              <div className="self-start rounded-full border border-white/10 bg-white/5 px-5 py-2 backdrop-blur-md">
+                <p className="text-sm text-white/90">{persona.name} <span className="text-white/55">· {persona.title}</span></p>
+              </div>
+            )}
             <div className="bg-hologram-cyan/10 backdrop-blur-md px-5 py-2 rounded-full border border-hologram-cyan/20 self-start">
               <p className="text-hologram-cyan/90 text-xs tracking-[0.2em] font-medium uppercase">
                 행성: {planet.name} | 언어: {studyLanguage.label}
@@ -262,6 +276,11 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                 )}
               </div>
 
+              {memory && !inFollowUp && (status === 'questioning' || status === 'answering') && (
+                <p className="mb-4 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm leading-6 text-white/70">
+                  {subject(persona?.name ?? '외계인')} 지난 통화를 기억해요. {memoryDate(memory.date)}에 "{memory.question}" 질문에서 {memory.score}점이었죠. 그때 부족했던 부분을 다시 물어볼게요.
+                </p>
+              )}
               <p role={status === 'error' ? 'alert' : undefined} className="text-white/95 text-2xl font-normal tracking-wide leading-relaxed">
                 {status === 'connecting' && "AI가 학습 기록을 읽고 질문을 만들고 있습니다..."}
                 {(status === 'questioning' || status === 'answering') && question}
