@@ -6,7 +6,6 @@ import { badgeStates, newlyEarned, type Badge, type BadgeContext, type BadgeGrou
 import { calibrate } from '../utils/confidence';
 import { moonGrowth } from '../utils/moonGrowth';
 
-const readNumber = (key: string) => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
 
 /** Everything the medals look at, from the store and the small counters kept in this browser. */
 function useBadgeContext(): BadgeContext | null {
@@ -45,7 +44,7 @@ function useBadgeContext(): BadgeContext | null {
       concepts: graph.concepts.length, crossLinks,
       capsulesBuried: capsules.length, capsulesGrown: capsules.filter(c => c.rating === 'better').length,
       robotPoints: achievements.crewPoints, voyages: achievements.voyages,
-      defenseBest: Math.max(0, ...planets.map(p => readNumber(`pkps-defense-best-${p.id}`))),
+      defenseBest: Math.max(0, ...Object.values(achievements.defense ?? {})),
       repairs: achievements.repairs, alignments: achievements.alignments,
       calibratedRated: calibration?.rated ?? 0, calibratedBias: calibration?.bias ?? null,
     };
@@ -109,7 +108,7 @@ function Case({ ctx, earnedAt, onClose }: { ctx: BadgeContext; earnedAt: Record<
             </ul>
           </section>
         ))}
-        <p className="mt-6 text-xs text-white/40">공부 시간은 최근 140일 기록으로 셈해요. 방어전 최고 기록은 이 컴퓨터에 저장돼요.</p>
+        <p className="mt-6 text-xs text-white/40">공부 시간은 최근 140일 기록으로 셈해요. 훈장 기록은 모두 프로필에 저장돼 백업에도 들어가요.</p>
       </div>
     </div>
   );

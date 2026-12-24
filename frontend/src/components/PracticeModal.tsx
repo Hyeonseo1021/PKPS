@@ -13,7 +13,7 @@ import { useAlienVoice, useVoiceRecorder, type Transcription } from '../utils/vo
 import { ENABLED_KEY, emptyTotals, tally, type Confidence } from '../utils/confidence';
 import { ConfidenceBar, ConfidenceReport } from './ConfidenceGauge';
 import { RaceTrack } from './RaceTrack';
-import { raceKey, readRun, saveRun, verdict, type Run } from '../utils/race';
+import { raceKey, verdict, type Run } from '../utils/race';
 
 
 // quick: no AI, starts at once (used by space events).
@@ -166,8 +166,11 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const start = async (mode: Mode, fresh = false) => {
     setLastMode(mode);
     setConfidence(null);
-    raceKeyRef.current = profileId ? raceKey(profileId, scope, mode) : null;
-    setGhost(raceKeyRef.current ? readRun(raceKeyRef.current) : null);
+    const key = profileId ? raceKey(scope, mode) : null;
+    raceKeyRef.current = key;
+    setGhost(null);
+    // The last round of this scope and mode, from the profile; it joins as the ghost once it arrives.
+    if (key) void useAppStore.getState().loadRace(key).then(run => { if (raceKeyRef.current === key) setGhost(run); });
     setRaceLine('');
     setRaceSeconds(0);
     timeline.current = [];
@@ -277,7 +280,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       const run: Run = { at: new Date().toISOString(), total: all.length, correct: all.filter(r => r.correct).length,
         seconds: Math.round((clockNow() - startedAt.current) / 1000), answers: timeline.current };
       if (ghost) setRaceLine(verdict(ghost, run));
-      saveRun(key, run);
+      void useAppStore.getState().saveRace(key, run);
     }
     if (all.some(r => r.confidence)) {
       void addConfidence(tally(all));

@@ -87,6 +87,48 @@ class ServiceTests(unittest.TestCase):
             ach.count("p", "hacks", 1)
 
 
+class RecordTests(unittest.TestCase):
+    RUN = {"at": "2026-12-24T01:00:00Z", "total": 4, "correct": 3, "seconds": 61.5, "answers": [[10, True], [20, False], [30, True], [61, True]]}
+
+    def test_defense_keeps_the_best(self):
+        client, state = fake_tx({"defenseJson": json.dumps({"p1": 500})})
+        with patch.object(ach, "neo4j_client", client):
+            self.assertEqual(ach.set_defense("p", "p1", 300)["defense"], {"p1": 500})
+            self.assertEqual(ach.set_defense("p", "p1", 900)["defense"], {"p1": 900})
+            self.assertEqual(ach.set_defense("p", "p2", 40)["defense"], {"p1": 900, "p2": 40})
+
+    def test_clean_run(self):
+        self.assertEqual(ach.clean_run(self.RUN)["answers"][1], [20.0, False])
+        self.assertIsNone(ach.clean_run({"total": 0}))
+        self.assertIsNone(ach.clean_run("x"))
+        self.assertEqual(ach.clean_run({**self.RUN, "correct": 99})["correct"], 4)
+
+    def test_races_are_capped_oldest_first(self):
+        races = {f"k{i}": {**self.RUN, "at": f"2026-12-{i % 28 + 1:02d}T00:{i % 60:02d}:00Z"} for i in range(ach.MAX_RACES + 20)}
+        capped = ach._capped(races)
+        self.assertEqual(len(capped), ach.MAX_RACES)
+        self.assertEqual(min(r["at"] for r in capped.values()) >= min(r["at"] for r in races.values()), True)
+
+    def test_import_takes_defense_of_own_planets_and_new_races(self):
+        client, state = fake_tx({"defenseJson": json.dumps({"p1": 900}), "racesJson": json.dumps({"moon.m.mixed": self.RUN})})
+        session = client.get_session.return_value.__enter__.return_value
+        def run(query, **kw):
+            result = MagicMock()
+            if "pl:Planet" in query:
+                return [{"id": "p1"}, {"id": "p2"}]
+            result.single.return_value = {"races": state["props"].get("racesJson")}
+            return result
+        session.run.side_effect = run
+        newer = {**self.RUN, "correct": 1}
+        local = {"defense": {"p1": 400, "p2": 700, "other": 999}, "races": {"moon.m.mixed": newer, "record.r.cloze": self.RUN}}
+        with patch.object(ach, "neo4j_client", client):
+            out = ach.import_local("p", local)
+        self.assertEqual(out["defense"], {"p1": 900, "p2": 700})
+        races = json.loads(state["props"]["racesJson"])
+        self.assertEqual(races["moon.m.mixed"]["correct"], 3)
+        self.assertIn("record.r.cloze", races)
+
+
 class ApiTests(unittest.TestCase):
     def test_validation(self):
         with self.assertRaises(ValidationError):

@@ -1,14 +1,15 @@
-// Racing your past self: a practice round with the same scope and mode keeps its timeline, and the
-// next round runs against it as a ghost ship. Pure, so it can be tested.
+// Racing your past self: a practice round with the same scope and mode keeps its timeline (on the
+// profile, see the store's loadRace/saveRace), and the next round runs against it as a ghost ship.
+// Pure, so it can be tested.
 
 export interface Run { at: string; total: number; correct: number; seconds: number; answers: [number, boolean][] }
 
 /** The same scope and the same way of practising race each other. Events and weak-spot picks (a
  *  different set each time) don't. */
-export function raceKey(profileId: string, scope: { kind: string } & Record<string, unknown>, mode: string): string | null {
+export function raceKey(scope: { kind: string } & Record<string, unknown>, mode: string): string | null {
   if (scope.kind === 'event' || scope.kind === 'weak') return null;
   const id = scope.kind === 'planet' ? scope.planetId : scope.kind === 'moon' ? scope.moonId : scope.kind === 'record' ? scope.recordId : '';
-  return `pkps.race.${profileId}.${scope.kind}.${String(id ?? '')}.${mode}`;
+  return `${scope.kind}.${String(id ?? '')}.${mode}`;
 }
 
 /** Share of the round the ghost had answered after `seconds`. */
@@ -33,9 +34,3 @@ export function verdict(prev: Run, now: Run): string {
   return `${win ? '과거의 나를 이겼어요! ' : ''}${score} ${time}`;
 }
 
-export function readRun(key: string): Run | null {
-  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as Run : null; } catch { return null; }
-}
-export function saveRun(key: string, run: Run) {
-  try { localStorage.setItem(key, JSON.stringify(run)); } catch { /* not kept */ }
-}

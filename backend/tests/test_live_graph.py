@@ -298,6 +298,17 @@ class LiveCapsuleTests(unittest.TestCase):
         self.assertNotIn("dockings", props)
         self.assertNotIn("docking-1", props["badgesJson"])
 
+    def test_defense_and_races_live_on_the_profile(self):
+        from app.services import achievement_service as ach
+        run = {"at": "2026-12-24T01:00:00Z", "total": 2, "correct": 1, "seconds": 20, "answers": [[8, True], [20, False]]}
+        self.assertIsNone(ach.get_race(self.profile, "moon.m.mixed"))
+        self.assertTrue(ach.save_race(self.profile, "moon.m.mixed", run))
+        self.assertEqual(ach.get_race(self.profile, "moon.m.mixed")["answers"], [[8.0, True], [20.0, False]])
+        ach.set_defense(self.profile, "planet-x", 1200)
+        self.assertEqual(ach.set_defense(self.profile, "planet-x", 800)["defense"], {"planet-x": 1200})
+        with self.assertRaises(LookupError):
+            ach.get_race("no-such-profile", "k")
+
     def test_achievements_live_on_the_profile(self):
         from app.services import achievement_service as ach
         self.assertEqual(ach.get(self.profile)["voyages"], 0)

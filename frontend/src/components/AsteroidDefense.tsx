@@ -13,8 +13,6 @@ type Spark = { x: number; y: number; vx: number; vy: number; life: number; color
 type Float = { text: string; x: number; y: number; t: number; life: number; color: string };
 
 const today = () => new Date().toLocaleDateString('sv-SE');
-const bestKey = (planetId: string) => `pkps-defense-best-${planetId}`;
-const readBest = (planetId: string) => { try { return Number(localStorage.getItem(bestKey(planetId))) || 0; } catch { return 0; } };
 const STARS = Array.from({ length: 140 }, (_, i) => ({ x: (i * 0.6180339) % 1, y: (i * 0.4142135) % 1, r: 0.4 + ((i * 7) % 10) / 9, s: 0.004 + ((i * 13) % 10) / 1500 }));
 
 /** Wraps text into at most two lines that fit `width`, the second ending in "…" if cut. */
@@ -60,7 +58,10 @@ export const AsteroidDefense = () => {
   const [mode, setMode] = useState<Mode>('read');
   const [typed, setTyped] = useState('');
   const [missFlash, setMissFlash] = useState(0);
-  const [best, setBest] = useState(() => (planetId ? readBest(planetId) : 0));
+  // The best score is kept on the profile; this follows it, and a new best shows at once.
+  const savedBest = useAppStore(s => (planetId ? s.achievements?.defense?.[planetId] ?? 0 : 0));
+  const [shownBest, setBest] = useState(0);
+  const best = Math.max(savedBest, shownBest);
   const [summary, setSummary] = useState<{ score: number; hits: number; shots: number; bestCombo: number; won: boolean; missed: { prompt: string; answer: string }[]; newBest: boolean } | null>(null);
   const [saveError, setSaveError] = useState('');
   const phaseRef = useRef(phase);
@@ -88,8 +89,8 @@ export const AsteroidDefense = () => {
     const results = Object.entries(g.results);
     const missedIds = new Set(results.filter(([, ok]) => !ok).map(([id]) => id));
     const missed = planetTerms.filter(t => missedIds.has(t.id)).map(t => ({ prompt: t.definition, answer: t.term }));
-    const newBest = g.score > readBest(planetId);
-    if (newBest) { try { localStorage.setItem(bestKey(planetId), String(g.score)); } catch { /* best score is a nicety */ } setBest(g.score); }
+    const newBest = g.score > best;
+    if (newBest) { setBest(g.score); void useAppStore.getState().setDefenseBest(planetId, g.score); }
     setSummary({ score: g.score, hits: g.hits, shots: g.shots, bestCombo: g.bestCombo, won: g.over === 'won', missed, newBest });
     setPhase('over');
     if (results.length === 0) return;
@@ -106,7 +107,7 @@ export const AsteroidDefense = () => {
     } catch (cause) {
       setSaveError(requestErrorMessage(cause, '결과를 저장하지 못했습니다. 백엔드 연결을 확인해 주세요.'));
     }
-  }, [planetId, planetTerms, profileId, fetchTerms, fetchStudyStats, stop]);
+  }, [planetId, planetTerms, profileId, fetchTerms, fetchStudyStats, stop, best]);
 
   // Effects for what happened, in field coordinates (0..1).
   const react = useCallback((events: GameEvent[]) => {

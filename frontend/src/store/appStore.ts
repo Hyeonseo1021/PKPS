@@ -6,7 +6,8 @@ import type { ProbeRequest } from '../utils/exploration.ts';
 import type { ConceptGraph } from '../utils/concepts.ts';
 import type { Capsule } from '../utils/capsules.ts';
 import type { AlignmentPair } from '../utils/alignment.ts';
-import { hasLocalData, importedKey, localAchievements, type Achievements, type CounterKey } from '../utils/achievements.ts';
+import { hasLocalData, importedKey, localAchievements, localRecords, recordsImportedKey, type Achievements, type CounterKey } from '../utils/achievements.ts';
+import type { Run } from '../utils/race.ts';
 import type { Totals } from '../utils/confidence.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 import type { PlanetKind } from '../utils/planetSurface';
@@ -198,6 +199,9 @@ interface AppState {
   countAchievement: (key: CounterKey) => Promise<void>;
   addConfidence: (totals: Totals) => Promise<void>;
   addBadges: (earned: Record<string, string>) => Promise<void>;
+  setDefenseBest: (planetId: string, score: number) => Promise<void>;
+  loadRace: (key: string) => Promise<Run | null>;
+  saveRace: (key: string, run: Run) => Promise<void>;
   repairScope: { moonId: string; recordId?: string } | null;
   alignmentPair: AlignmentPair | null;
   openAlignment: (pair: AlignmentPair) => void;
@@ -596,6 +600,19 @@ export const useAppStore = create<AppState>((set, get) => ({
         }
         try { localStorage.setItem(importedKey(profileId), '1'); } catch { /* asked again next time */ }
       }
+      // Once more for the defence bests and race rounds, which moved to the profile later.
+      let recordsDone = true;
+      try { recordsDone = localStorage.getItem(recordsImportedKey(profileId)) === '1'; } catch { recordsDone = true; }
+      if (!recordsDone) {
+        let keys: string[] = [];
+        try { keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ''); } catch { keys = []; }
+        const { defense, races } = localRecords(profileId, keys, key => { try { return localStorage.getItem(key); } catch { return null; } });
+        if (Object.keys(defense).length || Object.keys(races).length) {
+          const res = await fetch(`${API_BASE}/achievements/import`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ defense, races }) });
+          await readApiResponse(res, '예전 방어전·레이스 기록을 옮기지 못했습니다.');
+        }
+        try { localStorage.setItem(recordsImportedKey(profileId), '1'); } catch { /* asked again next time */ }
+      }
       const res = await fetch(`${API_BASE}/achievements/`, { headers: { 'X-Profile-Id': profileId } });
       const data = await readApiResponse<Achievements>(res, '훈장 기록을 불러오지 못했습니다.');
       if (get().profileId === profileId) set({ achievements: data });
@@ -629,6 +646,31 @@ export const useAppStore = create<AppState>((set, get) => ({
       const data = await readApiResponse<Achievements>(res, '훈장을 저장하지 못했습니다.');
       if (get().profileId === profileId) set({ achievements: data });
     } catch { /* tried again on the next change */ }
+  },
+  setDefenseBest: async (planetId, score) => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/defense`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ planetId, score }) });
+      const data = await readApiResponse<Achievements>(res, '최고 기록을 저장하지 못했습니다.');
+      if (get().profileId === profileId) set({ achievements: data });
+    } catch { /* the screen showed it anyway */ }
+  },
+  loadRace: async (key) => {
+    const profileId = get().profileId;
+    if (!profileId) return null;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/race?key=${encodeURIComponent(key)}`, { headers: { 'X-Profile-Id': profileId } });
+      return (await readApiResponse<{ run: Run | null }>(res, '지난 기록을 불러오지 못했습니다.')).run;
+    } catch { return null; }
+  },
+  saveRace: async (key, run) => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/race`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ key, run }) });
+      await readApiResponse(res, '레이스 기록을 저장하지 못했습니다.');
+    } catch { /* the next round races the one before */ }
   },
   repairScope: null,
   alignmentPair: null,
