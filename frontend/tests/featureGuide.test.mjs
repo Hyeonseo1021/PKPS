@@ -13,6 +13,6 @@ test('search by name, extra words and several words', () => {
   assert.deepEqual(searchGuide('').length, GUIDE.length);
   assert.deepEqual(searchGuide('뽀모도로').flatMap(s => s.items.map(i => i.name)), ['집중 항해']);
   assert.ok(searchGuide('캡슐').flatMap(s => s.items).length >= 2);
-  assert.deepEqual(searchGuide('응용').flatMap(s => s.items.map(i => i.name)), ['긴급 고장 신고']);
+  assert.deepEqual(searchGuide('응용').flatMap(s => s.items.map(i => i.name)), ['실전 문제']);
   assert.deepEqual(searchGuide('없는기능'), []);
 });

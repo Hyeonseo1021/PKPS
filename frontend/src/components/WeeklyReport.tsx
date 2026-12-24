@@ -141,7 +141,7 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
                 ? <p className="mt-2 text-sm text-white/70">확신도 감(지금까지 {report.training.calibration.rated}개): {report.training.calibration.verdict.split('.')[0]}.</p>
                 : <p className="mt-2 text-sm text-white/50">연습할 때 확신도를 고르면 내 감이 얼마나 맞는지 알려 줘요.</p>}
               <p className="mt-2 text-sm text-white/55">
-                훈련 로봇 {report.training.robot} · 집중 항해 {report.training.voyages}번 · 고장 수리 {report.training.repairs}번 · 행성 직렬 {report.training.alignments}번 (지금까지)
+                훈련 로봇 {report.training.robot} · 집중 항해 {report.training.voyages}번 · 실전 문제 {report.training.repairs}번 · 행성 직렬 {report.training.alignments}번 (지금까지)
               </p>
             </Section>
           )}

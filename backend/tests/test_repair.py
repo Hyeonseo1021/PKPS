@@ -9,7 +9,7 @@ from app.services.ai_service import AIFormatError, AIServiceError
 
 RECORD = {"id": "r1", "title": "규제", "text": "규제는 과적합을 막으려고 손실에 벌점을 더한다. L1은 일부 가중치를 0으로 만든다.",
           "moonId": "m1", "moon": "규제", "planetId": "p1", "planet": "머신러닝", "language": "ko", "terms": []}
-CALL = {"report": "탐사 로봇의 지형 인식 모델이 훈련 지형에서는 99% 맞히는데 새 행성에서는 60%만 맞혀요.",
+CALL = {"report": "사진 분류 모델이 훈련 데이터에서는 99% 맞히는데 새로 모은 사진에서는 60%만 맞혀요.",
         "ask": "무엇이 문제이고 어떻게 고쳐야 하나요?", "answer": "과적합이므로 손실에 벌점을 더하는 규제를 쓴다.",
         "concept": "규제", "why": "노트의 규제와 과적합 내용."}
 
@@ -34,6 +34,13 @@ class WriteTests(unittest.TestCase):
     def test_empty_parts_are_a_format_error(self, _reply):
         with self.assertRaises(AIFormatError):
             rs.write_call(RECORD)
+
+    def test_asks_for_a_real_situation_of_the_subject(self):
+        with patch.object(rs, "_json_reply", return_value=CALL) as reply:
+            rs.write_call(RECORD)
+        prompt = reply.call_args[0][0][1]["content"]
+        self.assertIn("'머신러닝' 과목에서 실제로", prompt)
+        self.assertIn("우주선, SF", prompt)
 
     def test_foreign_language_rule(self):
         with patch.object(rs, "_json_reply", return_value=CALL) as reply:

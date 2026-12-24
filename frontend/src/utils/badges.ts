@@ -34,8 +34,8 @@ export const BADGES: Badge[] = [
   { id: 'robot-v1', name: '로봇 정비사', desc: '훈련 로봇을 v1.0으로', group: '훈련', goal: 16, value: c => c.robotPoints },
   { id: 'robot-v4', name: '수석 정비사', desc: '훈련 로봇을 v4.0으로', group: '훈련', goal: 85, value: c => c.robotPoints },
   { id: 'defense-15', name: '방어 사령관', desc: '소행성 방어전 15개 격추', group: '훈련', goal: 15, value: c => c.defenseBest },
-  { id: 'repair-1', name: '첫 수리', desc: '긴급 고장 신고를 해결했어요', group: '훈련', goal: 1, value: c => c.repairs },
-  { id: 'repair-10', name: '베테랑 정비사', desc: '긴급 고장 신고를 10번 해결했어요', group: '훈련', goal: 10, value: c => c.repairs },
+  { id: 'repair-1', name: '첫 실전', desc: '실전 문제를 풀었어요', group: '훈련', goal: 1, value: c => c.repairs },
+  { id: 'repair-10', name: '실전 감각', desc: '실전 문제를 10번 풀었어요', group: '훈련', goal: 10, value: c => c.repairs },
   { id: 'calibrated', name: '정확한 감', desc: '확신도 30개 이상, 감이 정확한 편', group: '훈련', goal: 30,
     value: c => (c.calibratedBias !== null && Math.abs(c.calibratedBias) <= 0.1 ? c.calibratedRated : Math.min(c.calibratedRated, 29)) },
 ];

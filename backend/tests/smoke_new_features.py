@@ -119,10 +119,10 @@ def main():
             return "(묻기·봉인·도착 전 409·버리기)"
         capsules()
 
-        @scenario("긴급 고장 신고 (AI)")
+        @scenario("실전 문제 (AI)")
         def repair():
             c = call("POST", "/repair/call", {"recordId": r_bp["id"]}, pid)
-            show("고장 신고", {"report": c["report"], "ask": c["ask"], "concept(힌트)": c["concept"]})
+            show("실전 문제", {"report": c["report"], "ask": c["ask"], "concept(힌트)": c["concept"]})
             assert c["report"] and c["ask"] and "answer" not in c
             g = call("POST", "/repair/grade", {"callId": c["callId"], "answer": "출력과 정답의 오차로 손실을 구하고, 체인 룰로 기울기를 뒤쪽 층으로 전달해 각 가중치를 기울기 반대 방향으로 고친다.", "hinted": False}, pid)
             show("채점", {k: g[k] for k in ("verdict", "reason", "answer", "why", "repairs")})

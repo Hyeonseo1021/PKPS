@@ -89,4 +89,4 @@ node --test tests/*.test.mjs
 npm run build
 ```
 
-실행 중인 앱의 API 점검은 `backend/tests/smoke_live_api.py`, LM Studio까지 포함한 AI 흐름 점검은 `backend/tests/smoke_live_ai.py`를 참조하세요. 새 기능(시간 캡슐·긴급 고장 신고·훈련 로봇·행성 직렬·표·훈장) 점검은 앱을 켠 상태에서 `test-new-features.bat`(결과 `logs\feature-test.log`, AI가 만든 단계·문장·질문도 기록). 두 점검은 임시 프로필을 생성하고 완료 후 삭제합니다. 자가 점검 성능 재측정은 `frontend/PERFORMANCE.md`를 참조하세요. 프런트엔드 세부 명령은 `frontend/README.md`에 있습니다.
+실행 중인 앱의 API 점검은 `backend/tests/smoke_live_api.py`, LM Studio까지 포함한 AI 흐름 점검은 `backend/tests/smoke_live_ai.py`를 참조하세요. 새 기능(시간 캡슐·실전 문제·훈련 로봇·행성 직렬·표·훈장) 점검은 앱을 켠 상태에서 `test-new-features.bat`(결과 `logs\feature-test.log`, AI가 만든 단계·문장·질문도 기록). 두 점검은 임시 프로필을 생성하고 완료 후 삭제합니다. 자가 점검 성능 재측정은 `frontend/PERFORMANCE.md`를 참조하세요. 프런트엔드 세부 명령은 `frontend/README.md`에 있습니다.

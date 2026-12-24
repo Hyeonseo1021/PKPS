@@ -6,14 +6,6 @@ import { readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { object } from '../utils/focusVoyage';
 import { sessionOf, VERDICT, type RepairCall as Call, type RepairResult } from '../utils/repair';
 
-/** A warning light: blinks while the trouble is open, steady green once fixed. */
-const Beacon = ({ state }: { state: 'open' | 'fixed' | 'failed' }) => (
-  <span className="relative flex h-3 w-3 shrink-0">
-    {state === 'open' && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400/70" />}
-    <span className={`relative inline-flex h-3 w-3 rounded-full ${state === 'fixed' ? 'bg-emerald-400' : state === 'failed' ? 'bg-amber-300' : 'bg-rose-400'}`} />
-  </span>
-);
-
 function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string }; onClose: () => void }) {
   const profileId = useAppStore(s => s.profileId);
   const fetchRecords = useAppStore(s => s.fetchRecords);
@@ -37,9 +29,9 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
       method: 'POST', headers: profileHeaders(profileId, true),
       body: JSON.stringify(recordId ? { recordId } : { moonId: scope.moonId }),
     })
-      .then(res => readApiResponse<Call>(res, '정비 관제실이 고장 신고를 준비하지 못했어요.'))
+      .then(res => readApiResponse<Call>(res, '실전 문제를 준비하지 못했어요.'))
       .then(data => { if (alive) { setCall(data); setError(null); } })
-      .catch(cause => { if (alive) setError(requestErrorMessage(cause, '정비 관제실과 연결하지 못했어요. 백엔드와 AI 연결을 확인해 주세요.')); });
+      .catch(cause => { if (alive) setError(requestErrorMessage(cause, '실전 문제를 받지 못했어요. 백엔드와 AI 연결을 확인해 주세요.')); });
     return () => { alive = false; };
   }, [profileId, scope.moonId, recordId, round]);
 
@@ -58,7 +50,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
         method: 'POST', headers: profileHeaders(profileId, true),
         body: JSON.stringify({ callId: call.callId, answer: text, hinted }),
       });
-      const graded = await readApiResponse<RepairResult>(res, '정비 감독관이 채점하지 못했어요.');
+      const graded = await readApiResponse<RepairResult>(res, '채점하지 못했어요.');
       setGiven(text);
       setResult(graded);
       // The server counted the repair on the profile.
@@ -73,7 +65,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
       setSaveFailed(saves.some(r => r.status === 'rejected' || !r.value.ok));
       void fetchRecords(); void fetchStudyStats();
     } catch (cause) {
-      setError(requestErrorMessage(cause, '정비 감독관이 채점하지 못했어요. 잠시 뒤 다시 보내 주세요.'));
+      setError(requestErrorMessage(cause, '채점하지 못했어요. 잠시 뒤 다시 보내 주세요.'));
     } finally {
       setGrading(false);
     }
@@ -86,21 +78,20 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
   };
 
   const verdict = result ? VERDICT[result.verdict] : null;
-  const beacon = !result ? 'open' : result.verdict === 'good' ? 'fixed' : result.verdict === 'partly' ? 'failed' : 'open';
 
   return (
     <div className="fixed inset-0 z-[720] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={() => !grading && onClose()}>
       <div className="custom-scrollbar max-h-[90vh] w-[min(52rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm tracking-widest text-hologram-cyan/80">긴급 고장 신고</p>
-            <h2 className="mt-1 text-3xl">{call ? call.title : '정비 관제실 연결 중'}</h2>
-            {call && <p className="mt-1 text-white/55">{call.moon} · 이 기록의 내용으로 고칠 수 있는 고장이에요</p>}
+            <p className="text-sm tracking-widest text-hologram-cyan/80">실전 문제</p>
+            <h2 className="mt-1 text-3xl">{call ? call.title : '문제를 준비하는 중'}</h2>
+            {call && <p className="mt-1 text-white/55">{call.moon} · 이 기록의 내용으로 풀 수 있는 실제 상황이에요</p>}
           </div>
           <button onClick={onClose} disabled={grading} className="shrink-0 rounded-xl px-4 py-2 text-white/70 hover:text-white disabled:opacity-40">닫기</button>
         </div>
 
-        {!call && !error && <p className="mt-10 animate-pulse text-white/65">우주선 곳곳의 계기판을 살피는 중이에요…</p>}
+        {!call && !error && <p className="mt-10 animate-pulse text-white/65">기록에 맞는 실제 상황을 만들고 있어요…</p>}
         {error && !call && (
           <div className="mt-8 rounded-2xl border border-rose-400/30 bg-rose-500/[0.06] p-6 text-rose-100">
             {error}
@@ -110,8 +101,8 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
 
         {call && (
           <>
-            <section className="mt-6 rounded-2xl border border-rose-300/20 bg-rose-400/[0.05] p-5">
-              <h3 className="mb-3 flex items-center gap-2.5 text-sm font-medium tracking-wide text-rose-200"><Beacon state={beacon} />신고 내용</h3>
+            <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+              <h3 className="mb-3 text-sm font-medium tracking-wide text-hologram-cyan">상황</h3>
               <p className="text-lg leading-8 text-white/90">{call.report}</p>
               <p className="mt-4 text-lg font-medium leading-8 text-white">{call.ask}</p>
             </section>
@@ -122,7 +113,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
                   value={answer}
                   onChange={e => setAnswer(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && answer.trim()) void submit(answer); }}
-                  placeholder="무엇이 원인이고 어떻게 고칠지 짧게 써 주세요. 왜 그런지도 함께 쓰면 좋아요."
+                  placeholder="어떻게 할지 짧게 써 주세요. 왜 그런지도 함께 쓰면 좋아요."
                   rows={4}
                   disabled={grading}
                   autoFocus
@@ -135,7 +126,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
                   <span className="flex-1" />
                   <button onClick={() => void submit('')} disabled={grading} className="rounded-xl px-4 py-2.5 text-white/65 hover:text-white disabled:opacity-40">모르겠어요</button>
                   <button onClick={() => void submit(answer)} disabled={grading || !answer.trim()} className="rounded-xl bg-hologram-cyan px-5 py-2.5 font-medium text-black hover:bg-white disabled:opacity-30">
-                    {grading ? '감독관이 확인하는 중…' : '해결책 보내기'}
+                    {grading ? '채점하는 중…' : '답 보내기'}
                   </button>
                 </div>
                 {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
@@ -153,19 +144,19 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-                    <h3 className="mb-2 text-sm font-medium tracking-wide text-hologram-cyan">모범 해결책</h3>
+                    <h3 className="mb-2 text-sm font-medium tracking-wide text-hologram-cyan">모범 답</h3>
                     <p className="leading-7 text-white/90">{result.answer}</p>
                     {result.why && <p className="mt-3 text-sm leading-6 text-white/55">기록과의 연결: {result.why}</p>}
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-                    <h3 className="mb-2 text-sm font-medium tracking-wide text-hologram-cyan">내 해결책</h3>
+                    <h3 className="mb-2 text-sm font-medium tracking-wide text-hologram-cyan">내 답</h3>
                     <p className="whitespace-pre-wrap leading-7 text-white/80">{given.trim() || '(모르겠어요)'}</p>
                     {result.concept && <p className="mt-3 text-sm text-white/55">쓰인 개념: {result.concept}</p>}
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-3">
                   {!scope.recordId && <button onClick={() => again(true)} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]">같은 기록으로 한 번 더</button>}
-                  <button onClick={() => again(false)} className="rounded-xl bg-hologram-cyan px-5 py-2.5 font-medium text-black hover:bg-white">새 고장 신고 받기</button>
+                  <button onClick={() => again(false)} className="rounded-xl bg-hologram-cyan px-5 py-2.5 font-medium text-black hover:bg-white">새 문제 받기</button>
                 </div>
               </section>
             )}
@@ -176,7 +167,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
   );
 }
 
-/** Emergency repair call, opened from a moon or a note. */
+/** Real-world problem, opened from a moon or a note. */
 export const RepairCall = () => {
   const scope = useAppStore(s => s.repairScope);
   const close = useAppStore(s => s.closeRepair);

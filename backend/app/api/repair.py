@@ -1,4 +1,4 @@
-"""Emergency repair call: solve a trouble report with what one of your notes says."""
+"""Real-world problem (code name: repair): solve a situation from the subject with what one of your notes says."""
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
@@ -33,7 +33,7 @@ def start_call(payload: CallIn, x_profile_id: str = ProfileHeader) -> dict:
     except AIServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error))
     if result is None:
-        raise HTTPException(status_code=404, detail="고장 신고에 쓸 기록을 찾지 못했어요.")
+        raise HTTPException(status_code=404, detail="실전 문제에 쓸 기록을 찾지 못했어요.")
     return result
 
 
@@ -44,5 +44,5 @@ def grade_call(payload: GradeIn, x_profile_id: str = ProfileHeader) -> dict:
     except AIServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error))
     if result is None:
-        raise HTTPException(status_code=404, detail="이 고장 신고는 이미 끝났거나 오래돼서 사라졌어요. 새 신고를 받아 주세요.")
+        raise HTTPException(status_code=404, detail="이 문제는 이미 채점했거나 오래돼서 사라졌어요. 새 문제를 받아 주세요.")
     return result
