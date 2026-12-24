@@ -55,7 +55,7 @@ function Bury({ recordId, onClose }: { recordId: string; onClose: () => void }) 
     <div className={shell} onClick={onClose}>
       <div className={card} onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-3"><Pod lit={Boolean(done)} /><div>
-          <p className="text-sm tracking-widest text-hologram-cyan/80">시간 캡슐</p>
+          <p className="text-sm tracking-wide text-hologram-cyan/80">시간 캡슐</p>
           <h2 className="text-2xl text-white">{record?.title ?? '기록'}</h2>
         </div></div>
         {done ? (

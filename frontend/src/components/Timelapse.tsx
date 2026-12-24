@@ -124,7 +124,7 @@ function Film({ onClose }: { onClose: () => void }) {
       <div className="flex max-h-[92vh] w-[min(64rem,96vw)] flex-col rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm tracking-widest text-hologram-cyan/80">우주 타임랩스</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">우주 타임랩스</p>
             <h2 className="mt-1 text-3xl tabular-nums">{frame ? dayLabel(frame.day) : '아직 기록이 없어요'}</h2>
             {frame && <p className="mt-1 text-white/60">기록 {frame.notes}개 · 용어 {frame.terms}개 · 공부한 날 {frame.studyDays}일</p>}
           </div>

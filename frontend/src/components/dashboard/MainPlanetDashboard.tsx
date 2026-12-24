@@ -11,6 +11,7 @@ import { ExpressionPanel } from '../ExpressionPanel';
 import { DEFAULT_LANGUAGE } from '../../utils/languages';
 import { ExamCard } from './ExamCard';
 import { ProbeLaunchModal } from '../ProbeLaunchModal';
+import { ActionGroup, ActionTile } from '../ActionTiles';
 
 export const MainPlanetDashboard = () => {
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
@@ -75,22 +76,22 @@ export const MainPlanetDashboard = () => {
   return (
     <>
       {/* 우측 플로팅 패널 (여백을 주고 라운드 처리) */}
-      <div className="absolute right-8 top-8 bottom-8 w-[500px] p-8 pointer-events-auto flex flex-col bg-[#05080d]/75 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] z-40 font-sans transition-all duration-500">
+      <div className="absolute right-8 top-8 bottom-8 w-[500px] p-8 pointer-events-auto flex flex-col bg-[#05080d]/90 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] z-40 font-sans transition-all duration-500">
 
         {/* 헤더 영역 */}
         <div className="flex justify-between items-start mb-8 pb-5 border-b border-white/10">
           <div>
-            <h1 className="text-2xl font-normal tracking-[0.15em] text-white/95 uppercase">
+            <h1 className="text-3xl font-normal text-white">
               {planet.name}
             </h1>
-            <span className="text-white/60 font-medium text-xs tracking-[0.16em] block mt-2">
-              행성 관리
+            <span className="mt-1.5 block text-sm text-white/55">
+              과목 · 위성 {planet.moons.length}개 · 기록 {planetRecords.length}개
             </span>
           </div>
           <div className="flex gap-2 mt-1">
             <button
               onClick={() => setShowEditPlanet(true)}
-              className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/78 hover:bg-white/10 hover:text-white transition-all text-xs tracking-[0.16em]"
+              className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/78 hover:bg-white/10 hover:text-white transition-all text-xs"
             >
               수정
             </button>
@@ -103,7 +104,7 @@ export const MainPlanetDashboard = () => {
                 }
               }}
               disabled={isDeleting}
-              className="px-4 py-2.5 rounded-xl bg-danger/10 border border-danger/20 text-danger hover:bg-danger/20 hover:text-danger hover:border-danger/40 transition-all text-xs tracking-[0.16em]"
+              className="px-4 py-2.5 rounded-xl bg-danger/10 border border-danger/20 text-danger hover:bg-danger/20 hover:text-danger hover:border-danger/40 transition-all text-xs"
             >
               삭제
             </button>
@@ -139,19 +140,10 @@ export const MainPlanetDashboard = () => {
             이 과목 연습하기
           </button>
 
-          <button
-            onClick={() => openDefense(planet.id)}
-            className="rounded-xl border border-white/[0.12] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white"
-          >
-            소행성 방어전
-          </button>
-          <button
-            onClick={() => setShowProbe(true)}
-            disabled={probeOut}
-            className="rounded-xl border border-white/[0.12] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40"
-          >
-            {probeOut ? '탐사선이 탐사 중이에요' : '탐사선 보내기'}
-          </button>
+          <ActionGroup label="더 해 볼 것">
+            <ActionTile title="소행성 방어전" desc="용어를 쳐서 소행성 격추" onClick={() => openDefense(planet.id)} />
+            <ActionTile title={probeOut ? '탐사 중이에요' : '탐사선 보내기'} desc="새 주제·자료·약점 찾기" onClick={() => setShowProbe(true)} disabled={probeOut} />
+          </ActionGroup>
 
           <ExamCard key={planet.id} planet={planet} now={now} />
 
@@ -170,11 +162,11 @@ export const MainPlanetDashboard = () => {
           </div>
 
           {tab === 'moons' ? (
-            <div className="flex-1 min-h-[280px] relative bg-black/20 border border-white/5 rounded-2xl overflow-hidden">
+            <div className="relative min-h-[200px] rounded-2xl border border-white/5 bg-black/20">
               <OrbitMapPanel />
               <button
                 onClick={() => setShowAddMoon(true)}
-                className="absolute bottom-5 right-5 rounded-full border border-white/20 bg-panel px-5 py-2.5 text-sm text-white/92 transition-colors hover:bg-white/[0.08]"
+                className="mx-5 mb-5 w-[calc(100%-2.5rem)] rounded-2xl border border-dashed border-white/20 py-3 text-sm text-white/80 transition-colors hover:border-white/35 hover:bg-white/[0.05] hover:text-white"
               >
                 + 새로운 위성 띄우기
               </button>

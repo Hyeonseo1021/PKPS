@@ -15,6 +15,7 @@ import { NoteImageTools } from './NoteImageTools';
 import { DrawingPad } from './DrawingPad';
 import { SupplyBox } from './SupplyBox';
 import { MoonGrowthLine } from './MoonGrowthLine';
+import { ActionGroup, ActionTile } from './ActionTiles';
 import { NoteTableTools, TablePicker } from './NoteTableTools';
 import { tableHtml } from '../utils/noteTables';
 import { trimTrailingBlankLines } from '../utils/noteImages';
@@ -479,7 +480,7 @@ export const KnowledgeRecordModal = () => {
   const toolbarButton = 'h-9 min-w-9 px-2.5 rounded-lg text-sm text-white/72 hover:bg-white/[0.07] hover:text-white transition-colors';
 
   return (
-    <div className="fixed inset-0 z-[500] flex pointer-events-auto bg-base font-sans text-white">
+    <div className="space-backdrop fixed inset-0 z-[500] flex pointer-events-auto bg-base font-sans text-white">
       {operationError && (
         <p role="alert" className="absolute left-1/2 top-6 z-[400] w-[min(90vw,38rem)] -translate-x-1/2 rounded-xl border border-danger/40 bg-panel p-4 text-sm text-danger shadow-2xl">
           {operationError}
@@ -716,18 +717,22 @@ export const KnowledgeRecordModal = () => {
                   <button onClick={() => openPractice({ kind: 'record', recordId: selectedRecord.id })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 기록으로 연습하기</button>
                 )}
                 {!isMemo(selectedRecord) && (
-                  <>
-                  <button onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 발표 연습</button>
-                  <button onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 로봇 교정</button>
-                  <button onClick={() => openRepair({ moonId: selectedMoonId, recordId: selectedRecord.id })} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">이 기록으로 실전 문제</button>
-                  <button onClick={() => setCapsuleBuryFor(selectedRecord.id)} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">시간 캡슐 묻기</button>
-                  {capsuleCount > 0 && <button onClick={() => setCapsuleVaultOpen(true)} className="py-1 text-sm text-white/55 transition-colors hover:text-white">캡슐 보관함 ({capsuleCount})</button>}
-                  </>
+                  <div className="mt-2 flex flex-col gap-4">
+                    <ActionGroup label="이 기록으로 다른 연습">
+                      <ActionTile title="실전 문제" desc="실제 상황에 적용해 보기" onClick={() => openRepair({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
+                      <ActionTile title="훈련 로봇 교정" desc="틀린 문장 찾아 고치기" onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
+                      <ActionTile title="발표 연습" desc="말로 설명하고 질문 받기" onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
+                      <ActionTile title="시간 캡슐" desc="미래의 나에게 질문 묻기" onClick={() => setCapsuleBuryFor(selectedRecord.id)} />
+                    </ActionGroup>
+                    <ActionGroup label="정리">
+                      <ActionTile title="용어 뽑기" desc="기록에서 용어 카드 만들기" onClick={() => setExtractingFor([selectedRecord.id])} />
+                      {capsuleCount > 0
+                        ? <ActionTile title="캡슐 보관함" desc={`묻어 둔 캡슐 ${capsuleCount}개`} onClick={() => setCapsuleVaultOpen(true)} />
+                        : <ActionTile title="수정" desc="제목·본문 고치기" onClick={startEdit} />}
+                    </ActionGroup>
+                  </div>
                 )}
-                {!isMemo(selectedRecord) && (
-                  <button onClick={() => setExtractingFor([selectedRecord.id])} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">용어 뽑기</button>
-                )}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="mt-1 grid grid-cols-2 gap-2">
                   <button onClick={startEdit} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">수정</button>
                   <button onClick={() => setShowRecordDeleteConfirm(true)} disabled={isMutating} className="rounded-xl border border-white/[0.1] py-2.5 text-sm text-white/72 transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-40">삭제</button>
                 </div>
@@ -835,10 +840,14 @@ export const KnowledgeRecordModal = () => {
                 <div className="col-span-2 bg-panel p-5"><p className="text-sm text-white/70">오늘 복습할 기록</p><p className="mt-1 text-3xl text-white tabular-nums">{dueCount}</p></div>
               </section>
               <button onClick={() => openPractice({ kind: 'moon', moonId: selectedMoonId })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 위성 연습하기</button>
-              <button onClick={() => openRepair({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">실전 문제 (응용)</button>
-              <button onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">훈련 로봇 교정</button>
-              <button onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">발표 연습</button>
-              <button onClick={() => setIsIngestModalOpen(true)} className="rounded-xl border border-white/[0.1] py-3 text-sm text-white/88 transition-colors hover:bg-white/[0.05] hover:text-white">PDF·웹·글에서 기록 만들기</button>
+              <ActionGroup label="다른 연습">
+                <ActionTile title="실전 문제" desc="실제 상황에 적용해 보기" onClick={() => openRepair({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
+                <ActionTile title="훈련 로봇 교정" desc="틀린 문장 찾아 고치기" onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
+                <ActionTile title="발표 연습" desc="말로 설명하고 질문 받기" onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} wide />
+              </ActionGroup>
+              <ActionGroup label="기록 더하기">
+                <ActionTile title="PDF·웹·글에서 기록 만들기" desc="자료를 붙여 넣으면 기록으로 정리해요" onClick={() => setIsIngestModalOpen(true)} wide />
+              </ActionGroup>
               {availableTags.length > 0 && (
                 <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
                   <h2 className="text-sm text-white/70">태그</h2>

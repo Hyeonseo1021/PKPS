@@ -118,7 +118,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
         <div className="flex items-center gap-4">
           <Rookie mood={mood} />
           <div className="min-w-0">
-            <p className="text-sm tracking-widest text-hologram-cyan/80">훈련 로봇 교정</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">훈련 로봇 교정</p>
             <h2 className="mt-0.5 text-2xl text-white">{CREW_NAME} · {rank.name}</h2>
             <p className="text-sm text-white/55">{rank.next ? `${rank.next.name} 업데이트까지 ${rank.next.left}점` : '최신 버전이에요'} · 교정 점수 {points}점</p>
           </div>

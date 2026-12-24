@@ -121,7 +121,7 @@ const ReportFrame = ({ kind, target, headline, stats, actions, onClose, children
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 p-4 text-white backdrop-blur-md pointer-events-auto">
       <div role="dialog" aria-modal="true" aria-label="탐사 보고서" className="flex max-h-[90vh] w-[min(56rem,94vw)] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#070b16]/95 shadow-2xl">
         <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-8">
-          <p className="text-sm tracking-widest text-hologram-cyan/80">탐사 보고서 · {MISSION[kind]}</p>
+          <p className="text-sm tracking-wide text-hologram-cyan/80">탐사 보고서 · {MISSION[kind]}</p>
           <h2 className="mt-1 text-3xl text-white">{headline}</h2>
           <p className="mt-2 text-white/60">{target} · {stamp}</p>
           {stats.length > 0 && (

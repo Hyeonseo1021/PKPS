@@ -53,7 +53,7 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm tracking-widest text-hologram-cyan/80">주간 관제 보고서</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">주간 관제 보고서</p>
             <h2 className="mt-1 text-3xl text-white">{short(report.from)} ~ {short(report.to)}</h2>
           </div>
           <button onClick={() => { onClose(); useAppStore.getState().setTimelapseOpen(true); }} className="shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm text-white/80 hover:bg-white/[0.06] hover:text-white">우주 타임랩스 보기</button>

@@ -72,7 +72,7 @@ export function ConfidenceReport({ session, overall, risky, lucky }: {
   }
   return (
     <section className="mx-auto mt-10 max-w-[40rem] rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-left">
-      <h2 className="text-sm tracking-widest text-hologram-cyan/80">확신도 계기판</h2>
+      <h2 className="text-sm tracking-wide text-hologram-cyan/80">확신도 계기판</h2>
       {shown && (
         <div className="mt-3 flex flex-wrap items-center gap-6">
           <Dial bias={shown.bias} />

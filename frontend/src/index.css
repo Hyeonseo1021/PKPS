@@ -281,3 +281,34 @@ body {
 
 /* While the caret is in a table, room above it for the table tool bar (see NoteTableTools). */
 .note-body[contenteditable="true"] table[data-editing] { margin-top: 3.4rem; }
+
+/* Space feel for the full-screen pages (notes, practice, talk), keeping their colour: a faint glow
+   in two corners and a sparse field of stars, painted under the content. */
+.space-backdrop {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 60% 45% at 100% 0%, rgba(var(--accent-rgb), 0.07), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 0% 100%, rgba(150, 120, 255, 0.05), transparent 70%),
+    radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(1px 1px at 68% 9%, rgba(255, 255, 255, 0.25), transparent 60%),
+    radial-gradient(1px 1px at 87% 64%, rgba(255, 255, 255, 0.3), transparent 60%),
+    radial-gradient(1px 1px at 34% 82%, rgba(255, 255, 255, 0.22), transparent 60%),
+    radial-gradient(1.5px 1.5px at 52% 41%, rgba(255, 255, 255, 0.18), transparent 60%),
+    radial-gradient(1px 1px at 6% 57%, rgba(255, 255, 255, 0.25), transparent 60%),
+    radial-gradient(1px 1px at 93% 28%, rgba(255, 255, 255, 0.2), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Windows open with a short rise instead of appearing at once. */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+[class*="bg-[#070b16]/95"].rounded-3xl { animation: pop-in 0.18s ease-out; }
+
+/* Main buttons glow a little on hover. */
+button.bg-hologram-cyan:not(:disabled):hover { box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35); }
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="bg-[#070b16]/95"].rounded-3xl { animation: none; }
+}

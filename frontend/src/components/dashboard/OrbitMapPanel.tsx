@@ -12,28 +12,34 @@ export const OrbitMapPanel = () => {
   if (!planet) return null;
 
   return (
-    <div className="p-8 bg-black/40 backdrop-blur-3xl border border-white/5 rounded-xl shadow-2xl h-full relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-full h-1 bg-white/20" />
-
-      <h2 className="text-white/78 font-medium tracking-[0.2em] mb-6 text-sm">위성 탐색</h2>
-
-      <div className="flex space-x-4 overflow-x-auto pb-4 custom-scrollbar">
-        {planet.moons.map(sat => (
-          <div key={sat.id} onClick={() => setSelectedMoonId(sat.id)} className="flex flex-col items-center justify-center min-w-[140px] p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors cursor-pointer group relative overflow-hidden">
-            <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity" style={{ backgroundColor: getDifficultyColor(sat.difficulty) }} />
-            <span className="text-white/95 font-normal tracking-wider text-sm mb-2">{sat.name}</span>
-            <span className="text-xs tracking-widest " style={{ color: getDifficultyColor(sat.difficulty) }}>
-              난이도 {sat.difficulty} · {difficultyLabel(sat.difficulty)}
-            </span>
-            <span className="mt-1.5 text-xs text-white/60">{moonGrowth(records.filter(r => r.moonId === sat.id), now).label}</span>
-          </div>
-        ))}
-        {planet.moons.length === 0 && (
-          <div className="w-full text-center text-white/45 text-sm py-8 font-normal tracking-widest">
-            위성이 탐지되지 않습니다.
-          </div>
-        )}
-      </div>
+    <div className="p-5 pb-3">
+      <ul className="flex flex-col gap-2">
+        {planet.moons.map(sat => {
+          const notes = records.filter(r => r.moonId === sat.id);
+          const growth = moonGrowth(notes, now);
+          const color = getDifficultyColor(sat.difficulty);
+          return (
+            <li key={sat.id}>
+              <button
+                onClick={() => setSelectedMoonId(sat.id)}
+                className="flex w-full items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-left transition-colors hover:border-white/20 hover:bg-white/[0.06]"
+              >
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] text-white/92">{sat.name}</span>
+                  <span className="mt-0.5 block text-xs text-white/50">
+                    {growth.label} · 기록 {growth.notes}개 · <span style={{ color }}>{difficultyLabel(sat.difficulty)}</span>
+                  </span>
+                </span>
+                <span className="text-white/30" aria-hidden="true">›</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {planet.moons.length === 0 && (
+        <p className="py-8 text-center text-sm text-white/50">아직 위성이 없어요. 공부할 주제를 위성으로 띄워 보세요.</p>
+      )}
     </div>
   );
 };

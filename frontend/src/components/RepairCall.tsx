@@ -84,7 +84,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
       <div className="custom-scrollbar max-h-[90vh] w-[min(52rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm tracking-widest text-hologram-cyan/80">실전 문제</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">실전 문제</p>
             <h2 className="mt-1 text-3xl">{call ? call.title : '문제를 준비하는 중'}</h2>
             {call && <p className="mt-1 text-white/55">{call.moon} · 이 기록의 내용으로 풀 수 있는 실제 상황이에요</p>}
           </div>

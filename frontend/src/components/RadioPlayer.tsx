@@ -170,7 +170,7 @@ function Player({ onClose }: { onClose: () => void }) {
     return (
       <div className="fixed inset-0 z-[715] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={onClose}>
         <div className="w-[min(30rem,94vw)] rounded-3xl border border-white/10 bg-[#070b16]/95 p-7 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
-          <p className="text-sm tracking-widest text-hologram-cyan/80">우주 라디오</p>
+          <p className="text-sm tracking-wide text-hologram-cyan/80">우주 라디오</p>
           <p className="mt-2 text-xl">방송할 기록이 아직 없어요.</p>
           <p className="mt-2 text-white/60">기록을 남기면 복습할 차례가 된 내용으로 방송을 꾸며 드려요.</p>
           <div className="mt-6 flex justify-end"><button onClick={onClose} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">닫기</button></div>
@@ -198,7 +198,7 @@ function Player({ onClose }: { onClose: () => void }) {
       <div className="custom-scrollbar max-h-[90vh] w-[min(46rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="flex items-center gap-3 text-sm tracking-widest text-hologram-cyan/80"><Waves on={playing} />우주 라디오 · 오늘의 복습 방송</p>
+            <p className="flex items-center gap-3 text-sm tracking-wide text-hologram-cyan/80"><Waves on={playing} />우주 라디오 · 오늘의 복습 방송</p>
             <h2 className="mt-2 text-3xl">{title}</h2>
             <p className="mt-1 text-white/55">{position}{current && current.planet ? ` · ${current.planet}` : ''}</p>
           </div>

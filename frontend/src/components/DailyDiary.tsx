@@ -137,14 +137,14 @@ const DailyDiaryContent = () => {
           {status === 'idle' && (
             <div className="flex-1 flex flex-col items-center justify-center text-center">
               <h3 className="note-serif text-5xl text-white mb-6">기억나는 만큼 써 보세요</h3>
-              <label htmlFor="training-moon" className="mb-3 text-sm tracking-[0.14em] text-white/80">복습할 위성</label>
+              <label htmlFor="training-moon" className="mb-3 text-sm text-white/80">복습할 위성</label>
               <select id="training-moon" value={targetMoonId} onChange={event => setTrainingMoonId(event.target.value)} disabled={trainingMoons.length === 0} className="mb-5 w-full max-w-md rounded-xl border border-hologram-cyan/40 bg-[#101d24] px-5 py-3 text-white outline-none focus:border-hologram-cyan disabled:opacity-50">
                 {trainingMoons.length === 0 && <option value="">선택할 수 있는 위성이 없습니다</option>}
                 {trainingMoons.map(moon => <option key={moon.id} value={moon.id}>{moon.planetName} · {moon.name}</option>)}
               </select>
               {dataLoadError && <p role="alert" className="mb-5 text-sm text-danger">학습 데이터를 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.</p>}
               {!dataLoadError && trainingMoons.length === 0 && <p className="mb-5 text-sm text-white/70">위성에 학습 기록을 작성하면 훈련을 시작할 수 있습니다.</p>}
-              <button onClick={() => void startChallenge()} disabled={!targetMoonId || dataLoadError} className="px-12 py-5 bg-hologram-cyan/10 border border-hologram-cyan text-hologram-cyan hover:bg-hologram-cyan hover:text-black tracking-[0.3em] text-lg font-bold transition-all shadow-[0_0_30px_rgba(var(--accent-rgb),0.2)] disabled:cursor-not-allowed disabled:opacity-40">
+              <button onClick={() => void startChallenge()} disabled={!targetMoonId || dataLoadError} className="px-12 py-5 bg-hologram-cyan/10 border border-hologram-cyan text-hologram-cyan hover:bg-hologram-cyan hover:text-black text-lg font-bold transition-all shadow-[0_0_30px_rgba(var(--accent-rgb),0.2)] disabled:cursor-not-allowed disabled:opacity-40">
                 훈련 시작
               </button>
             </div>
@@ -154,10 +154,10 @@ const DailyDiaryContent = () => {
             <div className="flex-1 flex flex-col h-full animate-fade-in">
               <div className="flex justify-between items-end mb-8">
                 <div>
-                  <div className="text-hologram-cyan/50 text-sm tracking-widest mb-2">주제</div>
+                  <div className="text-hologram-cyan/50 text-sm tracking-wide mb-2">주제</div>
                   <h3 className="text-5xl text-white font-bold tracking-tight">{topic}</h3>
                 </div>
-                <div className={`text-4xl font-mono tracking-widest ${timeLeft < 30 ? 'text-danger animate-pulse' : 'text-hologram-cyan'}`}>
+                <div className={`text-4xl font-mono tracking-wide ${timeLeft < 30 ? 'text-danger animate-pulse' : 'text-hologram-cyan'}`}>
                   {formatTime(timeLeft)}
                 </div>
               </div>
@@ -172,7 +172,7 @@ const DailyDiaryContent = () => {
               />
 
               <div className="mt-auto flex justify-end shrink-0">
-                <button onClick={handleSubmit} className="px-10 py-4 bg-hologram-cyan text-black font-bold tracking-[0.2em] hover:bg-white transition-colors text-lg">
+                <button onClick={handleSubmit} className="px-10 py-4 bg-hologram-cyan text-black font-bold hover:bg-white transition-colors text-lg">
                   스캔 및 분석 시작
                 </button>
               </div>
@@ -182,7 +182,7 @@ const DailyDiaryContent = () => {
           {status === 'evaluating' && (
             <div className="flex-1 flex flex-col items-center justify-center">
               <div className="w-16 h-16 border-4 border-hologram-cyan/20 border-t-hologram-cyan rounded-full animate-spin mb-6" />
-              <p className="text-hologram-cyan tracking-widest animate-pulse">지식 스캔 및 대조 분석 중...</p>
+              <p className="text-hologram-cyan tracking-wide animate-pulse">지식 스캔 및 대조 분석 중...</p>
             </div>
           )}
 
@@ -193,7 +193,7 @@ const DailyDiaryContent = () => {
               {targetMoonId && (
                 <button
                   onClick={() => errorPhase === 'start' ? void startChallenge() : void handleSubmit()}
-                  className="px-10 py-4 border border-danger/50 text-danger hover:bg-danger/20 tracking-[0.2em]"
+                  className="px-10 py-4 border border-danger/50 text-danger hover:bg-danger/20"
                 >
                   다시 시도
                 </button>
@@ -205,14 +205,14 @@ const DailyDiaryContent = () => {
           {status === 'results' && feedback && (
             <div className="flex-1 flex flex-col animate-fade-in">
               <div className="text-center mb-12">
-                <h3 className="text-4xl text-white font-bold tracking-[0.2em] mb-4">분석 완료</h3>
-                <p className="text-hologram-cyan/70 tracking-widest text-xl">주제: {topic}</p>
+                <h3 className="text-4xl text-white font-bold mb-4">분석 완료</h3>
+                <p className="text-hologram-cyan/70 tracking-wide text-xl">주제: {topic}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-10 flex-1">
                 {/* Remembered */}
                 <div className="bg-[#0f1a15] border border-success/30 p-8 rounded-xl flex flex-col">
-                  <h4 className="text-success font-normal tracking-[0.2em] mb-6 flex items-center gap-3 text-xl ">
+                  <h4 className="text-success font-normal mb-6 flex items-center gap-3 text-xl ">
                     <span className="w-2 h-2 bg-success rounded-full animate-pulse shadow-[0_0_10px_var(--success)]"></span> 잘 기억한 개념
                   </h4>
                   <ul className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-5 pr-2">
@@ -227,7 +227,7 @@ const DailyDiaryContent = () => {
 
                 {/* Missed */}
                 <div className="bg-[#1a0f0f] border border-danger/30 p-8 rounded-xl flex flex-col">
-                  <h4 className="text-danger font-normal tracking-[0.2em] mb-6 flex items-center gap-3 text-xl ">
+                  <h4 className="text-danger font-normal mb-6 flex items-center gap-3 text-xl ">
                     <span className="w-2 h-2 bg-danger rounded-full shadow-[0_0_10px_#f87171]"></span> 놓치거나 틀린 개념
                   </h4>
                   <ul className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-5 pr-2">
@@ -242,7 +242,7 @@ const DailyDiaryContent = () => {
               </div>
 
               <div className="mt-12 flex justify-center shrink-0">
-                <button onClick={() => setStatus('idle')} className="px-12 py-4 border border-hologram-cyan/50 text-hologram-cyan hover:bg-hologram-cyan hover:text-black tracking-[0.2em] transition-all font-bold text-lg">
+                <button onClick={() => setStatus('idle')} className="px-12 py-4 border border-hologram-cyan/50 text-hologram-cyan hover:bg-hologram-cyan hover:text-black transition-all font-bold text-lg">
                   새로운 훈련 시작
                 </button>
               </div>

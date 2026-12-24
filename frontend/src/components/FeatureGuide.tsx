@@ -33,7 +33,7 @@ export const FeatureGuide = ({ onClose }: { onClose: () => void }) => {
       <div className="flex max-h-[90vh] w-[min(58rem,96vw)] flex-col rounded-3xl border border-white/10 bg-[#070b16]/95 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-4 px-8 pt-7">
           <div>
-            <p className="text-sm tracking-widest text-hologram-cyan/80">기능 안내</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">기능 안내</p>
             <h2 className="mt-1 text-2xl text-white">어디에 뭐가 있나요?</h2>
           </div>
           <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-white/65 hover:text-white">닫기</button>

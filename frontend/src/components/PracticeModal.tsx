@@ -372,7 +372,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
   const current = items[index];
 
   return (
-    <div className="fixed inset-0 z-[650] flex flex-col bg-base text-white pointer-events-auto">
+    <div className="space-backdrop fixed inset-0 z-[650] flex flex-col bg-base text-white pointer-events-auto">
       <header className="flex items-center justify-between px-10 pt-8 pb-4">
         <div>
           <h1 className="text-2xl text-white">{title}</h1>
@@ -407,16 +407,24 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
             </p>
             {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/88">{error}</p>}
 
-            <div className="mt-10 grid gap-3 md:grid-cols-2">
+            <div className="mt-10">
               <ModeButton featured title="섞어서 풀기" description="용어 카드, 빈칸, 퀴즈를 번갈아 내요. 매일 하기 좋아요." onClick={() => void start('mixed')} />
-              <ModeButton title="플래시카드" description="용어장의 용어와 기록 요약을 카드로 넘겨요." onClick={() => void start('flash')} />
-              {hasForeign && <ModeButton title="따라 말하기" description="외국어 문장을 듣고 그대로 따라 말하면, 받아쓴 말과 비교해 빠진 단어를 보여 줘요." onClick={() => void start('shadow')} />}
-              <ModeButton title="빈칸 채우기" description="기록 속 핵심어(용어, 굵은 글씨, 태그)를 가리고 맞혀요." onClick={() => void start('cloze')} />
-              <ModeButton title="복습 퀴즈" description="AI가 기록으로 객관식과 단답형 문제를 내요. 문제는 저장돼서 다음엔 바로 나오고, 끝난 뒤 새 문제로 바꿀 수 있어요." onClick={() => void start('quiz')} />
-              <ModeButton title="백지 회상" description="주제만 보고 3분 동안 기억나는 대로 써요." onClick={openRecall} />
-              <ModeButton title="말로 설명하기" description="외계인에게 전화로 설명해요." onClick={openCall} disabled={scopeRecords.length === 0} />
-              {talkMoonId && <ModeButton title="발표 연습" description="정한 시간 동안 혼자 발표하고, 청중 질문에 답한 뒤 평가받아요." onClick={startTalk} />}
             </div>
+            <ModeGroup label="보고 떠올리기">
+              <ModeButton title="플래시카드" description="용어와 기록 요약을 카드로 넘겨요." onClick={() => void start('flash')} />
+              <ModeButton title="빈칸 채우기" description="기록 속 핵심어를 가리고 맞혀요." onClick={() => void start('cloze')} />
+              <ModeButton title="복습 퀴즈" description="AI가 객관식·단답형 문제를 내요. 문제는 저장돼 다음엔 바로 나와요." onClick={() => void start('quiz')} />
+            </ModeGroup>
+            <ModeGroup label="쓰고 설명하기">
+              <ModeButton title="백지 회상" description="주제만 보고 3분 동안 기억나는 대로 써요." onClick={openRecall} />
+              <ModeButton title="말로 설명하기" description="외계인에게 전화로 설명하고 꼬리 질문에 답해요." onClick={openCall} disabled={scopeRecords.length === 0} />
+              {talkMoonId && <ModeButton title="발표 연습" description="정한 시간 동안 발표하고 청중 질문에 답해요." onClick={startTalk} />}
+            </ModeGroup>
+            {hasForeign && (
+              <ModeGroup label="외국어 말하기">
+                <ModeButton title="따라 말하기" description="문장을 듣고 따라 말하면 빠진 단어를 보여 줘요." onClick={() => void start('shadow')} />
+              </ModeGroup>
+            )}
             <label className="mt-8 flex cursor-pointer items-center gap-3 text-white/80">
               <input
                 type="checkbox" checked={gaugeOn} className="h-4 w-4 accent-[rgb(var(--accent-rgb))]"
@@ -559,14 +567,27 @@ const ShadowCard = ({ sentence, speechTag, language, onAnswer }: { sentence: str
   );
 };
 
+const ModeGroup = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <section className="mt-8">
+    <h3 className="mb-3 text-sm text-white/55">{label}</h3>
+    <div className="grid gap-3 md:grid-cols-3">{children}</div>
+  </section>
+);
+
 const ModeButton = ({ title, description, onClick, featured = false, disabled = false }: { title: string; description: string; onClick: () => void; featured?: boolean; disabled?: boolean }) => (
   <button
     onClick={onClick}
     disabled={disabled}
-    className={`rounded-2xl border p-6 text-left transition-colors disabled:opacity-35 ${featured ? 'border-white/25 bg-white/[0.06] hover:bg-white/[0.09] md:col-span-2' : 'border-white/[0.08] bg-panel hover:border-white/20'}`}
+    className={`w-full rounded-2xl border text-left transition-colors disabled:opacity-35 ${featured
+      ? 'flex items-center justify-between gap-6 border-hologram-cyan/30 bg-hologram-cyan/[0.06] p-6 hover:bg-hologram-cyan/[0.1]'
+      : 'border-white/[0.08] bg-panel p-5 hover:border-white/20'}`}
   >
-    <span className="block text-lg text-white">{title}</span>
-    <span className="mt-1.5 block text-white/72">{description}</span>
+    <span className="min-w-0">
+      {featured && <span className="mb-1.5 inline-block rounded-full bg-hologram-cyan/15 px-2.5 py-0.5 text-xs text-hologram-cyan">오늘 추천</span>}
+      <span className="block text-lg text-white">{title}</span>
+      <span className="mt-1 block text-sm leading-6 text-white/65">{description}</span>
+    </span>
+    {featured && <span className="shrink-0 rounded-xl bg-hologram-cyan px-5 py-2.5 text-sm font-medium text-black">시작</span>}
   </button>
 );
 
