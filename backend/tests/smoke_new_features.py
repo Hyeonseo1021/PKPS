@@ -1,5 +1,5 @@
 """Opt-in end-to-end check of the newer features against the running backend, Neo4j and LM Studio:
-achievements, time capsules, repair calls, the training robot, planet alignment, tables in notes and
+achievements, time capsules, real-world problems, space radio, alien memory, the training robot, planet alignment, tables in notes and
 concept extraction. Prints what the AI made (steps, sentences, questions) so its quality can be read
 from the log. Everything lives in a temporary profile that is deleted at the end.
 
@@ -142,6 +142,29 @@ def main():
             assert graded["crewPoints"] is not None, "로봇 점수가 프로필에 저장되지 않음"
             return f"(오작동 {lesson['errors']}개, 점수 {graded['points']}, 누적 {graded['crewPoints']})"
         crew()
+
+        @scenario("우주 라디오 (AI)")
+        def radio():
+            seg = call("POST", "/radio/segment", {"recordId": r_bp["id"]}, pid)
+            show("라디오 원고", {"recap": seg["recap"], "question": seg["question"], "answer": seg["answer"]})
+            assert seg["recap"] and seg["question"] and seg["answer"]
+            again = call("POST", "/radio/segment", {"recordId": r_bp["id"]}, pid, timeout=10)
+            assert again["question"] == seg["question"], "두 번째 원고가 저장분이 아님"
+            return "(두 번째는 저장분)"
+        radio()
+
+        @scenario("외계인 성격·기억 (AI)")
+        def alien():
+            q = call("GET", f"/missions/daily?moon_id={nn['id']}&record_id={r_bp['id']}", None, pid)
+            show("외계인 질문", {"persona": q.get("persona"), "question": q["question"], "memory": q.get("memory")})
+            assert q.get("persona") and q["persona"].get("name"), "외계인 성격이 없음"
+            graded = call("POST", "/missions/evaluate", {"moonId": nn["id"], "recordId": r_bp["id"], "question": q["question"], "userAnswer": "잘 모르겠어요.", "followUps": []}, pid)
+            again = call("GET", f"/missions/daily?moon_id={nn['id']}&record_id={r_bp['id']}", None, pid)
+            show("다음 통화(기억)", {"score": graded.get("masteryScore"), "question": again["question"], "memory": again.get("memory")})
+            if graded.get("masteryScore", 5) <= 3:
+                assert again.get("memory"), "낮은 점수 뒤에 기억이 없음"
+            return f"({q['persona']['name']}, 점수 {graded.get('masteryScore')}, 기억 {'있음' if again.get('memory') else '없음'})"
+        alien()
 
         @scenario("개념 뽑기 (AI)")
         def concepts():
