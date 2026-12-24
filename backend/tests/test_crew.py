@@ -27,6 +27,10 @@ class CorruptTests(unittest.TestCase):
         self.assertEqual((wrong, said, right), ("체인 룰을 구한다.", "체인 룰", "손실"))
         self.assertIsNone(cs.corrupt("그냥 문장이다.", ["손실"], first))
 
+    def test_skips_a_swap_that_repeats_a_word(self):
+        out = cs.corrupt("입력을 넣어 순전파로 출력을 계산한다.", [], first)
+        self.assertNotIn("출력을 넣어", out[0])
+
     def test_english(self):
         self.assertEqual(cs.corrupt("The loss goes backward.", [], first)[0], "The loss goes forward.")
 

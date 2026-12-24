@@ -150,12 +150,15 @@ def corrupt(sentence: str, terms: list[str], rand=random.random) -> tuple[str, s
     lower = sentence.lower()
     choices: list[tuple[str, str]] = []
     for a, b in OPPOSITES:
-        if a.lower() in lower:
+        # Skip a swap whose new word is already in the sentence ("출력을 넣어 … 출력을 계산"): it gives itself away.
+        if a.lower() in lower and b.lower() not in lower:
             choices.append((a, b))
     inside = [t for t in terms if t in sentence]
     outside = [t for t in terms if t not in sentence and not any(t in i or i in t for i in inside)]
     for a in inside:
         for b in outside:
+            if b.lower() in lower:
+                continue
             choices.append((a, b))
     if not choices:
         return None
