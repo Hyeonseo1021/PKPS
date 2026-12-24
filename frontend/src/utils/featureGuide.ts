@@ -1,7 +1,7 @@
 // The feature guide: every feature, where to find it, and (for ones that open from anywhere) a way
 // to open it straight from the guide. Kept as data so it can be searched and tested.
 
-export type GuideAction = 'search' | 'focus' | 'radio' | 'timelapse' | 'badges' | 'weekly' | 'constellation' | 'capsules' | 'sidebar';
+export type GuideAction = 'search' | 'focus' | 'radio' | 'badges' | 'weekly' | 'constellation' | 'capsules' | 'sidebar';
 export interface GuideItem { name: string; where: string; what: string; action?: GuideAction; keys?: string[] }
 export interface GuideSection { title: string; items: GuideItem[] }
 
@@ -12,7 +12,6 @@ export const GUIDE: GuideSection[] = [
       { name: '전체 검색', where: '오른쪽 위 · Ctrl+K', what: '기록·용어·위성을 뜻으로 찾아요.', action: 'search' },
       { name: '집중 항해', where: '오른쪽 위', what: '목적지와 시간을 정하고 별 사이를 나는 집중 타이머. 끝나면 공부 시간에 더해져요.', action: 'focus', keys: ['타이머', '뽀모도로'] },
       { name: '우주 라디오', where: '오른쪽 위', what: '오늘 복습할 기록과 용어를 라디오 방송처럼 읽어 줘요. 질문 뒤에는 속으로 답할 시간을 줘요. 작게 줄여 두고 다른 일을 해도 돼요.', action: 'radio', keys: ['듣기', '음성', '귀로'] },
-      { name: '우주 타임랩스', where: '주간 보고서 위쪽', what: '첫 기록부터 오늘까지 태양계가 자라는 과정을 몇 초 영상처럼 돌려 봐요.', action: 'timelapse', keys: ['성장', '되돌아보기', '영상'] },
       { name: '항해 훈장', where: '오른쪽 위 · 훈장', what: '기록·항해·별자리·훈련 훈장 진열장.', action: 'badges', keys: ['업적', '배지'] },
       { name: '주간 관제 보고서', where: '오른쪽 위 · 매주 처음 켤 때 저절로', what: '지난 7일 요약과 다음 주 추천 항로.', action: 'weekly' },
       { name: '지식 별자리', where: '오른쪽 위', what: '개념 지도. 별을 누르면 개념 페이지, 왼쪽 위에서 별 찾기·행성 직렬 관측.', action: 'constellation', keys: ['개념 지도', '온톨로지'] },
@@ -27,7 +26,7 @@ export const GUIDE: GuideSection[] = [
       { name: '탐사선 보내기', where: '행성 화면', what: '미개척 위성 찾기, 공부 자료(보급품) 찾기, 약점 보강 메모.', keys: ['보급품', '약점 탐사'] },
       { name: '소행성 방어전', where: '행성 화면', what: '용어 뜻이 붙은 소행성을 용어를 쳐서 격추하는 게임.', keys: ['게임'] },
       { name: '시험 대비', where: '행성 화면 · 시험 날짜', what: '시험일까지 복습을 앞당겨 하루 몫을 알려 줘요.' },
-      { name: '용어장 · 표현 노트', where: '행성 화면 탭', what: '용어 카드 관리. 외국어 행성은 외계인 전화에서 고친 표현을 모아 줘요.' },
+      { name: '용어장 · 표현 노트', where: '행성 화면 · 단어 버튼(창으로 열림)', what: '용어 카드 관리. 외국어 행성은 외계인 전화에서 고친 표현을 모아 줘요.' },
     ],
   },
   {

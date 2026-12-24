@@ -31,7 +31,6 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const setRadioOpen = useAppStore(s => s.setRadioOpen);
   const username = useAppStore(s => s.username);
   const planetCount = useAppStore(s => s.planets.length);
-  const setTimelapseOpen = useAppStore(s => s.setTimelapseOpen);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const setBadgeCaseOpen = useAppStore(s => s.setBadgeCaseOpen);
   const arrivedCapsules = useAppStore(s => s.capsules.filter(c => c.due).length);
@@ -118,7 +117,6 @@ export const HUD = ({ children }: { children: ReactNode }) => {
                     {([
                       ['훈장', () => setBadgeCaseOpen(true)],
                       ['주간 보고서', () => setWeeklyOpen(true)],
-                      ['우주 타임랩스', () => setTimelapseOpen(true)],
                     ] as const).map(([name, open]) => (
                       <button key={name} onClick={() => { setArchiveOpen(false); open(); }} className="block w-full rounded-xl px-3.5 py-2.5 text-left hover:bg-white/[0.07]">
                         <span className="block text-sm text-white/92">{name}</span>

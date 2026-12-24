@@ -26,8 +26,8 @@ export const OrbitMapPanel = () => {
               >
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} title={`난이도 ${difficultyLabel(sat.difficulty)}`} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] text-white/92">{sat.name}</span>
-                  <span className="mt-0.5 block text-xs text-white/50">
+                  <span className="block truncate text-lg text-white/92">{sat.name}</span>
+                  <span className="mt-0.5 block text-sm text-white/55">
                     {growth.label} · 기록 {growth.notes}
                   </span>
                 </span>
@@ -38,7 +38,7 @@ export const OrbitMapPanel = () => {
         })}
       </ul>
       {planet.moons.length === 0 && (
-        <p className="py-8 text-center text-sm text-white/50">아직 위성이 없어요. 공부할 주제를 위성으로 띄워 보세요.</p>
+        <p className="py-8 text-center text-base text-white/50">아직 위성이 없어요. 공부할 주제를 위성으로 띄워 보세요.</p>
       )}
     </div>
   );

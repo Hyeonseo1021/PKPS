@@ -51,16 +51,9 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
         className="max-h-[88vh] w-[min(56rem,92vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-sm tracking-wide text-hologram-cyan/80">주간 관제 보고서</p>
-            <h2 className="mt-1 text-3xl text-white">{short(report.from)} ~ {short(report.to)}</h2>
-          </div>
-          <button onClick={() => { onClose(); useAppStore.getState().setTimelapseOpen(true); }} className="shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm text-white/80 hover:bg-white/[0.06] hover:text-white">우주 타임랩스 보기</button>
-        </div>
-        <p className="mt-2 text-white/60">
-          {report.quiet ? '이번 주는 조용했어요. 관제실은 언제든 다시 출발할 준비가 돼 있어요.' : ''}
-        </p>
+        <p className="text-sm tracking-wide text-hologram-cyan/80">주간 관제 보고서</p>
+        <h2 className="mt-1 text-3xl text-white">{short(report.from)} ~ {short(report.to)}</h2>
+        {report.quiet && <p className="mt-2 text-white/60">이번 주는 조용했어요.</p>}
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <Section title="이번 주 비행">
