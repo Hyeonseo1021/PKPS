@@ -18,7 +18,7 @@ export function ConfidenceBar({ value, onChange }: { value: Confidence | null; o
   }, [onChange]);
   return (
     <div className="mb-8 flex flex-wrap items-center gap-3">
-      <span className="text-sm text-white/60">답하기 전에, 얼마나 자신 있어요? <span className="text-white/40">(키 1·2·3, 입력 칸에서는 Alt+숫자)</span></span>
+      <span className="text-sm text-white/60">얼마나 자신 있어요?</span>
       {LEVELS.map(l => (
         <button
           key={l.level}

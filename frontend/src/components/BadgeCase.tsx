@@ -108,7 +108,6 @@ function Case({ ctx, earnedAt, onClose }: { ctx: BadgeContext; earnedAt: Record<
             </ul>
           </section>
         ))}
-        <p className="mt-6 text-xs text-white/40">공부 시간은 최근 140일 기록으로 셈해요. 훈장 기록은 모두 프로필에 저장돼 백업에도 들어가요.</p>
       </div>
     </div>
   );

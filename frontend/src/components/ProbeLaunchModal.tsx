@@ -44,15 +44,12 @@ export const ProbeLaunchModal = ({ planetId, moonId, onClose }: { planetId: stri
         <div className="mt-5 flex gap-3">
           <button onClick={() => setMission('moons')} className={card(mission === 'moons')}>
             <span className="block text-white">미개척 위성 탐사</span>
-            <span className="mt-1 block text-sm leading-6 text-white/65">이 분야에서 아직 안 다룬 세부 주제를 찾아 새 위성 후보로 가져와요.</span>
           </button>
           <button onClick={() => setMission('supplies')} disabled={planet.moons.length === 0} className={`${card(mission === 'supplies')} disabled:opacity-40`}>
             <span className="block text-white">보급품 탐사</span>
-            <span className="mt-1 block text-sm leading-6 text-white/65">위성 하나를 공부할 논문·영상·블로그·문서·GitHub 자료를 가져와요.</span>
           </button>
           <button onClick={() => setMission('weak')} className={card(mission === 'weak')}>
             <span className="block text-white">약점 탐사</span>
-            <span className="mt-1 block text-sm leading-6 text-white/65">자주 틀린 기록과 용어를 메울 보강 메모, 확인 문제, 설명 자료를 가져와요.</span>
           </button>
         </div>
 

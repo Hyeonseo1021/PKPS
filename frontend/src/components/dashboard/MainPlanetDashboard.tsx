@@ -84,9 +84,6 @@ export const MainPlanetDashboard = () => {
             <h1 className="text-3xl font-normal text-white">
               {planet.name}
             </h1>
-            <span className="mt-1.5 block text-sm text-white/55">
-              과목 · 위성 {planet.moons.length}개 · 기록 {planetRecords.length}개
-            </span>
           </div>
           <div className="flex gap-2 mt-1">
             <button
@@ -141,8 +138,8 @@ export const MainPlanetDashboard = () => {
           </button>
 
           <ActionGroup label="더 해 볼 것">
-            <ActionTile title="소행성 방어전" desc="용어를 쳐서 소행성 격추" onClick={() => openDefense(planet.id)} />
-            <ActionTile title={probeOut ? '탐사 중이에요' : '탐사선 보내기'} desc="새 주제·자료·약점 찾기" onClick={() => setShowProbe(true)} disabled={probeOut} />
+            <ActionTile title="소행성 방어전" onClick={() => openDefense(planet.id)} />
+            <ActionTile title={probeOut ? '탐사 중이에요' : '탐사선 보내기'} onClick={() => setShowProbe(true)} disabled={probeOut} />
           </ActionGroup>
 
           <ExamCard key={planet.id} planet={planet} now={now} />

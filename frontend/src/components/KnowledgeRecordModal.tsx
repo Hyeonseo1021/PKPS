@@ -514,9 +514,6 @@ export const KnowledgeRecordModal = () => {
           >
             {currentMoon.name}
           </button>
-          <p className="mt-2 text-sm text-white/65">
-            기록 {noteRecords.length}개{memoCount > 0 && ` · 메모 ${memoCount}개`} · 평균 이해도 {avgUnderstanding}%
-          </p>
         </div>
 
         <div className="px-6 pb-3">
@@ -719,16 +716,16 @@ export const KnowledgeRecordModal = () => {
                 {!isMemo(selectedRecord) && (
                   <div className="mt-2 flex flex-col gap-4">
                     <ActionGroup label="이 기록으로 다른 연습">
-                      <ActionTile title="실전 문제" desc="실제 상황에 적용해 보기" onClick={() => openRepair({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
-                      <ActionTile title="훈련 로봇 교정" desc="틀린 문장 찾아 고치기" onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
-                      <ActionTile title="발표 연습" desc="말로 설명하고 질문 받기" onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
-                      <ActionTile title="시간 캡슐" desc="미래의 나에게 질문 묻기" onClick={() => setCapsuleBuryFor(selectedRecord.id)} />
+                      <ActionTile title="실전 문제" onClick={() => openRepair({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
+                      <ActionTile title="훈련 로봇 교정" onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
+                      <ActionTile title="발표 연습" onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
+                      <ActionTile title="시간 캡슐" onClick={() => setCapsuleBuryFor(selectedRecord.id)} />
                     </ActionGroup>
                     <ActionGroup label="정리">
-                      <ActionTile title="용어 뽑기" desc="기록에서 용어 카드 만들기" onClick={() => setExtractingFor([selectedRecord.id])} />
+                      <ActionTile title="용어 뽑기" onClick={() => setExtractingFor([selectedRecord.id])} />
                       {capsuleCount > 0
-                        ? <ActionTile title="캡슐 보관함" desc={`묻어 둔 캡슐 ${capsuleCount}개`} onClick={() => setCapsuleVaultOpen(true)} />
-                        : <ActionTile title="수정" desc="제목·본문 고치기" onClick={startEdit} />}
+                        ? <ActionTile title="캡슐 보관함" onClick={() => setCapsuleVaultOpen(true)} />
+                        : <ActionTile title="수정" onClick={startEdit} />}
                     </ActionGroup>
                   </div>
                 )}
@@ -739,7 +736,7 @@ export const KnowledgeRecordModal = () => {
               </div>
               {isMemo(selectedRecord) ? (
               <section className="rounded-2xl border border-white/[0.08] bg-panel p-5 text-sm leading-6 text-white/78">
-                메모는 복습과 퀴즈에 쓰이지 않아요. 내용을 다듬어 기록으로 정리하면 그때부터 복습에 들어가요.
+                메모는 기록으로 정리해야 복습에 들어가요.
               </section>
               ) : (
               <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
@@ -786,13 +783,13 @@ export const KnowledgeRecordModal = () => {
                   value={quickNote}
                   onChange={e => setQuickNote(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveQuickNote(); } }}
-                  placeholder="떠오른 생각을 바로 적어 두세요. 나중에 다듬으면 돼요."
+                  placeholder="빠른 메모"
                   rows={5}
                   disabled={isMutating}
                   className="note-serif w-full resize-none bg-transparent text-xl leading-9 text-white/95 outline-none placeholder:text-white/50"
                 />
                 <div className="mt-3 flex items-center justify-between gap-4">
-                  <span className="text-sm text-white/60">Ctrl + Enter로 저장</span>
+                  <span />
                   <div className="flex gap-2">
                     <button onClick={startNewEntry} className="rounded-lg px-4 py-2 text-sm text-white/78 transition-colors hover:text-white">제대로 쓰기</button>
                     <button onClick={saveQuickNote} disabled={isMutating || !quickNote.trim()} className="rounded-lg bg-hologram-cyan px-5 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-30">메모 저장</button>
@@ -841,12 +838,12 @@ export const KnowledgeRecordModal = () => {
               </section>
               <button onClick={() => openPractice({ kind: 'moon', moonId: selectedMoonId })} className="rounded-xl bg-hologram-cyan py-3 text-sm font-medium text-black transition-colors hover:bg-white">이 위성 연습하기</button>
               <ActionGroup label="다른 연습">
-                <ActionTile title="실전 문제" desc="실제 상황에 적용해 보기" onClick={() => openRepair({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
-                <ActionTile title="훈련 로봇 교정" desc="틀린 문장 찾아 고치기" onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
-                <ActionTile title="발표 연습" desc="말로 설명하고 질문 받기" onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} wide />
+                <ActionTile title="실전 문제" onClick={() => openRepair({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
+                <ActionTile title="훈련 로봇 교정" onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
+                <ActionTile title="발표 연습" onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} wide />
               </ActionGroup>
               <ActionGroup label="기록 더하기">
-                <ActionTile title="PDF·웹·글에서 기록 만들기" desc="자료를 붙여 넣으면 기록으로 정리해요" onClick={() => setIsIngestModalOpen(true)} wide />
+                <ActionTile title="PDF·웹·글에서 기록 만들기" onClick={() => setIsIngestModalOpen(true)} wide />
               </ActionGroup>
               {availableTags.length > 0 && (
                 <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">

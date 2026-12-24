@@ -195,7 +195,6 @@ const MoonReport = ({ planet, candidates, planetId, onClose }: { planet: string;
       ]}
     >
       <Section title="후보 주제">
-        <p className="mb-3 text-sm text-white/65">마음에 드는 주제를 위성으로 띄우면 바로 기록을 쌓을 수 있어요.</p>
         {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
         <ul className="flex flex-col gap-2">
           {candidates.map(c => (
@@ -259,7 +258,6 @@ const SupplyReport = ({ report, moonId, onClose }: { report: Extract<ProbeReport
         ? <span className="px-2 text-sm text-hologram-cyan">위성 자료함에 담았어요</span>
         : <button onClick={() => void save()} disabled={picked.size === 0 || saving || !moonId} className={primary}>{saving ? '담는 중…' : `자료함에 담기 (${picked.size})`}</button>)}
     >
-      <p className="text-sm text-white/65">검색에서 실제로 찾은 자료만 실었어요. 담을 것만 고르세요.</p>
       {(report.emptyKinds.length > 0 || report.failedSources.length > 0) && (
         <p className="mt-2 text-xs text-white/55">
           {report.emptyKinds.length > 0 && `못 찾음: ${report.emptyKinds.map(kindLabel).join(', ')}  `}
@@ -316,7 +314,6 @@ const WeakReport = ({ report, onClose }: { report: Extract<ProbeReport, { kind: 
       actions={report.spots.length > 0 && <button onClick={practise} className={primary}>이 약점들로 연습하기</button>}
     >
       <Section title="지점별 분석">
-        <p className="mb-3 text-sm text-white/65">어디서 막혔는지 짚고, 확인 문제로 바로 점검해 보세요.</p>
         <ul className="flex flex-col gap-3">
           {report.spots.map((spot, i) => <WeakCard key={`${spot.kind}:${spot.id}`} spot={spot} no={i + 1} />)}
         </ul>

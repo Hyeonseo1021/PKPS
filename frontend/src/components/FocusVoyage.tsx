@@ -195,7 +195,6 @@ export const FocusVoyage = () => {
           <div className="w-[min(40rem,94vw)] rounded-3xl border border-white/10 bg-white/[0.03] p-8">
             <p className="text-sm tracking-wide text-hologram-cyan/80">집중 항해</p>
             <h2 className="mt-1 text-3xl">어디로, 얼마나 날아갈까요?</h2>
-            <p className="mt-2 text-white/60">항해하는 동안에는 한 가지에만 집중해요. 끝나면 공부 시간이 학습 기록에 쌓여요.</p>
 
             <h3 className="mt-6 text-sm text-white/55">목적지</h3>
             <div className="mt-2 flex flex-wrap gap-2">

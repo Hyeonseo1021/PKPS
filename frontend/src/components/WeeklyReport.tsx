@@ -59,7 +59,7 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
           <button onClick={() => { onClose(); useAppStore.getState().setTimelapseOpen(true); }} className="shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm text-white/80 hover:bg-white/[0.06] hover:text-white">우주 타임랩스 보기</button>
         </div>
         <p className="mt-2 text-white/60">
-          {report.quiet ? '이번 주는 조용했어요. 관제실은 언제든 다시 출발할 준비가 돼 있어요.' : '지난 7일 동안 우주에서 있었던 일이에요.'}
+          {report.quiet ? '이번 주는 조용했어요. 관제실은 언제든 다시 출발할 준비가 돼 있어요.' : ''}
         </p>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">

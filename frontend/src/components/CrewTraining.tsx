@@ -213,7 +213,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                 {rank.index > before.index && <p className="mt-2 text-hologram-cyan">{CREW_NAME}가 {rank.name} 버전으로 업데이트됐어요!</p>}
                 {saveFailed
                   ? <p className="mt-2 text-sm text-rose-200">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>
-                  : <p className="mt-2 text-sm text-white/50">결과는 이 기록의 복습 일정과 약점, 오늘의 학습 기록에 반영됐어요.</p>}
+                  : null}
                 {error && <p className="mt-2 text-sm text-rose-200">{error}</p>}
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                   <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">닫기</button>

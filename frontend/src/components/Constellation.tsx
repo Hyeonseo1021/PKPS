@@ -198,7 +198,6 @@ export const Constellation = () => {
       />
       <div className="pointer-events-none absolute left-8 top-14">
         <h2 className="text-2xl text-white">지식 별자리</h2>
-        <p className="mt-1 text-sm text-white/60">별 하나가 개념 하나예요. 밝을수록 잘 알고, 클수록 기록이 많아요. 붉은 테는 아직 약한 개념이에요.</p>
         {unmapped.length > 0 && (
           <button
             onClick={() => setWalk({ ids: unmapped.map(r => r.id), index: 0 })}

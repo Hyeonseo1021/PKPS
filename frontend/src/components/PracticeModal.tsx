@@ -403,7 +403,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
           <div className="mx-auto w-full max-w-[64rem] px-10 pt-10 pb-20">
             {event && <p className="mb-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/88">{event.description}</p>}
             <p className="text-lg text-white/78">
-              {scope.kind === 'today' ? '복습할 때가 된' : '이번에 쓸'} 기록 <span className="text-white">{scopeRecords.length}개</span>, 용어 카드 <span className="text-white">{dueTerms}장</span>
+              기록 <span className="text-white">{scopeRecords.length}</span> · 용어 카드 <span className="text-white">{dueTerms}</span>
             </p>
             {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/88">{error}</p>}
 
@@ -430,7 +430,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
                 type="checkbox" checked={gaugeOn} className="h-4 w-4 accent-[rgb(var(--accent-rgb))]"
                 onChange={e => { setGaugeOn(e.target.checked); try { localStorage.setItem(ENABLED_KEY, e.target.checked ? 'on' : 'off'); } catch { /* not kept */ } }}
               />
-              확신도 계기판 <span className="text-sm text-white/50">답하기 전에 확실·아마·모름을 골라요(키 1·2·3). 자신 있게 틀린 문제는 약점 맨 위로 가요.</span>
+              확신도 계기판
             </label>
           </div>
         )}
@@ -574,7 +574,7 @@ const ModeGroup = ({ label, children }: { label: string; children: React.ReactNo
   </section>
 );
 
-const ModeButton = ({ title, description, onClick, featured = false, disabled = false }: { title: string; description: string; onClick: () => void; featured?: boolean; disabled?: boolean }) => (
+const ModeButton = ({ title, onClick, featured = false, disabled = false }: { title: string; description?: string; onClick: () => void; featured?: boolean; disabled?: boolean }) => (
   <button
     onClick={onClick}
     disabled={disabled}
@@ -585,7 +585,7 @@ const ModeButton = ({ title, description, onClick, featured = false, disabled = 
     <span className="min-w-0">
       {featured && <span className="mb-1.5 inline-block rounded-full bg-hologram-cyan/15 px-2.5 py-0.5 text-xs text-hologram-cyan">오늘 추천</span>}
       <span className="block text-lg text-white">{title}</span>
-      <span className="mt-1 block text-sm leading-6 text-white/65">{description}</span>
+
     </span>
     {featured && <span className="shrink-0 rounded-xl bg-hologram-cyan px-5 py-2.5 text-sm font-medium text-black">시작</span>}
   </button>

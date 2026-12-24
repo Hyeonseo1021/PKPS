@@ -235,7 +235,6 @@ function Player({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </div>
-        <p className="mt-3 text-xs text-white/40">창 밖을 누르거나 '작게 보기'를 누르면 듣는 동안 다른 화면을 쓸 수 있어요. 1분 넘게 들으면 오늘 공부 시간에 더해져요.</p>
       </div>
     </div>
   );

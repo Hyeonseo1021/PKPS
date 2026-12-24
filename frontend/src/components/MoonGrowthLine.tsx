@@ -27,9 +27,6 @@ export const MoonGrowthLine = ({ moonId }: { moonId: string }) => {
         })}
         {growth.neglect >= 0.5 && <span className="ml-3 whitespace-nowrap text-sm text-[#cfe0f0]">식어 가는 중</span>}
       </div>
-      <p className="mt-2 text-sm text-white/60">
-        {growth.notes > 0 && `기록 ${growth.notes}개 · 평균 이해도 ${growth.average}% · `}{growth.hint}
-      </p>
     </div>
   );
 };

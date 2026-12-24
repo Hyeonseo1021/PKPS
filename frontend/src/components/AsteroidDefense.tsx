@@ -356,7 +356,7 @@ export const AsteroidDefense = () => {
             용어의 뜻을 단 소행성이 행성으로 떨어져요. 맞는 용어를 쓰고 Enter를 누르면 레이저로 깨져요.
             행성에 부딪히면 실드가 하나 줄고, 그 용어는 약점에 들어가요. 실드는 {SHIELD}개예요.
           </p>
-          <p className="mt-2 text-sm text-white/60">약점과 복습할 차례인 용어가 먼저 떨어져요. 뒤로 갈수록 빨라져요.{best > 0 && ` 최고 기록 ${best.toLocaleString()}점.`}</p>
+          <p className="mt-2 text-sm text-white/60">{best > 0 ? `최고 기록 ${best.toLocaleString()}점` : ''}</p>
           {foreign && (
             <div className="mt-5 flex gap-2">
               {(['read', 'listen'] as const).map(m => (

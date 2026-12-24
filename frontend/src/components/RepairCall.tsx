@@ -86,7 +86,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
           <div className="min-w-0">
             <p className="text-sm tracking-wide text-hologram-cyan/80">실전 문제</p>
             <h2 className="mt-1 text-3xl">{call ? call.title : '문제를 준비하는 중'}</h2>
-            {call && <p className="mt-1 text-white/55">{call.moon} · 이 기록의 내용으로 풀 수 있는 실제 상황이에요</p>}
+            {call && <p className="mt-1 text-white/55">{call.moon}</p>}
           </div>
           <button onClick={onClose} disabled={grading} className="shrink-0 rounded-xl px-4 py-2 text-white/70 hover:text-white disabled:opacity-40">닫기</button>
         </div>
@@ -113,7 +113,7 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
                   value={answer}
                   onChange={e => setAnswer(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && answer.trim()) void submit(answer); }}
-                  placeholder="어떻게 할지 짧게 써 주세요. 왜 그런지도 함께 쓰면 좋아요."
+                  placeholder="어떻게 할지, 왜 그런지 짧게"
                   rows={4}
                   disabled={grading}
                   autoFocus
@@ -130,7 +130,6 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
                   </button>
                 </div>
                 {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
-                <p className="mt-2 text-xs text-white/40">Ctrl+Enter로 보내기{hinted ? ' · 힌트를 봐서 맞혀도 복습 점수가 한 단계 낮아요' : ''}</p>
               </section>
             )}
 
@@ -139,7 +138,6 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
                   <p className={`text-2xl ${verdict.tone}`}>{verdict.title}</p>
                   {result.reason && <p className="mt-2 text-white/80">{result.reason}</p>}
-                  <p className="mt-3 text-sm text-white/50">{verdict.note}</p>
                   {saveFailed && <p className="mt-1 text-sm text-rose-200">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>}
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">

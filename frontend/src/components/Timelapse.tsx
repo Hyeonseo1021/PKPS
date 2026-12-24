@@ -158,7 +158,6 @@ function Film({ onClose }: { onClose: () => void }) {
               />
               <span className="shrink-0 text-sm tabular-nums text-white/55">{Math.floor(position) + 1} / {lapse.days.length}일</span>
             </div>
-            <p className="mt-3 text-xs text-white/40">무언가 한 날마다 같은 시간씩 보여 줘요. 위성의 밝기는 그날까지 쌓인 기록과 지금의 이해도로 계산해요. Space로 재생·일시정지.</p>
           </>
         )}
       </div>

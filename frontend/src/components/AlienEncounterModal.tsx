@@ -278,7 +278,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
 
               {memory && !inFollowUp && (status === 'questioning' || status === 'answering') && (
                 <p className="mb-4 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm leading-6 text-white/70">
-                  {subject(persona?.name ?? '외계인')} 지난 통화를 기억해요. {memoryDate(memory.date)}에 "{memory.question}" 질문에서 {memory.score}점이었죠. 그때 부족했던 부분을 다시 물어볼게요.
+                  {subject(persona?.name ?? '외계인')} 기억하는 지난 통화 · {memoryDate(memory.date)} · {memory.score}점
                 </p>
               )}
               <p role={status === 'error' ? 'alert' : undefined} className="text-white/95 text-2xl font-normal tracking-wide leading-relaxed">
@@ -310,7 +310,6 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                     <span className="text-white/45">|</span>
                     <span className="text-lg text-white">{score} <span className="text-hologram-cyan/50 text-sm">/ 5</span></span>
                   </div>
-                  {followUps.length > 0 && <span className="ml-4 text-sm text-white/60">꼬리 질문 {followUps.length}개까지 함께 평가했습니다</span>}
                 </div>
               )}
 

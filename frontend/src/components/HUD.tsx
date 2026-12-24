@@ -114,15 +114,14 @@ export const HUD = ({ children }: { children: ReactNode }) => {
               {archiveOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setArchiveOpen(false)} aria-hidden="true" />
-                  <div className="absolute right-0 top-12 z-20 w-60 rounded-2xl border border-white/10 bg-[#070b16]/95 p-1.5 shadow-2xl">
+                  <div className="absolute right-0 top-12 z-20 w-44 rounded-2xl border border-white/10 bg-[#070b16]/95 p-1.5 shadow-2xl">
                     {([
-                      ['훈장', '받은 훈장과 다음 목표', () => setBadgeCaseOpen(true)],
-                      ['주간 보고서', '지난 7일 요약과 다음 주 항로', () => setWeeklyOpen(true)],
-                      ['우주 타임랩스', '태양계가 자라 온 과정', () => setTimelapseOpen(true)],
-                    ] as const).map(([name, desc, open]) => (
+                      ['훈장', () => setBadgeCaseOpen(true)],
+                      ['주간 보고서', () => setWeeklyOpen(true)],
+                      ['우주 타임랩스', () => setTimelapseOpen(true)],
+                    ] as const).map(([name, open]) => (
                       <button key={name} onClick={() => { setArchiveOpen(false); open(); }} className="block w-full rounded-xl px-3.5 py-2.5 text-left hover:bg-white/[0.07]">
                         <span className="block text-sm text-white/92">{name}</span>
-                        <span className="block text-xs text-white/50">{desc}</span>
                       </button>
                     ))}
                   </div>

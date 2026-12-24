@@ -107,7 +107,6 @@ export const ConceptExtractModal = ({ source, sourceId, onClose, queue }: {
                     );
                   })}
                 </ul>
-                <p className="mt-2 text-xs text-white/45">"A 먼저 알아야 함 B"는 A를 알아야 B를 이해할 수 있다는 뜻이에요.</p>
               </>
             )}
           </>
