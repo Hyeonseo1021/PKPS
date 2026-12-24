@@ -67,7 +67,7 @@ export const TermExtractModal = ({ recordIds, planetId, moonId, onClose }: { rec
 
   return (
     <div className="fixed inset-0 z-[700] flex items-center justify-center bg-base/75 backdrop-blur-md" onMouseDown={() => status !== 'saving' && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="extract-title" onMouseDown={e => e.stopPropagation()} className="flex max-h-[85vh] w-[min(92vw,40rem)] flex-col rounded-2xl border border-white/10 bg-panel p-7">
+      <div role="dialog" aria-modal="true" aria-labelledby="extract-title" onMouseDown={e => e.stopPropagation()} className="flex max-h-[85vh] w-[min(92vw,40rem)] flex-col rounded-3xl border border-white/10 bg-[#070b16]/95 p-7">
         <h2 id="extract-title" className="text-xl text-white">용어장에 넣을 용어 고르기</h2>
         <p className="mt-1 text-sm text-white/70">AI가 {recordIds.length > 1 ? `기록 ${recordIds.length}개` : '이 기록'}에서 찾은 후보예요. 이미 용어장에 있는 건 뺐고, 고른 것만 이 행성의 용어장에 들어가요.</p>
 

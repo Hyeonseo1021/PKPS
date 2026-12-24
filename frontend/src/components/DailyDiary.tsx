@@ -118,7 +118,6 @@ const DailyDiaryContent = () => {
 
   return (
     <div className="fixed inset-0 z-[600] flex items-center justify-center pointer-events-auto bg-base/95 backdrop-blur-2xl w-screen h-screen">
-      <div className="absolute inset-0 pointer-events-none z-40 bg-[linear-gradient(rgba(var(--accent-rgb),0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(var(--accent-rgb),0.03)_1px,transparent_1px)] bg-[length:40px_4px,40px_100%] opacity-60 mix-blend-screen" />
 
       <div className="w-screen h-screen flex flex-col relative z-50 overflow-hidden">
 

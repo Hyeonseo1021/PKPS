@@ -110,7 +110,7 @@ export const ImportModal = ({ moonId, onClose, onImported }: { moonId: string; o
         role="dialog"
         aria-labelledby="import-title"
         onMouseDown={event => event.stopPropagation()}
-        className="flex max-h-[88vh] w-[760px] max-w-[92vw] flex-col rounded-3xl border border-white/10 bg-panel p-8 text-white shadow-2xl"
+        className="flex max-h-[88vh] w-[760px] max-w-[92vw] flex-col rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

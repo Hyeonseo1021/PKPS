@@ -58,7 +58,7 @@ export const ConceptExtractModal = ({ source, sourceId, onClose, queue }: {
 
   return (
     <div className="fixed inset-0 z-[920] flex items-center justify-center bg-black/70 backdrop-blur-sm pointer-events-auto" onClick={onClose}>
-      <div role="dialog" aria-label="개념 뽑기" className="custom-scrollbar max-h-[88vh] w-[min(94vw,44rem)] overflow-y-auto rounded-2xl border border-white/10 bg-panel p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-label="개념 뽑기" className="custom-scrollbar max-h-[88vh] w-[min(94vw,44rem)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         {queue && <p className="text-sm text-hologram-cyan">개념 없는 기록 {queue.index + 1} / {queue.total} · {queue.title}</p>}
         <h2 className="text-2xl text-white">개념 뽑기</h2>
         <p className="mt-1 text-sm text-white/65">맞는 것만 남기세요. 이름은 고칠 수 있고, 이미 있는 개념은 그대로 이어져요.</p>

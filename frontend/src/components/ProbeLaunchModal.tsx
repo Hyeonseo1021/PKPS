@@ -37,7 +37,7 @@ export const ProbeLaunchModal = ({ planetId, moonId, onClose }: { planetId: stri
 
   return (
     <div className="fixed inset-0 z-[920] flex items-center justify-center bg-black/70 backdrop-blur-sm pointer-events-auto" onClick={onClose}>
-      <div role="dialog" aria-label="탐사선 보내기" className="w-[min(94vw,52rem)] rounded-2xl border border-white/10 bg-panel p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-label="탐사선 보내기" className="w-[min(94vw,52rem)] rounded-3xl border border-white/10 bg-[#070b16]/95 p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <p className="text-sm text-white/60">{planet.name} 관제소</p>
         <h2 className="mt-1 text-2xl text-white">탐사선 보내기</h2>
 
