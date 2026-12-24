@@ -15,6 +15,7 @@ import { AlignmentLayer } from './components/AlignmentLayer';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
 
+const SimLab = lazy(() => import('./components/sim/SimLab').then(({ SimLab }) => ({ default: SimLab })));
 const CosmicScene = lazy(() => import('./components/CosmicScene').then(({ CosmicScene }) => ({ default: CosmicScene })));
 const DailyTaskPanel = lazy(() => import('./components/dashboard/DailyTaskPanel').then(({ DailyTaskPanel }) => ({ default: DailyTaskPanel })));
 const KnowledgeRecordModal = lazy(() => import('./components/KnowledgeRecordModal').then(({ KnowledgeRecordModal }) => ({ default: KnowledgeRecordModal })));
@@ -35,7 +36,8 @@ function App() {
   const constellationOpen = useAppStore((state) => state.constellationOpen);
   const focusOpen = useAppStore((state) => state.focusOpen);
   const talkScope = useAppStore((state) => state.talkScope);
-  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope || defensePlanetId || constellationOpen || focusOpen);
+  const simScope = useAppStore((state) => state.simScope);
+  const isSceneCovered = Boolean(selectedMoonId || alienEncounterPlanetId || alienEncounterMoonId || practiceScope || talkScope || defensePlanetId || constellationOpen || focusOpen || simScope);
   const fetchPlanets = useAppStore((state) => state.fetchPlanets);
   const fetchRecords = useAppStore((state) => state.fetchRecords);
   const fetchTerms = useAppStore((state) => state.fetchTerms);
@@ -72,7 +74,8 @@ function App() {
   // The weekly report opens by itself the first time the app is used in a new week (from Monday),
   // once there is something to report on.
   useEffect(() => {
-    if (!profileId || !hasRecords) return;
+    // Not over a simulation: keeping its result can make the profile's first record.
+    if (!profileId || !hasRecords || simScope) return;
     const key = `pkps.weeklyReport.${profileId}`;
     const week = weekKey(Date.now());
     try {
@@ -80,7 +83,7 @@ function App() {
       localStorage.setItem(key, week);
     } catch { return; }
     setWeeklyOpen(true);
-  }, [profileId, hasRecords, setWeeklyOpen]);
+  }, [profileId, hasRecords, simScope, setWeeklyOpen]);
 
   if (!profileId) return <Onboarding />;
 
@@ -128,6 +131,7 @@ function App() {
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}
         {defensePlanetId && <Suspense fallback={<div className="fixed inset-0 z-[700] bg-black" />}><AsteroidDefense /></Suspense>}
+        {simScope && <Suspense fallback={<div className="fixed inset-0 z-[720] bg-[#03050c]" />}><SimLab /></Suspense>}
         <TalkModal />
         <AlienEncounterModal />
       </Suspense>

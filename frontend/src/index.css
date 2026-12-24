@@ -281,3 +281,8 @@ body {
 
 /* While the caret is in a table, room above it for the table tool bar (see NoteTableTools). */
 .note-body[contenteditable="true"] table[data-editing] { margin-top: 3.4rem; }
+
+/* Simulation lab: current running along the circuit's wires. */
+@keyframes sim-current { to { stroke-dashoffset: -24; } }
+.sim-current { stroke-dasharray: 3 21; stroke-linecap: round; animation: sim-current linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sim-current { animation: none; } }

@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAppStore, type KnowledgeRecord } from '../../store/appStore';
+import { API_BASE, profileHeaders } from '../../utils/api';
+import { readApiResponse, requestErrorMessage } from '../../utils/apiError';
+import { timeText } from '../../utils/race';
+import { noteForSim, simNote, simResult } from '../../utils/sim';
+import { SIMULATIONS, simulationById, type Simulation } from '../../utils/simCatalog';
+import { CircuitLab } from './CircuitLab';
+import type { LabAnswer } from './lab';
+import { PcBuildLab } from './PcBuildLab';
+
+const plain = 'rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]';
+const primary = 'rounded-xl bg-hologram-cyan px-5 py-2.5 text-black hover:bg-white disabled:opacity-50';
+
+function Result({ sim, scope, missed, seconds, onAgain, onList }: {
+  sim: Simulation; scope: { moonId: string; recordId?: string }; missed: string[]; seconds: number; onAgain: () => void; onList: () => void;
+}) {
+  const profileId = useAppStore(s => s.profileId);
+  const fetchRecords = useAppStore(s => s.fetchRecords);
+  const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
+  // Whether this moon already had a note of the simulation when the round ended.
+  const [note] = useState(() => noteForSim(useAppStore.getState().knowledgeRecords, sim.id, scope.moonId, scope.recordId));
+  const [keep, setKeep] = useState<'no' | 'saving' | 'saved'>(note ? 'saved' : 'no');
+  const [error, setError] = useState('');
+  const created = useRef<string | null>(null);
+  const sent = useRef(false);
+  const result = simResult(sim.missions.length, missed.length);
+
+  const post = (path: string, body: unknown) => fetch(`${API_BASE}/${path}`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify(body) });
+  /** The score goes to the note's review schedule and the weak spots. */
+  const review = async (recordId: string) => {
+    const replies = await Promise.all([
+      post('practice/outcomes', { outcomes: [{ kind: 'record', id: recordId, correct: result.passed }] }),
+      post('practice/record-result', { recordId, score: result.score }),
+    ]);
+    if (replies.some(r => !r.ok)) throw new Error('review');
+  };
+
+  // Once per round: today's study history, and the note if there is one already.
+  useEffect(() => {
+    if (sent.current) return;
+    sent.current = true;
+    void Promise.allSettled([
+      post('practice/session', { total: result.total, correct: result.correct, seconds: Math.min(86_400, seconds) }).then(r => { if (!r.ok) throw new Error('session'); }),
+      ...(note ? [review(note.id)] : []),
+    ]).then(done => {
+      if (done.some(d => d.status === 'rejected')) setError('결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.');
+      void fetchRecords(); void fetchStudyStats();
+    });
+  });
+
+  const keepNote = async () => {
+    setKeep('saving'); setError('');
+    try {
+      // A retry after the note was made but its review wasn't must not make a second note.
+      if (!created.current) {
+        const res = await post('records/', simNote(sim, scope.moonId, missed, result.score));
+        created.current = (await readApiResponse<KnowledgeRecord>(res, '기록을 저장하지 못했어요. 다시 시도해 주세요.')).id;
+      }
+      await review(created.current);
+      setKeep('saved');
+    } catch (cause) {
+      setKeep('no');
+      setError(requestErrorMessage(cause, '기록으로 남기지 못했어요. 백엔드 연결을 확인한 뒤 다시 눌러 주세요.'));
+    }
+    void fetchRecords();
+  };
+
+  const weak = sim.missions.filter(m => missed.includes(m.id));
+  return (
+    <main className="mx-auto mt-12 w-full max-w-3xl overflow-y-auto px-10 pb-10">
+      <p className="text-3xl">{weak.length === 0 ? '모든 미션을 한 번에 해냈어요' : `${result.total}개 중 ${result.correct}개를 한 번에 맞혔어요`}</p>
+      <p className="mt-2 text-white/65">{timeText(seconds)} 걸렸어요.</p>
+      {weak.length > 0 && (
+        <section className="mt-7">
+          <h2 className="text-white/70">다시 볼 개념</h2>
+          <ul className="mt-3 space-y-3">
+            {weak.map(m => <li key={m.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-4"><span className="block text-sm text-white/60">{m.title}</span>{m.concept}</li>)}
+          </ul>
+        </section>
+      )}
+      <p className="mt-7 text-white/70" role="status">
+        {keep !== 'saved' ? '기록으로 남기면 이해도와 복습 일정에 반영돼요.'
+          : error ? '' : result.passed ? '이 실험의 기록에 결과를 반영했어요.' : '이 실험의 기록에 결과를 반영하고 약점 목록에 올렸어요.'}
+      </p>
+      {error && <p className="mt-2 text-rose-200" role="alert">{error}</p>}
+      <div className="mt-5 flex flex-wrap gap-3">
+        {keep !== 'saved' && <button onClick={() => void keepNote()} disabled={keep === 'saving'} className={primary}>{keep === 'saving' ? '저장하는 중…' : '기록으로 남기기'}</button>}
+        <button onClick={onAgain} className={plain}>다시 하기</button>
+        <button onClick={onList} className={plain}>다른 실험 고르기</button>
+      </div>
+    </main>
+  );
+}
+
+function Run({ sim, scope, onAgain, onList }: { sim: Simulation; scope: { moonId: string; recordId?: string }; onAgain: () => void; onList: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [missed, setMissed] = useState<string[]>([]);
+  const [answer, setAnswer] = useState<LabAnswer | null>(null);
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const [started] = useState(() => Date.now());
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const mission = sim.missions[index];
+  const finished = answer?.finished ?? false;
+
+  useEffect(() => { if (finished) nextButton.current?.focus(); }, [finished]);
+
+  if (seconds !== null) return <Result sim={sim} scope={scope} missed={missed} seconds={seconds} onAgain={onAgain} onList={onList} />;
+
+  const onAnswer = (given: LabAnswer) => {
+    setAnswer(given);
+    if (!given.ok) setMissed(m => (m.includes(mission.id) ? m : [...m, mission.id]));
+  };
+  const next = () => {
+    if (index === sim.missions.length - 1) setSeconds(Math.round((Date.now() - started) / 1000));
+    else { setIndex(i => i + 1); setAnswer(null); }
+  };
+
+  return (
+    <main className="mx-auto grid w-full max-w-[78rem] flex-1 grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-10 overflow-y-auto px-10 pb-8 pt-6">
+      <section>
+        {sim.kind === 'assemble'
+          ? <PcBuildLab mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />
+          : <CircuitLab key={mission.id} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
+      </section>
+      <section>
+        <p className="text-sm text-white/60">미션 {index + 1} / {sim.missions.length}</p>
+        <div className="mt-2 flex gap-1.5" aria-hidden="true">
+          {sim.missions.map((m, i) => <span key={m.id} className={`h-1 flex-1 rounded-full ${i < index || (i === index && finished) ? (missed.includes(m.id) ? 'bg-warning' : 'bg-hologram-cyan') : 'bg-white/15'}`} />)}
+        </div>
+        <h2 className="mt-6 text-2xl">{mission.title}</h2>
+        <p className="mt-3 text-lg leading-8 text-white/85">{mission.task}</p>
+        <div aria-live="polite">
+          {answer && <p className={`mt-6 rounded-xl border px-5 py-4 leading-7 ${answer.ok ? 'border-success/40 bg-success/[0.07]' : 'border-warning/45 bg-warning/[0.07]'}`}>{answer.message}</p>}
+        </div>
+        {finished && <button ref={nextButton} onClick={next} className={`mt-6 ${primary}`}>{index === sim.missions.length - 1 ? '결과 보기' : '다음 미션'}</button>}
+      </section>
+    </main>
+  );
+}
+
+function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; simId?: string }; onClose: () => void }) {
+  const [simId, setSimId] = useState(scope.simId ?? null);
+  const [round, setRound] = useState(0);
+  const sim = simulationById(simId);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="시뮬레이션 실험실" className="fixed inset-0 z-[720] flex flex-col bg-[#03050c] text-white">
+      <header className="flex items-center justify-between px-10 pt-7">
+        <div>
+          <p className="text-sm text-hologram-cyan/80">시뮬레이션 실험실</p>
+          <h1 className="mt-1 text-2xl">{sim ? sim.title : '어떤 실험을 해 볼까요?'}</h1>
+        </div>
+        <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">닫기</button>
+      </header>
+      {sim ? (
+        <Run key={`${sim.id}-${round}`} sim={sim} scope={scope} onAgain={() => setRound(r => r + 1)} onList={() => setSimId(null)} />
+      ) : (
+        <ul className="mx-auto mt-12 grid w-full max-w-4xl grid-cols-2 gap-6 px-10">
+          {SIMULATIONS.map(s => (
+            <li key={s.id}>
+              <button onClick={() => { setSimId(s.id); setRound(r => r + 1); }} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-7 text-left transition-colors hover:border-hologram-cyan/60 hover:bg-hologram-cyan/[0.05]">
+                <span className="text-sm text-white/60">{s.subject}</span>
+                <span className="mt-2 block text-2xl">{s.title}</span>
+                <span className="mt-3 block leading-7 text-white/80">{s.goal}</span>
+                <span className="mt-5 block text-sm text-white/60">미션 {s.missions.length}개</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The simulation lab, opened from a moon or from a simulation's own note. */
+export const SimLab = () => {
+  const scope = useAppStore(s => s.simScope);
+  const close = useAppStore(s => s.closeSim);
+  if (!scope) return null;
+  return createPortal(<Lab key={`${scope.moonId}-${scope.recordId ?? ''}-${scope.simId ?? ''}`} scope={scope} onClose={close} />, document.body);
+};

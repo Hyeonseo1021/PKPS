@@ -199,6 +199,10 @@ interface AppState {
   addConfidence: (totals: Totals) => Promise<void>;
   addBadges: (earned: Record<string, string>) => Promise<void>;
   dockingScope: { moonId: string; recordId?: string } | null;
+  /** The simulation lab: its list, or (with simId) one simulation straight away. */
+  simScope: { moonId: string; recordId?: string; simId?: string } | null;
+  openSim: (scope: { moonId: string; recordId?: string; simId?: string }) => void;
+  closeSim: () => void;
   alignmentPair: AlignmentPair | null;
   openAlignment: (pair: AlignmentPair) => void;
   closeAlignment: () => void;
@@ -631,6 +635,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch { /* tried again on the next change */ }
   },
   dockingScope: null,
+  simScope: null,
+  openSim: (scope) => set({ simScope: scope, isSidebarOpen: false }),
+  closeSim: () => set({ simScope: null }),
   alignmentPair: null,
   openAlignment: (pair) => set({ alignmentPair: pair, isSidebarOpen: false }),
   closeAlignment: () => set({ alignmentPair: null }),
