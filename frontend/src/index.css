@@ -312,3 +312,8 @@ button.bg-hologram-cyan:not(:disabled):hover { box-shadow: 0 0 18px rgba(var(--a
 @media (prefers-reduced-motion: reduce) {
   [class*="bg-[#070b16]/95"].rounded-3xl { animation: none; }
 }
+
+/* Simulation lab: current running along the circuit's wires. */
+@keyframes sim-current { to { stroke-dashoffset: -24; } }
+.sim-current { stroke-dasharray: 3 21; stroke-linecap: round; animation: sim-current linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sim-current { animation: none; } }

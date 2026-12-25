@@ -8,6 +8,7 @@ import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { API_BASE, API_ORIGIN, assetsForDisplay, assetsForStorage } from '../utils/api';
 import { getReviewDueType } from '../utils/reviewSchedule';
 import { MEMO_SOURCE, isMemo, memoTitle } from '../utils/records';
+import { simIdOf } from '../utils/sim';
 import { ApiRequestError, readApiResponse, requestErrorMessage } from '../utils/apiError';
 import { RelatedRecords } from './RelatedRecords';
 import { ConceptChips } from './ConceptChips';
@@ -55,6 +56,7 @@ export const KnowledgeRecordModal = () => {
   const openTalk = useAppStore(s => s.openTalk);
   const openCrew = useAppStore(s => s.openCrew);
   const openRepair = useAppStore(s => s.openRepair);
+  const openSim = useAppStore(s => s.openSim);
   const setCapsuleBuryFor = useAppStore(s => s.setCapsuleBuryFor);
   const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
   const capsuleCount = useAppStore(s => s.capsules.length);
@@ -716,6 +718,7 @@ export const KnowledgeRecordModal = () => {
                 {!isMemo(selectedRecord) && (
                   <div className="mt-2 flex flex-col gap-4">
                     <ActionGroup label="이 기록으로 다른 연습">
+                      {simIdOf(selectedRecord) && <ActionTile title="이 실험 다시 하기" onClick={() => openSim({ moonId: selectedMoonId, recordId: selectedRecord.id, simId: simIdOf(selectedRecord) ?? undefined })} wide />}
                       <ActionTile title="실전 문제" onClick={() => openRepair({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
                       <ActionTile title="훈련 로봇 교정" onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
                       <ActionTile title="발표 연습" onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
@@ -840,7 +843,8 @@ export const KnowledgeRecordModal = () => {
               <ActionGroup label="다른 연습">
                 <ActionTile title="실전 문제" onClick={() => openRepair({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
                 <ActionTile title="훈련 로봇 교정" onClick={() => openCrew({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
-                <ActionTile title="발표 연습" onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} wide />
+                <ActionTile title="발표 연습" onClick={() => openTalk({ moonId: selectedMoonId })} disabled={noteRecords.length === 0} />
+                <ActionTile title="시뮬레이션 실험실" onClick={() => openSim({ moonId: selectedMoonId })} />
               </ActionGroup>
               <ActionGroup label="기록 더하기">
                 <ActionTile title="PDF·웹·글에서 기록 만들기" onClick={() => setIsIngestModalOpen(true)} wide />

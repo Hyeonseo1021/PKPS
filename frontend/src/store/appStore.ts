@@ -204,6 +204,10 @@ interface AppState {
   loadRace: (key: string) => Promise<Run | null>;
   saveRace: (key: string, run: Run) => Promise<void>;
   repairScope: { moonId: string; recordId?: string } | null;
+  /** The simulation lab: its list, or (with simId) one simulation straight away. */
+  simScope: { moonId: string; recordId?: string; simId?: string } | null;
+  openSim: (scope: { moonId: string; recordId?: string; simId?: string }) => void;
+  closeSim: () => void;
   alignmentPair: AlignmentPair | null;
   openAlignment: (pair: AlignmentPair) => void;
   closeAlignment: () => void;
@@ -676,6 +680,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch { /* the next round races the one before */ }
   },
   repairScope: null,
+  simScope: null,
+  openSim: (scope) => set({ simScope: scope, isSidebarOpen: false }),
+  closeSim: () => set({ simScope: null }),
   alignmentPair: null,
   openAlignment: (pair) => set({ alignmentPair: pair, isSidebarOpen: false }),
   closeAlignment: () => set({ alignmentPair: null }),
