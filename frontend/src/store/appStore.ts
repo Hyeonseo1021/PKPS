@@ -6,7 +6,8 @@ import type { ProbeRequest } from '../utils/exploration.ts';
 import type { ConceptGraph } from '../utils/concepts.ts';
 import type { Capsule } from '../utils/capsules.ts';
 import type { AlignmentPair } from '../utils/alignment.ts';
-import { hasLocalData, importedKey, localAchievements, type Achievements, type CounterKey } from '../utils/achievements.ts';
+import { hasLocalData, importedKey, localAchievements, localRecords, recordsImportedKey, type Achievements, type CounterKey } from '../utils/achievements.ts';
+import type { Run } from '../utils/race.ts';
 import type { Totals } from '../utils/confidence.ts';
 import type { SpaceEvent } from '../utils/spaceEvents';
 import type { PlanetKind } from '../utils/planetSurface';
@@ -185,6 +186,7 @@ interface AppState {
   constellationOpen: boolean;
   weeklyOpen: boolean;
   focusOpen: boolean;
+  radioOpen: boolean;
   crewScope: { moonId: string; recordId?: string } | null;
   capsules: Capsule[];
   fetchCapsules: () => Promise<void>;
@@ -198,7 +200,10 @@ interface AppState {
   countAchievement: (key: CounterKey) => Promise<void>;
   addConfidence: (totals: Totals) => Promise<void>;
   addBadges: (earned: Record<string, string>) => Promise<void>;
-  dockingScope: { moonId: string; recordId?: string } | null;
+  setDefenseBest: (planetId: string, score: number) => Promise<void>;
+  loadRace: (key: string) => Promise<Run | null>;
+  saveRace: (key: string, run: Run) => Promise<void>;
+  repairScope: { moonId: string; recordId?: string } | null;
   /** The simulation lab: its list, or (with simId) one simulation straight away. */
   simScope: { moonId: string; recordId?: string; simId?: string } | null;
   openSim: (scope: { moonId: string; recordId?: string; simId?: string }) => void;
@@ -206,13 +211,14 @@ interface AppState {
   alignmentPair: AlignmentPair | null;
   openAlignment: (pair: AlignmentPair) => void;
   closeAlignment: () => void;
-  openDocking: (scope: { moonId: string; recordId?: string }) => void;
-  closeDocking: () => void;
+  openRepair: (scope: { moonId: string; recordId?: string }) => void;
+  closeRepair: () => void;
   setBadgeCaseOpen: (open: boolean) => void;
   setCapsuleVaultOpen: (open: boolean) => void;
   openCrew: (scope: { moonId: string; recordId?: string }) => void;
   closeCrew: () => void;
   setFocusOpen: (open: boolean) => void;
+  setRadioOpen: (open: boolean) => void;
   setWeeklyOpen: (open: boolean) => void;
   setConstellationOpen: (open: boolean) => void;
 
@@ -567,6 +573,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   constellationOpen: false,
   weeklyOpen: false,
   focusOpen: false,
+  radioOpen: false,
   crewScope: null,
   capsules: [],
   fetchCapsules: async () => {
@@ -599,6 +606,19 @@ export const useAppStore = create<AppState>((set, get) => ({
           await readApiResponse(res, '예전 훈장 기록을 옮기지 못했습니다.');
         }
         try { localStorage.setItem(importedKey(profileId), '1'); } catch { /* asked again next time */ }
+      }
+      // Once more for the defence bests and race rounds, which moved to the profile later.
+      let recordsDone = true;
+      try { recordsDone = localStorage.getItem(recordsImportedKey(profileId)) === '1'; } catch { recordsDone = true; }
+      if (!recordsDone) {
+        let keys: string[] = [];
+        try { keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ''); } catch { keys = []; }
+        const { defense, races } = localRecords(profileId, keys, key => { try { return localStorage.getItem(key); } catch { return null; } });
+        if (Object.keys(defense).length || Object.keys(races).length) {
+          const res = await fetch(`${API_BASE}/achievements/import`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ defense, races }) });
+          await readApiResponse(res, '예전 방어전·레이스 기록을 옮기지 못했습니다.');
+        }
+        try { localStorage.setItem(recordsImportedKey(profileId), '1'); } catch { /* asked again next time */ }
       }
       const res = await fetch(`${API_BASE}/achievements/`, { headers: { 'X-Profile-Id': profileId } });
       const data = await readApiResponse<Achievements>(res, '훈장 기록을 불러오지 못했습니다.');
@@ -634,20 +654,46 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (get().profileId === profileId) set({ achievements: data });
     } catch { /* tried again on the next change */ }
   },
-  dockingScope: null,
+  setDefenseBest: async (planetId, score) => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/defense`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ planetId, score }) });
+      const data = await readApiResponse<Achievements>(res, '최고 기록을 저장하지 못했습니다.');
+      if (get().profileId === profileId) set({ achievements: data });
+    } catch { /* the screen showed it anyway */ }
+  },
+  loadRace: async (key) => {
+    const profileId = get().profileId;
+    if (!profileId) return null;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/race?key=${encodeURIComponent(key)}`, { headers: { 'X-Profile-Id': profileId } });
+      return (await readApiResponse<{ run: Run | null }>(res, '지난 기록을 불러오지 못했습니다.')).run;
+    } catch { return null; }
+  },
+  saveRace: async (key, run) => {
+    const profileId = get().profileId;
+    if (!profileId) return;
+    try {
+      const res = await fetch(`${API_BASE}/achievements/race`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Profile-Id': profileId }, body: JSON.stringify({ key, run }) });
+      await readApiResponse(res, '레이스 기록을 저장하지 못했습니다.');
+    } catch { /* the next round races the one before */ }
+  },
+  repairScope: null,
   simScope: null,
   openSim: (scope) => set({ simScope: scope, isSidebarOpen: false }),
   closeSim: () => set({ simScope: null }),
   alignmentPair: null,
   openAlignment: (pair) => set({ alignmentPair: pair, isSidebarOpen: false }),
   closeAlignment: () => set({ alignmentPair: null }),
-  openDocking: (scope) => set({ dockingScope: scope, isSidebarOpen: false }),
-  closeDocking: () => set({ dockingScope: null }),
+  openRepair: (scope) => set({ repairScope: scope, isSidebarOpen: false }),
+  closeRepair: () => set({ repairScope: null }),
   setBadgeCaseOpen: (open) => set({ badgeCaseOpen: open, isSidebarOpen: false }),
   setCapsuleVaultOpen: (open) => set({ capsuleVaultOpen: open, isSidebarOpen: false }),
   openCrew: (scope) => set({ crewScope: scope, isSidebarOpen: false }),
   closeCrew: () => set({ crewScope: null }),
   setFocusOpen: (open) => set({ focusOpen: open, isSidebarOpen: false }),
+  setRadioOpen: (open) => set({ radioOpen: open, isSidebarOpen: false }),
   setWeeklyOpen: (open) => set({ weeklyOpen: open }),
   setConstellationOpen: (open) => set({ constellationOpen: open, isSidebarOpen: false }),
   defensePlanetId: null,

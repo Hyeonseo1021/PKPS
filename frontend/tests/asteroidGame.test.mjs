@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildDeck, GROUND, newGame, shoot, SHIELD, step } from '../src/utils/asteroidGame.ts';
+import { answerForms, buildDeck, GROUND, newGame, shoot, SHIELD, step } from '../src/utils/asteroidGame.ts';
 
 const seq = (...values) => { let i = 0; return () => values[i++ % values.length]; };
 const term = (id, extra = {}) => ({ id, term: `word${id}`, definition: `meaning ${id}`, nextReviewDate: '2099-01-01', ...extra });
@@ -67,4 +67,20 @@ test('later asteroids fall faster', () => {
   g.spawnIn = 0;
   step(g, 0.01);
   assert.ok(g.rocks.at(-1).fallSeconds < first);
+});
+
+test('a term written in two forms can be typed in either one', () => {
+  const has = (answer, typed) => answerForms(answer).some(f => f.toLowerCase().replace(/\s/g, '') === typed);
+  for (const answer of ['과적합 (Overfitting)', 'Overfitting(과적합)', '과적합/Overfitting', '과적합, overfitting', '과적합 Overfitting', '과적합 - overfitting']) {
+    assert.ok(has(answer, '과적합'), answer);
+    assert.ok(has(answer, 'overfitting'), answer);
+  }
+  assert.deepEqual(answerForms('경사하강법'), ['경사하강법']);
+  assert.deepEqual(answerForms('gradient descent'), ['gradient descent']);
+  assert.ok(answerForms('L1 규제 (Lasso)').includes('L1 규제'));
+
+  const g = newGame([{ termId: 't1', prompt: '훈련 데이터에만 맞음', answer: '과적합 (Overfitting)' }, { termId: 't2', prompt: '기울기 따라 내려감', answer: 'Gradient Descent(경사하강법)' }]);
+  g.rocks = g.queue.splice(0).map((c, i) => ({ ...c, id: i + 1, x: 0.5, y: 0.2, speed: 0.1 }));
+  assert.equal(shoot(g, 'overfiting').kind, 'hit');
+  assert.equal(shoot(g, '경사하강법').kind, 'hit');
 });

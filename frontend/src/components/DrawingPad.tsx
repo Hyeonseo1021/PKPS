@@ -171,7 +171,7 @@ export const DrawingPad = ({ initial, onInsert, onCancel }: { initial?: string; 
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md">
-      <div className="relative flex max-w-[97vw] flex-col rounded-2xl border border-white/10 bg-panel p-5 shadow-2xl">
+      <div className="relative flex max-w-[97vw] flex-col rounded-3xl border border-white/10 bg-[#070b16]/95 p-5 shadow-2xl">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h3 className="note-serif mr-3 text-xl text-white">{initial ? '손그림 고치기' : '손그림'}</h3>
           <button onClick={() => setTool('pen')} className={chip(tool === 'pen')}>펜</button>

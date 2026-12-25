@@ -1,7 +1,7 @@
 // The feature guide: every feature, where to find it, and (for ones that open from anywhere) a way
 // to open it straight from the guide. Kept as data so it can be searched and tested.
 
-export type GuideAction = 'search' | 'focus' | 'badges' | 'weekly' | 'constellation' | 'capsules' | 'sidebar';
+export type GuideAction = 'search' | 'focus' | 'radio' | 'badges' | 'weekly' | 'constellation' | 'capsules' | 'sidebar';
 export interface GuideItem { name: string; where: string; what: string; action?: GuideAction; keys?: string[] }
 export interface GuideSection { title: string; items: GuideItem[] }
 
@@ -11,6 +11,7 @@ export const GUIDE: GuideSection[] = [
     items: [
       { name: '전체 검색', where: '오른쪽 위 · Ctrl+K', what: '기록·용어·위성을 뜻으로 찾아요.', action: 'search' },
       { name: '집중 항해', where: '오른쪽 위', what: '목적지와 시간을 정하고 별 사이를 나는 집중 타이머. 끝나면 공부 시간에 더해져요.', action: 'focus', keys: ['타이머', '뽀모도로'] },
+      { name: '우주 라디오', where: '오른쪽 위', what: '오늘 복습할 기록과 용어를 라디오 방송처럼 읽어 줘요. 질문 뒤에는 속으로 답할 시간을 줘요. 작게 줄여 두고 다른 일을 해도 돼요.', action: 'radio', keys: ['듣기', '음성', '귀로'] },
       { name: '항해 훈장', where: '오른쪽 위 · 훈장', what: '기록·항해·별자리·훈련 훈장 진열장.', action: 'badges', keys: ['업적', '배지'] },
       { name: '주간 관제 보고서', where: '오른쪽 위 · 매주 처음 켤 때 저절로', what: '지난 7일 요약과 다음 주 추천 항로.', action: 'weekly' },
       { name: '지식 별자리', where: '오른쪽 위', what: '개념 지도. 별을 누르면 개념 페이지, 왼쪽 위에서 별 찾기·행성 직렬 관측.', action: 'constellation', keys: ['개념 지도', '온톨로지'] },
@@ -25,15 +26,15 @@ export const GUIDE: GuideSection[] = [
       { name: '탐사선 보내기', where: '행성 화면', what: '미개척 위성 찾기, 공부 자료(보급품) 찾기, 약점 보강 메모.', keys: ['보급품', '약점 탐사'] },
       { name: '소행성 방어전', where: '행성 화면', what: '용어 뜻이 붙은 소행성을 용어를 쳐서 격추하는 게임.', keys: ['게임'] },
       { name: '시험 대비', where: '행성 화면 · 시험 날짜', what: '시험일까지 복습을 앞당겨 하루 몫을 알려 줘요.' },
-      { name: '용어장 · 표현 노트', where: '행성 화면 탭', what: '용어 카드 관리. 외국어 행성은 외계인 전화에서 고친 표현을 모아 줘요.' },
+      { name: '용어장 · 표현 노트', where: '행성 화면 · 단어 버튼(창으로 열림)', what: '용어 카드 관리. 외국어 행성은 외계인 전화에서 고친 표현을 모아 줘요.' },
     ],
   },
   {
     title: '위성 첫 화면',
     items: [
       { name: '이 위성 연습하기', where: '오른쪽', what: '섞어서·플래시카드·빈칸·퀴즈·따라 말하기 등.' },
-      { name: '도킹 작전', where: '오른쪽 · 기록 화면에도', what: '기록 속 과정의 단계를 순서대로 도킹해요.', keys: ['순서'] },
-      { name: '시뮬레이션 실험실', where: '오른쪽 · 실험 기록 화면에도', what: 'PC 조립과 전기 회로를 직접 해 보며 배우고, 결과를 기록으로 남겨요.', keys: ['시뮬레이터', '실험'] },
+      { name: '실전 문제', where: '오른쪽 · 기록 화면에도', what: '그 과목에서 실제로 마주칠 상황에 기록의 개념을 적용해 답을 써요. 응용문제 연습이에요.', keys: ['응용', '적용', '문제 해결', '실전'] },
+      { name: '시뮬레이션 실험실', where: '오른쪽 · 다른 연습', what: 'PC 조립과 전기 회로를 직접 해 보며 배우고, 결과를 기록으로 남겨요.', keys: ['시뮬레이터', '실험'] },
       { name: '훈련 로봇 교정', where: '오른쪽 · 기록 화면에도', what: '내 기록을 설명하는 로봇의 오작동(틀린 문장)을 찾아 고쳐요.', keys: ['오류 찾기'] },
       { name: '발표 연습', where: '오른쪽', what: '혼자 발표하고 청중 질문에 답한 뒤 평가받아요.' },
       { name: 'PDF·웹·글에서 기록 만들기', where: '오른쪽', what: '자료를 넣으면 기록으로 정리해 줘요.', keys: ['가져오기'] },
@@ -48,7 +49,7 @@ export const GUIDE: GuideSection[] = [
       { name: '개념 · AI로 개념 뽑기', where: '오른쪽 개념', what: '기록의 개념을 별자리에 이어요. 먼저 다질 개념도 알려 줘요.' },
       { name: '용어 뽑기', where: '오른쪽', what: '기록에서 용어 카드를 만들어요.' },
       { name: '시간 캡슐', where: '오른쪽 · 시간 캡슐 묻기', what: '미래의 나에게 질문을 묻고, 도착하면 그때의 나와 비교해요.', action: 'capsules' },
-      { name: '외계인 전화', where: '연습 화면 · 말로 설명하기', what: '외계인에게 전화로 설명하고 꼬리 질문에 답해요.' },
+      { name: '외계인 전화', where: '연습 화면 · 말로 설명하기', what: '외계인에게 전화로 설명하고 꼬리 질문에 답해요. 행성마다 성격이 다른 외계인이 살고, 지난번에 막힌 부분을 기억했다가 다시 물어요.', keys: ['성격', '기억'] },
     ],
   },
   {

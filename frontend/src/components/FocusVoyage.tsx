@@ -193,9 +193,8 @@ export const FocusVoyage = () => {
       {phase === 'setup' && (
         <div className="flex h-full items-center justify-center p-6">
           <div className="w-[min(40rem,94vw)] rounded-3xl border border-white/10 bg-white/[0.03] p-8">
-            <p className="text-sm tracking-widest text-hologram-cyan/80">집중 항해</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">집중 항해</p>
             <h2 className="mt-1 text-3xl">어디로, 얼마나 날아갈까요?</h2>
-            <p className="mt-2 text-white/60">항해하는 동안에는 한 가지에만 집중해요. 끝나면 공부 시간이 학습 기록에 쌓여요.</p>
 
             <h3 className="mt-6 text-sm text-white/55">목적지</h3>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -272,7 +271,7 @@ export const FocusVoyage = () => {
       {phase === 'done' && plan && result && (
         <div className="relative flex h-full items-center justify-center p-6">
           <div className="w-[min(32rem,92vw)] rounded-3xl border border-white/10 bg-[#070b16]/90 p-8 backdrop-blur">
-            <p className="text-sm tracking-widest text-hologram-cyan/80">항해 일지</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">항해 일지</p>
             <h2 className="mt-1 text-3xl">{result.finished ? `${plan.destination} 도착` : '중간 귀환'}</h2>
             <p className="mt-3 text-lg text-white/85">{Math.round(result.flownMs / 60000)}분 집중 · {distanceText(result.flownMs)} 비행</p>
             {plan.goal && <p className="mt-2 text-white/65">할 일: {plan.goal}</p>}

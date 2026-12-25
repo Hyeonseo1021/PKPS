@@ -65,7 +65,7 @@ export const ConceptPage = () => {
   // On the page itself, above the HUD and every other layer.
   return createPortal(
     <div className="fixed inset-0 z-[960] flex items-center justify-center bg-black/70 backdrop-blur-sm pointer-events-auto" onClick={close}>
-      <div role="dialog" aria-label="개념" className="custom-scrollbar max-h-[90vh] w-[min(94vw,46rem)] overflow-y-auto rounded-2xl border border-white/10 bg-panel p-7 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-label="개념" className="custom-scrollbar max-h-[90vh] w-[min(94vw,46rem)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-7 shadow-2xl" onClick={e => e.stopPropagation()}>
         {!detail ? <p className="text-white/65">{error || '불러오는 중…'}</p> : (
           <>
             <p className="text-sm text-hologram-cyan">개념</p>

@@ -18,7 +18,7 @@ export function ConfidenceBar({ value, onChange }: { value: Confidence | null; o
   }, [onChange]);
   return (
     <div className="mb-8 flex flex-wrap items-center gap-3">
-      <span className="text-sm text-white/60">답하기 전에, 얼마나 자신 있어요? <span className="text-white/40">(키 1·2·3, 입력 칸에서는 Alt+숫자)</span></span>
+      <span className="text-sm text-white/60">얼마나 자신 있어요?</span>
       {LEVELS.map(l => (
         <button
           key={l.level}
@@ -72,7 +72,7 @@ export function ConfidenceReport({ session, overall, risky, lucky }: {
   }
   return (
     <section className="mx-auto mt-10 max-w-[40rem] rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-left">
-      <h2 className="text-sm tracking-widest text-hologram-cyan/80">확신도 계기판</h2>
+      <h2 className="text-sm tracking-wide text-hologram-cyan/80">확신도 계기판</h2>
       {shown && (
         <div className="mt-3 flex flex-wrap items-center gap-6">
           <Dial bias={shown.bias} />

@@ -37,22 +37,19 @@ export const ProbeLaunchModal = ({ planetId, moonId, onClose }: { planetId: stri
 
   return (
     <div className="fixed inset-0 z-[920] flex items-center justify-center bg-black/70 backdrop-blur-sm pointer-events-auto" onClick={onClose}>
-      <div role="dialog" aria-label="탐사선 보내기" className="w-[min(94vw,52rem)] rounded-2xl border border-white/10 bg-panel p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-label="탐사선 보내기" className="w-[min(94vw,52rem)] rounded-3xl border border-white/10 bg-[#070b16]/95 p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <p className="text-sm text-white/60">{planet.name} 관제소</p>
         <h2 className="mt-1 text-2xl text-white">탐사선 보내기</h2>
 
         <div className="mt-5 flex gap-3">
           <button onClick={() => setMission('moons')} className={card(mission === 'moons')}>
             <span className="block text-white">미개척 위성 탐사</span>
-            <span className="mt-1 block text-sm leading-6 text-white/65">이 분야에서 아직 안 다룬 세부 주제를 찾아 새 위성 후보로 가져와요.</span>
           </button>
           <button onClick={() => setMission('supplies')} disabled={planet.moons.length === 0} className={`${card(mission === 'supplies')} disabled:opacity-40`}>
             <span className="block text-white">보급품 탐사</span>
-            <span className="mt-1 block text-sm leading-6 text-white/65">위성 하나를 공부할 논문·영상·블로그·문서·GitHub 자료를 가져와요.</span>
           </button>
           <button onClick={() => setMission('weak')} className={card(mission === 'weak')}>
             <span className="block text-white">약점 탐사</span>
-            <span className="mt-1 block text-sm leading-6 text-white/65">자주 틀린 기록과 용어를 메울 보강 메모, 확인 문제, 설명 자료를 가져와요.</span>
           </button>
         </div>
 

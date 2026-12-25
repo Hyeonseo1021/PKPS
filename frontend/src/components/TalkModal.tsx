@@ -172,7 +172,7 @@ const TalkContent = ({ moonId, recordId }: { moonId: string; recordId?: string }
   if (!planet || !moon) return null;
 
   return (
-    <div className="fixed inset-0 z-[700] flex flex-col bg-base text-white pointer-events-auto">
+    <div className="space-backdrop fixed inset-0 z-[700] flex flex-col bg-base text-white pointer-events-auto">
       <header className="flex items-center justify-between px-10 pt-8 pb-4">
         <div>
           <h1 className="text-2xl text-white">발표 연습 · {title}</h1>

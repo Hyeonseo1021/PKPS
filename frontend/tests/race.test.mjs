@@ -5,10 +5,10 @@ import { ghostShare, raceKey, timeText, verdict } from '../src/utils/race.ts';
 const run = (correct, seconds, total = 4) => ({ at: '', total, correct, seconds, answers: [[10, true], [25, false], [40, true], [seconds, true]].slice(0, total) });
 
 test('keys by scope and mode, never for events', () => {
-  assert.equal(raceKey('p', { kind: 'moon', moonId: 'm1' }, 'cloze'), 'pkps.race.p.moon.m1.cloze');
-  assert.equal(raceKey('p', { kind: 'today' }, 'mixed'), 'pkps.race.p.today..mixed');
-  assert.equal(raceKey('p', { kind: 'event', event: {} }, 'quick'), null);
-  assert.equal(raceKey('p', { kind: 'weak', recordIds: [], termIds: [] }, 'mixed'), null);
+  assert.equal(raceKey({ kind: 'moon', moonId: 'm1' }, 'cloze'), 'moon.m1.cloze');
+  assert.equal(raceKey({ kind: 'today' }, 'mixed'), 'today..mixed');
+  assert.equal(raceKey({ kind: 'event', event: {} }, 'quick'), null);
+  assert.equal(raceKey({ kind: 'weak', recordIds: [], termIds: [] }, 'mixed'), null);
 });
 
 test('ghost moves along its timeline', () => {

@@ -53,7 +53,7 @@ export const StatsModal = ({ onClose }: { onClose: () => void }) => {
   return (
     <div className="fixed inset-0 z-[600] flex items-center justify-center bg-base/80 backdrop-blur-md pointer-events-auto" onMouseDown={onClose}>
       <div role="dialog" aria-labelledby="stats-title" onMouseDown={event => event.stopPropagation()}
-        className="custom-scrollbar max-h-[90vh] w-[760px] max-w-[94vw] overflow-y-auto rounded-3xl border border-white/10 bg-panel p-8 text-white shadow-2xl">
+        className="custom-scrollbar max-h-[90vh] w-[760px] max-w-[94vw] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl">
         <div className="flex items-start justify-between">
           <h2 id="stats-title" className="text-xl">학습 통계</h2>
           <button onClick={onClose} aria-label="닫기" className="h-8 w-8 rounded-full text-white/60 hover:bg-white/10 hover:text-white">✕</button>

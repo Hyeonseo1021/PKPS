@@ -152,7 +152,7 @@ function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; s
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="시뮬레이션 실험실" className="fixed inset-0 z-[720] flex flex-col bg-[#03050c] text-white">
+    <div role="dialog" aria-modal="true" aria-label="시뮬레이션 실험실" className="space-backdrop fixed inset-0 z-[720] flex flex-col bg-base text-white">
       <header className="flex items-center justify-between px-10 pt-7">
         <div>
           <p className="text-sm text-hologram-cyan/80">시뮬레이션 실험실</p>

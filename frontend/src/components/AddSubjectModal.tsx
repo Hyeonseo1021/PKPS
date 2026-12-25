@@ -100,7 +100,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
 
         {/* 헤더 */}
         <div className="border-b border-white/10 pb-5 mb-8">
-          <h2 className="text-2xl font-normal text-white/95 tracking-[0.15em]">{title}</h2>
+          <h2 className="text-2xl font-normal text-white/95">{title}</h2>
         </div>
 
         {/* 이름 입력 */}
@@ -119,7 +119,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 학습 언어: 외계인이 이 언어로 묻고 듣고 말한다 */}
         {showLanguage && (
           <div className="mb-8">
-            <p className="mb-3 px-1 text-white/60 text-xs tracking-[0.2em] font-medium">언어</p>
+            <p className="mb-3 px-1 text-white/60 text-xs font-medium">언어</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="학습 언어">
               {STUDY_LANGUAGES.map(lang => {
                 const active = lang.code === language;
@@ -147,7 +147,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 행성 모습: 자동(행성마다 정해짐) 또는 7가지 중 하나 */}
         {showSurface && (
           <div className="mb-8">
-            <p className="mb-3 px-1 text-white/60 text-xs tracking-[0.2em] font-medium">행성 모습</p>
+            <p className="mb-3 px-1 text-white/60 text-xs font-medium">행성 모습</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="행성 모습">
               {[{ kind: 'auto' as const, label: '자동', swatch: null as string | null }, ...PLANET_KINDS].map(option => {
                 const active = option.kind === surface;
@@ -176,9 +176,9 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 난이도 슬라이더 */}
         <div className="mb-10">
           <div className="flex items-end justify-between mb-4 px-1">
-            <p className="text-white/60 text-xs tracking-[0.2em] font-medium">난이도</p>
+            <p className="text-white/60 text-xs font-medium">난이도</p>
             <p
-              className="text-xs tracking-[0.2em] font-medium transition-colors duration-150"
+              className="text-xs font-medium transition-colors duration-150"
               style={{ color: liveColor, textShadow: `0 0 15px ${liveColor}80` }}
             >
               난이도 {nearestLevel} <span className="mx-1 text-white/35">|</span> {nearestLabel} <span className="mx-1 text-white/35">|</span> {Math.round(percent)}%
@@ -231,7 +231,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
           <button
             type="submit"
             disabled={isSaving || !name.trim()}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm tracking-[0.2em] font-bold transition-all hover:brightness-125 relative z-50 pointer-events-auto disabled:cursor-wait disabled:opacity-50"
+            className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-bold transition-all hover:brightness-125 relative z-50 pointer-events-auto disabled:cursor-wait disabled:opacity-50"
             style={{
               backgroundColor: `${liveColor}15`,
               color: liveColor,

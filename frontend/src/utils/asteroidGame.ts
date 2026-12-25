@@ -113,6 +113,26 @@ export function step(g: Game, dt: number, rand: Rand = Math.random): GameEvent[]
   return events;
 }
 
+/** The ways a term may be typed: the whole term, and for a term written in two forms
+ *  ("과적합 (Overfitting)", "Overfitting/과적합", "과적합 overfitting") each form alone. */
+export function answerForms(answer: string): string[] {
+  const forms = new Set<string>([answer.trim()]);
+  const add = (v: string) => { const t = v.trim(); if (t.replace(/[\s.,·'"`()\-_/]/g, '').length >= 2) forms.add(t); };
+  const inside = [...answer.matchAll(/[(（[]([^)）\]]+)[)）\]]/g)].map(m => m[1]);
+  const outside = answer.replace(/[(（[][^)）\]]*[)）\]]/g, ' ');
+  for (const part of [...inside, outside]) {
+    add(part);
+    for (const piece of part.split(/[/|,;]|\s[-–=:]\s/)) {
+      add(piece);
+      // Hangul and Latin side by side with no mark between them.
+      const hangul = piece.match(/[\u3131-\u318e\uac00-\ud7a3][\u3131-\u318e\uac00-\ud7a3\s\d·]*/g) ?? [];
+      const latin = piece.match(/[A-Za-z][A-Za-z\s\d'\-.]*/g) ?? [];
+      if (hangul.length && latin.length) [...hangul, ...latin].forEach(add);
+    }
+  }
+  return [...forms];
+}
+
 /** Edit distance up to 2 (enough to tell "one typo" apart). */
 function closeEnough(a: string, b: string): boolean {
   const norm = (v: string) => v.toLowerCase().replace(/[\s.,·'"`()\-_/]/g, '');
@@ -133,8 +153,8 @@ function closeEnough(a: string, b: string): boolean {
 export function shoot(g: Game, input: string): GameEvent {
   if (g.over || !input.trim()) return { kind: 'miss', input };
   g.shots += 1;
-  const exact = g.rocks.filter(r => isClozeCorrect(input, r.answer));
-  const near = exact.length ? exact : g.rocks.filter(r => closeEnough(input, r.answer));
+  const exact = g.rocks.filter(r => answerForms(r.answer).some(f => isClozeCorrect(input, f)));
+  const near = exact.length ? exact : g.rocks.filter(r => answerForms(r.answer).some(f => closeEnough(input, f)));
   const target = near.sort((a, b) => b.y - a.y)[0];
   if (!target) { g.combo = 0; return { kind: 'miss', input }; }
   g.rocks = g.rocks.filter(r => r.id !== target.id);

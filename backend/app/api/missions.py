@@ -9,18 +9,41 @@ from app.models.schemas import BlankSheetEvaluationRequest, EncounterLog, Missio
 from app.services.ai_service import evaluate_blank_sheet, evaluate_feynman_answer, generate_feynman_question, generate_follow_up
 from app.services.neo4j_service import neo4j_service
 from app.services.practice_service import practice_service
-from app.services import concept_service
+from app.services import alien_service, concept_service
+
+# How often a call on a whole moon goes back to a note whose last call went badly.
+REVISIT_CHANCE = 0.6
 
 router = APIRouter()
 
 
 @router.get("/daily", response_model=Dict)
 def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), record_id: str | None = Query(default=None, min_length=1, max_length=64), x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)):
-    record = (neo4j_service.get_record_for_moon(x_profile_id, moon_id, record_id)
-              if record_id else neo4j_service.get_record_by_moon_id(x_profile_id, moon_id))
+    record = None
+    if record_id:
+        record = neo4j_service.get_record_for_moon(x_profile_id, moon_id, record_id)
+    else:
+        # The alien remembers: a note whose last call went badly comes up again more often.
+        try:
+            revisit = alien_service.revisit_in_moon(x_profile_id, moon_id)
+        except Exception:
+            revisit = []
+        if revisit and random.random() < REVISIT_CHANCE:
+            record = neo4j_service.get_record_for_moon(x_profile_id, moon_id, revisit[0])
+        if not record:
+            record = neo4j_service.get_record_by_moon_id(x_profile_id, moon_id)
     if not record:
         raise HTTPException(status_code=404, detail="Knowledge record not found for this moon.")
 
+    try:
+        planet_id = alien_service.planet_of_moon(x_profile_id, moon_id)
+    except Exception:  # the personality is an extra; the call goes on without it
+        planet_id = None
+    persona = alien_service.persona_for(planet_id)
+    try:
+        memory = alien_service.memory_for_record(x_profile_id, record["id"])
+    except Exception:
+        memory = None
     topic_name = record.get("title", "Unknown Topic")
     content = record.get("content") or record.get("summary") or topic_name
     language = normalize_language(record.get("planetLanguage"))
@@ -29,10 +52,18 @@ def get_daily_mission(moon_id: str = Query(min_length=1, max_length=64), record_
         relations = concept_service.relations_of_record(x_profile_id, record["id"])
     except Exception:  # the map is an extra; the call goes on without it
         relations = []
-    relation = concept_service.relation_prompt(random.choice(relations)) if relations and random.random() < 0.5 else None
-    question = generate_feynman_question(topic_name, content, language, relation)
+    relation = concept_service.relation_prompt(random.choice(relations)) if relations and random.random() < 0.5 and not memory else None
+    question = generate_feynman_question(topic_name, content, language, relation, persona=persona["style"], memory=memory)
     return {"mission_id": str(uuid.uuid4()), "record_id": record["id"], "topic_name": topic_name, "question": question,
-            "language": language, "aboutRelation": relation is not None}
+            "language": language, "aboutRelation": relation is not None, "persona": alien_service.public(persona),
+            "memory": {"date": memory["date"], "question": memory["question"], "score": memory["score"]} if memory else None}
+
+
+def _persona_style(profile_id: str, moon_id: str) -> str | None:
+    try:
+        return alien_service.persona_for(alien_service.planet_of_moon(profile_id, moon_id))["style"]
+    except Exception:
+        return None
 
 
 @router.get("/logs")
@@ -56,7 +87,7 @@ def follow_up(payload: MissionEvaluationRequest, x_profile_id: str = Header(alia
     question = generate_follow_up(
         record.get("title", ""), record.get("content") or record.get("summary") or "",
         payload.question, payload.userAnswer, [t.model_dump() for t in payload.followUps],
-        normalize_language(record.get("planetLanguage")),
+        normalize_language(record.get("planetLanguage")), persona=_persona_style(x_profile_id, payload.moonId),
     )
     return {"followUp": question}
 
@@ -72,7 +103,8 @@ def evaluate_mission(payload: MissionEvaluationRequest, x_profile_id: str = Head
     content = record.get("content") or record.get("summary") or topic_name
     follow_ups = [turn.model_dump() for turn in payload.followUps]
     evaluation = evaluate_feynman_answer(topic_name, content, payload.question, payload.userAnswer,
-                                         normalize_language(record.get("planetLanguage")), follow_ups)
+                                         normalize_language(record.get("planetLanguage")), follow_ups,
+                                         persona=_persona_style(x_profile_id, payload.moonId))
     # The log keeps the whole call so it can be reread later.
     full_answer = (payload.userAnswer + "".join(f"\n\n[꼬리 질문] {t['question']}\n{t['answer']}" for t in follow_ups))[:20_000]
     log = neo4j_service.create_encounter_log_and_update_srs(

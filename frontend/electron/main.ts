@@ -26,7 +26,8 @@ function createWindow() {
     minHeight: 800,
     // No title bar, but keep the native minimise / maximise / close buttons in the corner.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0a0b0d', symbolColor: '#9a9ea8', height: 36 },
+    // Transparent behind the buttons, so the space (or page) shows through and they read as part of the app.
+    titleBarOverlay: { color: '#00000000', symbolColor: '#c9cdd6', height: 36 },
     backgroundColor: '#0a0b0d',
     show: false,
     webPreferences: {

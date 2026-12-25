@@ -118,7 +118,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
         <div className="flex items-center gap-4">
           <Rookie mood={mood} />
           <div className="min-w-0">
-            <p className="text-sm tracking-widest text-hologram-cyan/80">훈련 로봇 교정</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">훈련 로봇 교정</p>
             <h2 className="mt-0.5 text-2xl text-white">{CREW_NAME} · {rank.name}</h2>
             <p className="text-sm text-white/55">{rank.next ? `${rank.next.name} 업데이트까지 ${rank.next.left}점` : '최신 버전이에요'} · 교정 점수 {points}점</p>
           </div>
@@ -213,7 +213,7 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                 {rank.index > before.index && <p className="mt-2 text-hologram-cyan">{CREW_NAME}가 {rank.name} 버전으로 업데이트됐어요!</p>}
                 {saveFailed
                   ? <p className="mt-2 text-sm text-rose-200">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>
-                  : <p className="mt-2 text-sm text-white/50">결과는 이 기록의 복습 일정과 약점, 오늘의 학습 기록에 반영됐어요.</p>}
+                  : null}
                 {error && <p className="mt-2 text-sm text-rose-200">{error}</p>}
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                   <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">닫기</button>

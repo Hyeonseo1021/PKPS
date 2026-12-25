@@ -40,42 +40,25 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center pointer-events-auto bg-black/80 backdrop-blur-sm">
-      <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(var(--accent-rgb),0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(var(--accent-rgb),0.02)_1px,transparent_1px)] bg-[length:40px_40px]" />
-
-      <div className="w-[480px] bg-space-panel/90 border border-hologram-cyan/30 shadow-[0_0_50px_rgba(var(--accent-rgb),0.1)] p-8 relative overflow-hidden backdrop-blur-xl">
-        {isDestructive && (
-          <div className="absolute top-0 left-0 w-full h-1 bg-danger/80 shadow-[0_0_10px_rgba(var(--danger-rgb),0.8)]" />
-        )}
-
-        <div className="flex items-center gap-4 mb-6">
-          <span className={`w-3 h-3 rounded-full animate-pulse ${isDestructive ? 'bg-danger shadow-[0_0_10px_rgba(var(--danger-rgb),1)]' : 'bg-hologram-cyan shadow-hologram-glow'}`} />
-          <h2 className={`text-xl  tracking-[0.2em] uppercase ${isDestructive ? 'text-danger' : 'text-hologram-cyan'}`}>
-            {title}
-          </h2>
-        </div>
-
-        <div className="text-white/90  text-sm leading-relaxed mb-10 min-h-[60px] break-words">
-          {message}
-        </div>
-
-        {error && <p role="alert" className="mb-5 text-sm text-danger">{error}</p>}
-
-        <div className="flex gap-4 justify-end">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm pointer-events-auto">
+      <div role="alertdialog" aria-modal="true" aria-label={title} className="w-[min(30rem,94vw)] rounded-3xl border border-white/10 bg-[#070b16]/95 p-7 text-white shadow-2xl">
+        <h2 className={`text-xl ${isDestructive ? 'text-rose-200' : 'text-white'}`}>{title}</h2>
+        <div className="mt-3 min-h-[3rem] break-words leading-relaxed text-white/80">{message}</div>
+        {error && <p role="alert" className="mt-4 text-sm text-rose-200">{error}</p>}
+        <div className="mt-7 flex justify-end gap-2">
           <button
             onClick={(e) => { e.stopPropagation(); onCancel(); }}
             disabled={isSubmitting}
-            className="px-6 py-2 bg-white/5 border border-white/20 text-white/78 hover:text-white hover:bg-white/10 text-xs tracking-widest transition-all relative z-50 pointer-events-auto"
+            className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white disabled:opacity-40"
           >
             {cancelText}
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); void handleConfirm(); }}
             disabled={isSubmitting}
-            className={`px-6 py-2 text-xs tracking-widest font-bold transition-all border relative z-50 pointer-events-auto ${isDestructive
-                ? 'bg-danger/10 border-danger/50 text-danger hover:bg-danger hover:text-black shadow-[0_0_15px_rgba(var(--danger-rgb),0.2)]'
-                : 'bg-hologram-cyan/10 border-hologram-cyan/50 text-hologram-cyan hover:bg-hologram-cyan hover:text-black shadow-hologram-glow'
-              }`}
+            className={`rounded-xl px-5 py-2.5 font-medium transition-colors disabled:opacity-40 ${isDestructive
+              ? 'bg-rose-400/90 text-black hover:bg-rose-300'
+              : 'bg-hologram-cyan text-black hover:bg-white'}`}
           >
             {isSubmitting ? '처리 중...' : confirmText}
           </button>

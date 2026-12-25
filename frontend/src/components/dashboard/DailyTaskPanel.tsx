@@ -78,7 +78,7 @@ export const DailyTaskPanel = () => {
           ) : (
             <>
               <p className="mt-2 text-white/78">
-                {nothingDue ? '오늘 복습할 것이 없어요.' : `기록 ${dueRecords.length}개, 용어 카드 ${dueTerms}장이 기다리고 있어요.`}
+                {nothingDue ? '오늘 복습할 것이 없어요.' : `기록 ${dueRecords.length} · 용어 카드 ${dueTerms}`}
               </p>
               <button
                 onClick={() => openPractice({ kind: 'today' })}
@@ -95,7 +95,7 @@ export const DailyTaskPanel = () => {
             <h2 className="text-sm text-white/70">학습 기록</h2>
             {studyStats && (
               <p className="text-sm text-white/78">
-                {studyStats.streak > 0 ? `${studyStats.streak}일 연속` : '오늘 시작해 보세요'} · 오늘 {studyStats.todayItems}문제
+                {studyStats.streak > 0 ? `${studyStats.streak}일 연속 · ` : ''}오늘 {studyStats.todayItems}문제
                 <button onClick={() => setShowStats(true)} className="ml-3 text-white/65 underline-offset-2 hover:text-white hover:underline">통계</button>
               </p>
             )}
@@ -150,7 +150,6 @@ export const DailyTaskPanel = () => {
           <section>
             <div className="flex items-baseline justify-between">
               <h2 className="text-sm text-white/70">약점</h2>
-              <p className="text-xs text-white/60">이해도·틀린 문제·밀린 복습으로 골랐어요</p>
             </div>
             <ul className="mt-3 flex flex-col gap-1.5">
               {weakSpots.slice(0, 5).map(spot => (

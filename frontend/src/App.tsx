@@ -10,7 +10,8 @@ import { FocusVoyage } from './components/FocusVoyage';
 import { CrewTraining } from './components/CrewTraining';
 import { CapsuleLayer } from './components/Capsules';
 import { BadgeLayer } from './components/BadgeCase';
-import { DockingGame } from './components/DockingGame';
+import { RepairCall } from './components/RepairCall';
+import { RadioPlayer } from './components/RadioPlayer';
 import { AlignmentLayer } from './components/AlignmentLayer';
 import { weekKey } from './utils/weeklyReport';
 import { useAppStore } from './store/appStore';
@@ -125,13 +126,14 @@ function App() {
         <CrewTraining />
         <CapsuleLayer />
         <BadgeLayer />
-        <DockingGame />
+        <RepairCall />
+        <RadioPlayer />
         <AlignmentLayer />
         {weeklyOpen && <WeeklyReport onClose={() => setWeeklyOpen(false)} />}
         <PracticeModal />
         {/* Its own boundary: loading the game the first time must not hide (and break) the 3D scene. */}
         {defensePlanetId && <Suspense fallback={<div className="fixed inset-0 z-[700] bg-black" />}><AsteroidDefense /></Suspense>}
-        {simScope && <Suspense fallback={<div className="fixed inset-0 z-[720] bg-[#03050c]" />}><SimLab /></Suspense>}
+        {simScope && <Suspense fallback={<div className="fixed inset-0 z-[720] bg-base" />}><SimLab /></Suspense>}
         <TalkModal />
         <AlienEncounterModal />
       </Suspense>

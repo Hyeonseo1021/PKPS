@@ -51,11 +51,9 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
         className="max-h-[88vh] w-[min(56rem,92vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <p className="text-sm tracking-widest text-hologram-cyan/80">주간 관제 보고서</p>
+        <p className="text-sm tracking-wide text-hologram-cyan/80">주간 관제 보고서</p>
         <h2 className="mt-1 text-3xl text-white">{short(report.from)} ~ {short(report.to)}</h2>
-        <p className="mt-2 text-white/60">
-          {report.quiet ? '이번 주는 조용했어요. 관제실은 언제든 다시 출발할 준비가 돼 있어요.' : '지난 7일 동안 우주에서 있었던 일이에요.'}
-        </p>
+        {report.quiet && <p className="mt-2 text-white/60">이번 주는 조용했어요.</p>}
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <Section title="이번 주 비행">
@@ -141,7 +139,7 @@ export const WeeklyReport = ({ onClose }: { onClose: () => void }) => {
                 ? <p className="mt-2 text-sm text-white/70">확신도 감(지금까지 {report.training.calibration.rated}개): {report.training.calibration.verdict.split('.')[0]}.</p>
                 : <p className="mt-2 text-sm text-white/50">연습할 때 확신도를 고르면 내 감이 얼마나 맞는지 알려 줘요.</p>}
               <p className="mt-2 text-sm text-white/55">
-                훈련 로봇 {report.training.robot} · 집중 항해 {report.training.voyages}번 · 도킹 {report.training.dockings}번 · 행성 직렬 {report.training.alignments}번 (지금까지)
+                훈련 로봇 {report.training.robot} · 집중 항해 {report.training.voyages}번 · 실전 문제 {report.training.repairs}번 · 행성 직렬 {report.training.alignments}번 (지금까지)
               </p>
             </Section>
           )}

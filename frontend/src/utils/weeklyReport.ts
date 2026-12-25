@@ -48,7 +48,7 @@ export interface WeeklyReport {
     capsulesOpened: number; capsulesGrown: number;
     calibration: { verdict: string; rated: number; bias: number } | null;
     robot: string;
-    voyages: number; dockings: number; alignments: number;
+    voyages: number; repairs: number; alignments: number;
   } | null;
 }
 
@@ -157,7 +157,7 @@ export function buildWeeklyReport(input: {
         capsulesOpened: opened.length, capsulesGrown: opened.filter(c => c.rating === 'better').length,
         calibration: cal ? { verdict: cal.verdict, rated: cal.rated, bias: cal.bias } : null,
         robot: rankOf(achievements.crewPoints).name,
-        voyages: achievements.voyages, dockings: achievements.dockings, alignments: achievements.alignments,
+        voyages: achievements.voyages, repairs: achievements.repairs, alignments: achievements.alignments,
       };
     })() : null,
   };

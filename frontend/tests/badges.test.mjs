@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { badgeStates, newlyEarned, BADGES } from '../src/utils/badges.ts';
 
 const zero = { notes: 0, terms: 0, cities: 0, streak: 0, studyMinutes: 0, concepts: 0, crossLinks: 0, capsulesBuried: 0, capsulesGrown: 0,
-  robotPoints: 0, voyages: 0, defenseBest: 0, dockings: 0, alignments: 0, calibratedRated: 0, calibratedBias: null };
+  robotPoints: 0, voyages: 0, defenseBest: 0, repairs: 0, alignments: 0, calibratedRated: 0, calibratedBias: null };
 
 test('ids are unique', () => {
   assert.equal(new Set(BADGES.map(b => b.id)).size, BADGES.length);

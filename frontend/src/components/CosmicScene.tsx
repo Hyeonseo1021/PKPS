@@ -200,7 +200,8 @@ const MoonSettlement = ({ id, growth }: { id: string; growth: Growth }) => {
   );
 };
 
-const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => {
+/** `slot`/`count` spread a planet's moons evenly round it, so moons made with the same orbit never sit on one another. */
+const MoonMesh = ({ moon, sceneTime, slot = 0, count = 1 }: { moon: Moon; sceneTime: SceneTime; slot?: number; count?: number }) => {
   const ref = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const setSelectedMoonId = useAppStore(s => s.setSelectedMoonId);
@@ -218,7 +219,7 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
     .multiplyScalar(growth.stage === 0 ? 0.8 : 1), [growth.neglect, growth.stage]);
 
   useFrame((_, delta) => {
-    if (ref.current) ref.current.rotation.y = moon.initialAngle + sceneTime.current * moon.orbitSpeed;
+    if (ref.current) ref.current.rotation.y = moon.initialAngle + (slot / count) * Math.PI * 2 + sceneTime.current * moon.orbitSpeed;
     if (meshRef.current) meshRef.current.rotation.y += delta * 0.25;
   });
 
@@ -240,7 +241,7 @@ const MoonMesh = ({ moon, sceneTime }: { moon: Moon; sceneTime: SceneTime }) => 
           <meshStandardMaterial key={surface ? 'textured' : 'plain'} map={surface} color={surface ? tint : '#8d949c'} roughness={0.95} metalness={0} />
           <MoonSettlement id={moon.id} growth={growth} />
         </mesh>
-        <Html position={[0, 0.6, 0]} center style={{ color: 'white', fontSize: '15px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 6px #000' }}>{moon.name}</Html>
+        <Html position={[0, 0.6, 0]} center style={{ color: 'rgba(255,255,255,0.8)', fontSize: '13px', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 6px #000' }}>{moon.name}</Html>
       </group>
     </group>
   );
@@ -335,7 +336,7 @@ const PlanetMesh = ({ planet, sceneTime }: { planet: Planet; sceneTime: SceneTim
           )}
         </group>
         <Html position={[0, 1.6 * Math.max(1, look.scale), 0]} center style={{ color: 'white', fontSize: '19px', fontWeight: 500, whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 0 8px #000' }}>{planet.name}</Html>
-        {planet.moons.map(moon => <MoonMesh key={moon.id} moon={moon} sceneTime={sceneTime} />)}
+        {planet.moons.map((moon, i) => <MoonMesh key={moon.id} moon={moon} sceneTime={sceneTime} slot={i} count={planet.moons.length} />)}
       </group>
     </group>
   );

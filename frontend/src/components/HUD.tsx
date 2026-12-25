@@ -7,6 +7,8 @@ import { SearchPalette } from './SearchPalette';
 import { SpaceEventLayer } from './SpaceEventLayer';
 import { FeatureGuide } from './FeatureGuide';
 
+const barButton = 'flex h-9 items-center rounded-xl px-3.5 text-sm text-white/80 transition-colors hover:bg-white/[0.07] hover:text-white';
+
 export const HUD = ({ children }: { children: ReactNode }) => {
   const addPlanet = useAppStore(s => s.addPlanet);
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
@@ -26,6 +28,10 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const setConstellationOpen = useAppStore(s => s.setConstellationOpen);
   const setWeeklyOpen = useAppStore(s => s.setWeeklyOpen);
   const setFocusOpen = useAppStore(s => s.setFocusOpen);
+  const setRadioOpen = useAppStore(s => s.setRadioOpen);
+  const username = useAppStore(s => s.username);
+  const planetCount = useAppStore(s => s.planets.length);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const setBadgeCaseOpen = useAppStore(s => s.setBadgeCaseOpen);
   const arrivedCapsules = useAppStore(s => s.capsules.filter(c => c.due).length);
   const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
@@ -71,10 +77,10 @@ export const HUD = ({ children }: { children: ReactNode }) => {
             <span className={`w-5 h-[2px] bg-white/80 group-hover:bg-hologram-cyan transition-all duration-300 ${isSidebarOpen ? '-rotate-45 -translate-y-[8px]' : ''}`}></span>
           </button>
 
-          <div className="h-12 px-5 flex items-center gap-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm tracking-[0.2em]">
+          <div className="h-12 px-5 flex items-center gap-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
-              <span className="text-white/90">학습 우주 <span className="text-white font-medium">켜짐</span></span>
+              <span className="text-white/90">{username ? `${username}의 우주` : '나의 우주'} <span className="text-white/50">· 행성 {planetCount}개</span></span>
             </div>
           </div>
           {arrivedCapsules > 0 && (
@@ -90,51 +96,40 @@ export const HUD = ({ children }: { children: ReactNode }) => {
 
         {/* 2. TOP RIGHT: 설정 (창 최소화·닫기는 맨 위 오른쪽의 기본 창 버튼) */}
         <div className={`absolute top-14 right-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`} style={{ WebkitAppRegion: 'no-drag' } as any}>
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="h-12 px-5 flex items-center gap-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
-          >
-            검색
-            <kbd className="rounded-md border border-white/10 px-1.5 text-xs text-white/60">Ctrl K</kbd>
-          </button>
-          <button
-            onClick={() => setFocusOpen(true)}
-            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
-          >
-            집중 항해
-          </button>
-          <button
-            onClick={() => setBadgeCaseOpen(true)}
-            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
-          >
-            훈장
-          </button>
-          <button
-            onClick={() => setWeeklyOpen(true)}
-            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
-          >
-            주간 보고서
-          </button>
-          <button
-            onClick={() => setConstellationOpen(true)}
-            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
-          >
-            지식 별자리
-          </button>
-          <button
-            onClick={() => setShowGuide(true)}
-            title="기능 안내"
-            aria-label="기능 안내"
-            className="h-12 w-12 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-base text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
-          >
-            ?
-          </button>
-          <button
-            onClick={() => setShowSettings(true)}
-            className="h-12 px-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm text-white/85 hover:text-white hover:border-white/25 transition-all duration-300"
-          >
-            설정
-          </button>
+          {/* One bar in groups: find · go somewhere · look back · help and settings. */}
+          <div className="flex h-12 items-center gap-0.5 rounded-2xl border border-white/10 bg-white/5 px-1.5 backdrop-blur-md">
+            <button onClick={() => setSearchOpen(true)} className={barButton}>
+              검색 <kbd className="ml-1.5 rounded-md border border-white/10 px-1.5 text-xs text-white/50">Ctrl K</kbd>
+            </button>
+            <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
+            <button onClick={() => setFocusOpen(true)} className={barButton}>집중 항해</button>
+            <button onClick={() => setRadioOpen(true)} className={barButton}>우주 라디오</button>
+            <button onClick={() => setConstellationOpen(true)} className={barButton}>지식 별자리</button>
+            <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
+            <div className="relative">
+              <button onClick={() => setArchiveOpen(open => !open)} aria-expanded={archiveOpen} className={`${barButton} ${archiveOpen ? 'bg-white/[0.08] text-white' : ''}`}>
+                기록실 <span className="ml-1 text-white/45" aria-hidden="true">▾</span>
+              </button>
+              {archiveOpen && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setArchiveOpen(false)} aria-hidden="true" />
+                  <div className="absolute right-0 top-12 z-20 w-44 rounded-2xl border border-white/10 bg-[#070b16]/95 p-1.5 shadow-2xl">
+                    {([
+                      ['훈장', () => setBadgeCaseOpen(true)],
+                      ['주간 보고서', () => setWeeklyOpen(true)],
+                    ] as const).map(([name, open]) => (
+                      <button key={name} onClick={() => { setArchiveOpen(false); open(); }} className="block w-full rounded-xl px-3.5 py-2.5 text-left hover:bg-white/[0.07]">
+                        <span className="block text-sm text-white/92">{name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
+            <button onClick={() => setShowGuide(true)} title="기능 안내" aria-label="기능 안내" className={`${barButton} w-9 justify-center px-0`}>?</button>
+            <button onClick={() => setShowSettings(true)} className={barButton}>설정</button>
+          </div>
         </div>
 
         {/* 3. BOTTOM CENTER: 메인 액션 버튼 (미니멀 캡슐 형태) */}
@@ -144,7 +139,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
             className="flex items-center gap-3 h-14 px-8 rounded-full bg-hologram-cyan/10 backdrop-blur-md border border-hologram-cyan/30 hover:bg-hologram-cyan/20 hover:border-hologram-cyan/80 transition-all duration-300 shadow-[0_0_15px_rgba(var(--accent-rgb),0.1)] hover:shadow-[0_0_25px_rgba(var(--accent-rgb),0.2)] group"
           >
             <span className="text-hologram-cyan text-xl font-normal mb-0.5 group-hover:scale-110 transition-transform">+</span>
-            <span className="text-hologram-cyan text-md font-medium tracking-[0.2em] pt-0.5 group-hover:text-white transition-colors">
+            <span className="text-hologram-cyan text-md font-medium pt-0.5 group-hover:text-white transition-colors">
               새로운 행성 추가
             </span>
           </button>

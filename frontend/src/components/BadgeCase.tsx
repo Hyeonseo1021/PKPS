@@ -6,7 +6,6 @@ import { badgeStates, newlyEarned, type Badge, type BadgeContext, type BadgeGrou
 import { calibrate } from '../utils/confidence';
 import { moonGrowth } from '../utils/moonGrowth';
 
-const readNumber = (key: string) => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
 
 /** Everything the medals look at, from the store and the small counters kept in this browser. */
 function useBadgeContext(): BadgeContext | null {
@@ -45,8 +44,8 @@ function useBadgeContext(): BadgeContext | null {
       concepts: graph.concepts.length, crossLinks,
       capsulesBuried: capsules.length, capsulesGrown: capsules.filter(c => c.rating === 'better').length,
       robotPoints: achievements.crewPoints, voyages: achievements.voyages,
-      defenseBest: Math.max(0, ...planets.map(p => readNumber(`pkps-defense-best-${p.id}`))),
-      dockings: achievements.dockings, alignments: achievements.alignments,
+      defenseBest: Math.max(0, ...Object.values(achievements.defense ?? {})),
+      repairs: achievements.repairs, alignments: achievements.alignments,
       calibratedRated: calibration?.rated ?? 0, calibratedBias: calibration?.bias ?? null,
     };
   }, [profileId, planets, records, terms, stats, graph, capsules, achievements, tick, now]);
@@ -80,7 +79,7 @@ function Case({ ctx, earnedAt, onClose }: { ctx: BadgeContext; earnedAt: Record<
       <div className="custom-scrollbar max-h-[90vh] w-[min(60rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-baseline justify-between">
           <div>
-            <p className="text-sm tracking-widest text-hologram-cyan/80">항해 훈장</p>
+            <p className="text-sm tracking-wide text-hologram-cyan/80">항해 훈장</p>
             <h2 className="mt-1 text-3xl text-white">{states.filter(s => s.earned).length} / {states.length}</h2>
           </div>
           <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-white/65 hover:text-white">닫기</button>
@@ -109,7 +108,6 @@ function Case({ ctx, earnedAt, onClose }: { ctx: BadgeContext; earnedAt: Record<
             </ul>
           </section>
         ))}
-        <p className="mt-6 text-xs text-white/40">공부 시간은 최근 140일 기록으로 셈해요. 연속 항해·집중 항해·도킹 같은 몇몇 숫자는 이 컴퓨터에 저장돼요.</p>
       </div>
     </div>
   );

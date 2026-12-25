@@ -80,7 +80,7 @@ function Observation({ pair, onClose }: { pair: AlignmentPair; onClose: () => vo
   return (
     <div className="fixed inset-0 z-[900] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={() => !busy && onClose()}>
       <div className="custom-scrollbar max-h-[90vh] w-[min(44rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 shadow-2xl" onClick={e => e.stopPropagation()}>
-        <p className="text-sm tracking-widest text-hologram-cyan/80">행성 직렬</p>
+        <p className="text-sm tracking-wide text-hologram-cyan/80">행성 직렬</p>
         <h2 className="mt-1 text-2xl text-white">{names[0]} × {names[1]}</h2>
         <Lineup names={names} />
         <p className="text-sm text-white/55">
