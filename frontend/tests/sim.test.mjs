@@ -95,10 +95,12 @@ test('a result finds its note again', () => {
   assert.match(note.content, /메모리 고르기.*이번에 헷갈림/);
   assert.equal(note.content.match(/헷갈림/g).length, 1);
   assert.equal(note.understandingLevel, 75);
-  assert.equal(noteForSim([note], 'pc-build', 'm1').id, 'r1');
-  assert.equal(noteForSim([note, { ...note, id: 'r2' }], 'pc-build', 'm1', 'r2').id, 'r2');
-  assert.equal(noteForSim([note], 'pc-build', 'other'), null);
-  assert.equal(noteForSim([note], 'circuit', 'm1'), null);
+  assert.equal(noteForSim([note], { id: 'pc-build' }, 'm1').id, 'r1');
+  assert.equal(noteForSim([note, { ...note, id: 'r2' }], { id: 'pc-build' }, 'm1', 'r2').id, 'r2');
+  assert.equal(noteForSim([note], { id: 'pc-build' }, 'other'), null);
+  assert.equal(noteForSim([note], { id: 'circuit' }, 'm1'), null);
+  assert.equal(noteForSim([note], { id: 'note:r1', recordId: 'r1' }, 'm1').id, 'r1');
+  assert.equal(noteForSim([note], { id: 'note:x', recordId: 'x' }, 'm1'), null);
   assert.equal(simIdOf({ sourceType: 'Simulation', sourceMetadata: '{broken' }), null);
   assert.equal(simIdOf({ sourceType: 'Blank', sourceMetadata: '{"simId":"pc-build"}' }), null);
 });

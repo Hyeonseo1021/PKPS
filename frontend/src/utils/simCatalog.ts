@@ -1,6 +1,8 @@
-// What can be simulated: each simulation's missions and the note it leaves. The rules and formulas
+// What can be simulated: the built-in ones, and the kinds made from a note (simNote.ts). Each simulation's missions and the note it leaves. The rules and formulas
 // live in simPc.ts and simCircuit.ts.
 import type { Circuit } from './simCircuit.ts';
+import type { Formula, FormulaMission } from './simFormula.ts';
+import type { NotePart } from './simNote.ts';
 import type { PartId } from './simPc.ts';
 
 interface MissionBase { id: string; title: string; task: string; concept: string }
@@ -29,10 +31,21 @@ export interface PredictMission extends MissionBase {
 
 export type ExploreMission = AdjustMission | PredictMission;
 
-interface SimulationBase { id: string; title: string; subject: string; goal: string }
+export interface PlaceMission extends MissionBase { part: number }
+
+interface SimulationBase {
+  id: string; title: string; subject: string; goal: string;
+  /** The note it was made from; its result goes there. */
+  recordId?: string;
+}
+export type FormulaSimulation = SimulationBase & { kind: 'formula'; formula: Formula; missions: FormulaMission[] };
+/** Parts to put where they belong; `places` is the order the places are shown in. */
+export type PlaceSimulation = SimulationBase & { kind: 'place'; parts: NotePart[]; places: number[]; missions: PlaceMission[] };
 export type Simulation =
   | (SimulationBase & { kind: 'assemble'; missions: AssembleMission[] })
-  | (SimulationBase & { kind: 'explore'; missions: ExploreMission[] });
+  | (SimulationBase & { kind: 'explore'; missions: ExploreMission[] })
+  | FormulaSimulation
+  | PlaceSimulation;
 
 const base: Circuit = { volts: 5, ohms: 250, second: null };
 
