@@ -66,6 +66,11 @@ class WriteTests(unittest.TestCase):
         self.assertIsNone(sims.write_simulation("일기", "오늘은 비가 왔다.", "ko"))
         self.assertEqual(reply.call_count, 1)
 
+    @patch.object(sims, "_json_reply", return_value={**REPLY, "parts": [{**p, "name": n} for p, n in zip(PARTS, ("기상 시간", "점심 식사", "학습 활동", "저녁 휴식"))]})
+    def test_made_up_parts_are_not_asked_about_again(self, reply):
+        self.assertIsNone(sims.write_simulation("일기", "아침에 일어나 학교에 갔다.", "ko"))
+        self.assertEqual(reply.call_count, 1)
+
     @patch.object(sims, "_json_reply", return_value=["x"])
     def test_wrong_shape(self, _reply):
         with self.assertRaises(AIFormatError):
@@ -85,6 +90,19 @@ class CleanTests(unittest.TestCase):
     def test_drops_places_that_give_a_name_away(self):
         parts = [{**PARTS[0], "place": "핵이 있는 곳"}, *PARTS[1:3], {**PARTS[3], "place": "리보솜을 감싸는 경계"}]
         self.assertEqual([p["name"] for p in sims.clean_parts(parts, CELL)], ["미토콘드리아", "리보솜"])
+
+    def test_short_place_takes_the_fuller_reason(self):
+        # What gemma-4-e2b really sent: this RAM place would fit the SSD too.
+        note = "CPU는 계산한다. RAM은 실행 중인 데이터를 잠시 저장한다. SSD는 파일을 보관한다."
+        ram = {"name": "RAM", "place": "프로그램과 데이터 저장", "why": "실행 중인 프로그램과 데이터를 잠시 저장하며 전원이 꺼지면 내용이 사라진다."}
+        self.assertEqual(sims.clean_parts([ram], note)[0]["place"], ram["why"].rstrip("."))
+        named = {**ram, "why": "RAM은 실행 중인 프로그램과 데이터를 잠시 저장하는 부품이다."}
+        self.assertEqual(sims.clean_parts([named], note)[0]["place"], ram["place"])
+
+    def test_the_whole_is_not_a_part(self):
+        whole = {"name": "세포", "place": "생물을 이루는 가장 작은 단위", "why": "모든 생물이 가진다."}
+        self.assertNotIn("세포", [p["name"] for p in sims.clean_parts([whole, *PARTS], CELL, "세포의 구조")])
+        self.assertIn("세포", [p["name"] for p in sims.clean_parts([whole, *PARTS[:3]], CELL, "세포의 구조")])
 
     def test_not_a_list(self):
         self.assertEqual(sims.clean_parts("핵", CELL), [])

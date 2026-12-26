@@ -34,7 +34,7 @@ export function simulationFromNote(reply: NoteSimulationReply, rand: () => numbe
       ...base, kind: 'place', title: made.title, goal: '요소마다 맡은 역할을 찾아 줘요.', parts,
       places: shuffled(parts.map((_, i) => i), rand),
       // The last one would have a single empty place left, so it goes in by itself.
-      missions: parts.slice(0, -1).map((p, i) => ({ id: `part-${i}`, part: i, title: p.name, task: `${josa(p.name, '을/를')} 알맞은 자리에 놓으세요.`, concept: `${p.place}. ${p.why}` })),
+      missions: parts.slice(0, -1).map((p, i) => ({ id: `part-${i}`, part: i, title: p.name, task: `${josa(p.name, '을/를')} 알맞은 자리에 놓으세요.`, concept: p.why.startsWith(p.place) ? p.why : `${p.place}. ${p.why}` })),
     };
   }
   return null;

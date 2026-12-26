@@ -63,22 +63,37 @@ def formula_fits(formula: str, text: str) -> bool:
     return named >= max(2, len(groups) - 1)
 
 
-def clean_parts(raw, text: str) -> list[dict]:
+def _named(raw, text: str) -> bool:
+    """At least half of the listed parts are words of the note. A diary turned into made-up parts is not."""
+    note = _squash(text)
+    names = [_squash(item.get("name")) for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+    return 2 * sum(bool(name) and name in note for name in names) >= len(names)
+
+
+def clean_parts(raw, text: str, title: str = "") -> list[dict]:
     """The parts that can be played: named in the note, each with its own place that doesn't name it."""
     note = _squash(text)
+    names = [n for n in (_squash(item.get("name")) for item in raw if isinstance(item, dict)) if n] if isinstance(raw, list) else []
     parts: list[dict] = []
     for item in raw if isinstance(raw, list) else []:
         if not isinstance(item, dict):
             continue
         part = {"name": _clean(item.get("name"), 40), "place": _clean(item.get("place"), 80), "why": _clean(item.get("why"), 200)}
-        name, place = _squash(part["name"]), _squash(part["place"])
+        name, place, why = (_squash(part[key]) for key in ("name", "place", "why"))
+        # "프로그램과 데이터 저장" fits RAM and SSD alike. The reason usually has what tells them apart.
+        if 0 < len(place) < 15 and 1.5 * len(place) <= len(why) and len(part["why"]) <= 80 and not any(n in why for n in names):
+            part["place"], place = part["why"], why
+        part["place"] = part["place"].rstrip(" .")
         if not name or not place or not part["why"] or name not in note or name in place:
             continue
         if any(name == _squash(p["name"]) or place == _squash(p["place"]) for p in parts):
             continue
         parts.append(part)
     # A place that names another part would give that one away too.
-    return [p for p in parts if not any(_squash(o["name"]) in _squash(p["place"]) for o in parts)][:MAX_PARTS]
+    parts = [p for p in parts if not any(_squash(o["name"]) in _squash(p["place"]) for o in parts)]
+    # The whole ("전기 회로" of "전기 회로의 구성 요소") is no part of itself.
+    inner = [p for p in parts if _squash(p["name"]) not in _squash(title)]
+    return (inner if len(inner) >= MIN_PARTS else parts)[:MAX_PARTS]
 
 
 def write_simulation(title: str, text: str, language: str) -> dict | None:
@@ -124,11 +139,11 @@ def write_simulation(title: str, text: str, language: str) -> dict | None:
         formula = str(data.get("formula") or "").strip().lower()
         if data.get("kind") == "formula" and formula in offered:
             return {"kind": "formula", "formula": formula}
-        parts = clean_parts(data.get("parts"), source)
+        parts = clean_parts(data.get("parts"), source, str(data.get("title") or ""))
         if len(parts) >= MIN_PARTS:
             return {"kind": "place", "title": _clean(data.get("title"), 40) or _clean(title, 40), "parts": parts}
-        # It saw something to play but the reply failed the checks: worth one more try.
-        if tries["n"] == 1:
+        # Parts of the note that failed the checks are worth one more try; made-up ones are not.
+        if tries["n"] == 1 and _named(data.get("parts"), source):
             raise AIFormatError(error)
         return None
     return _retry_format(attempt)

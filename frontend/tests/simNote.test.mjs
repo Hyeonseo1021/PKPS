@@ -67,3 +67,8 @@ test('a formula, an unknown formula and nothing', () => {
   assert.equal(simulationFromNote(reply({ kind: 'formula', formula: 'later' })), null);
   assert.equal(simulationFromNote(reply(null)), null);
 });
+
+test('a reason that is also the place is written once', () => {
+  const same = parts.map((p, i) => ({ ...p, place: `하는 일 ${i}`, why: `하는 일 ${i}.` }));
+  for (const m of simulationFromNote(reply({ kind: 'place', title: '세포의 구조', parts: same })).missions) assert.match(m.concept, /^하는 일 \d\.$/);
+});
