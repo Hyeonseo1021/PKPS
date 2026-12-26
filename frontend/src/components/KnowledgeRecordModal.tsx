@@ -718,7 +718,7 @@ export const KnowledgeRecordModal = () => {
                 {!isMemo(selectedRecord) && (
                   <div className="mt-2 flex flex-col gap-4">
                     <ActionGroup label="이 기록으로 다른 연습">
-                      {simIdOf(selectedRecord) && <ActionTile title="이 실험 다시 하기" onClick={() => openSim({ moonId: selectedMoonId, recordId: selectedRecord.id, simId: simIdOf(selectedRecord) ?? undefined })} wide />}
+                      <ActionTile title={simIdOf(selectedRecord) ? '이 실험 다시 하기' : '이 기록으로 실험하기'} onClick={() => openSim({ moonId: selectedMoonId, recordId: selectedRecord.id, simId: simIdOf(selectedRecord) ?? undefined })} wide />
                       <ActionTile title="실전 문제" onClick={() => openRepair({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
                       <ActionTile title="훈련 로봇 교정" onClick={() => openCrew({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
                       <ActionTile title="발표 연습" onClick={() => openTalk({ moonId: selectedMoonId, recordId: selectedRecord.id })} />
