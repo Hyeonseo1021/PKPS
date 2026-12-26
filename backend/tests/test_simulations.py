@@ -18,7 +18,7 @@ PARTS = [
     {"name": "리보솜", "place": "단백질을 합성하는 곳", "why": "단백질 합성을 맡는다."},
     {"name": "세포막", "place": "물질의 출입을 조절하는 경계", "why": "안팎을 나눈다."},
 ]
-REPLY = {"formula": "none", "title": "세포의 구조", "parts": PARTS}
+REPLY = {"kind": "parts", "formula": "none", "title": "세포의 구조", "parts": PARTS}
 OHM = "옴의 법칙에 따르면 전류는 전압에 비례하고 저항에 반비례한다."
 
 
@@ -28,13 +28,28 @@ class WriteTests(unittest.TestCase):
         out = sims.write_simulation("세포", CELL, "ko")
         self.assertEqual((out["kind"], out["title"], len(out["parts"])), ("place", "세포의 구조", 4))
 
-    @patch.object(sims, "_json_reply", return_value={**REPLY, "formula": "ohm", "parts": []})
+    @patch.object(sims, "_json_reply", return_value={**REPLY, "kind": "formula", "formula": "ohm", "parts": []})
     def test_formula_the_note_is_about(self, _reply):
         self.assertEqual(sims.write_simulation("옴의 법칙", OHM, "ko"), {"kind": "formula", "formula": "ohm"})
 
-    @patch.object(sims, "_json_reply", return_value={**REPLY, "formula": "ohm"})
+    @patch.object(sims, "_json_reply", return_value={**REPLY, "kind": "formula", "formula": "ohm"})
     def test_formula_the_note_never_mentions_is_ignored(self, _reply):
         self.assertEqual(sims.write_simulation("세포", CELL, "ko")["kind"], "place")
+
+    @patch.object(sims, "_json_reply", return_value={"kind": "none", "formula": "none", "title": "", "parts": []})
+    def test_only_formulas_the_note_backs_up_are_offered(self, reply):
+        sims.write_simulation("옴의 법칙", OHM, "ko")
+        sims.write_simulation("세포", CELL, "ko")
+        (ohm, cell) = [(c.args[0][1]["content"], c.args[3]["properties"]) for c in reply.call_args_list]
+        self.assertIn("옴의 법칙: 전류", ohm[0])
+        self.assertNotIn("kinetic", ohm[0])
+        self.assertIn("ohm", ohm[1]["formula"]["enum"])
+        self.assertEqual((cell[1]["kind"]["enum"], cell[1]["formula"]["enum"]), (["parts", "none"], ["none"]))
+
+    @patch.object(sims, "_json_reply", return_value={**REPLY, "kind": "none"})
+    def test_parts_sent_with_none_are_ignored(self, reply):
+        self.assertIsNone(sims.write_simulation("일기", CELL, "ko"))
+        self.assertEqual(reply.call_count, 1)
 
     @patch.object(sims, "_json_reply", side_effect=[{**REPLY, "parts": PARTS[:2]}, REPLY])
     def test_asks_again_when_too_few_parts_pass(self, reply):
@@ -46,7 +61,7 @@ class WriteTests(unittest.TestCase):
         self.assertIsNone(sims.write_simulation("세포", CELL, "ko"))
         self.assertEqual(reply.call_count, 2)
 
-    @patch.object(sims, "_json_reply", return_value={"formula": "none", "title": "", "parts": []})
+    @patch.object(sims, "_json_reply", return_value={"kind": "none", "formula": "none", "title": "", "parts": []})
     def test_a_note_that_suits_none_is_asked_about_once(self, reply):
         self.assertIsNone(sims.write_simulation("일기", "오늘은 비가 왔다.", "ko"))
         self.assertEqual(reply.call_count, 1)
@@ -108,7 +123,7 @@ class RecordTests(unittest.TestCase):
             self.assertEqual(reply.call_count, 3)
 
     def test_none_is_remembered(self):
-        with patch.object(sims, "_json_reply", return_value={"formula": "none", "title": "", "parts": []}) as reply:
+        with patch.object(sims, "_json_reply", return_value={"kind": "none", "formula": "none", "title": "", "parts": []}) as reply:
             self.assertIsNone(sims.for_record("prof", "r1")["simulation"])
             self.assertIsNone(sims.for_record("prof", "r1")["simulation"])
             self.assertEqual(reply.call_count, 1)

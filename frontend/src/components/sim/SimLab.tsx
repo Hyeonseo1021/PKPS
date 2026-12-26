@@ -177,7 +177,7 @@ function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope
     setRound(r => r + 1);
   };
 
-  if (state.kind === 'loading') return <p className="m-auto animate-pulse text-white/65" role="status">기록을 읽고 실험을 만들고 있어요…</p>;
+  if (state.kind === 'loading') return <p className="m-auto animate-pulse text-white/65" role="status">기록을 읽고 실험을 만들고 있어요… 내 컴퓨터의 AI를 쓰면 1분쯤 걸려요.</p>;
   if (state.kind === 'ready') return <Run key={`${request.round}-${round}`} sim={state.sim} scope={scope} onAgain={again} onList={onList} onRemake={state.sim.kind === 'place' ? () => make(true) : undefined} />;
   return (
     <div className="m-auto max-w-lg text-center" role="alert">

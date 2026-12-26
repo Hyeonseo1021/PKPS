@@ -84,23 +84,31 @@ def clean_parts(raw, text: str) -> list[dict]:
 def write_simulation(title: str, text: str, language: str) -> dict | None:
     """{"kind": "formula", "formula"} or {"kind": "place", "title", "parts"}, or None when the note suits neither."""
     lang_rule = "" if language == DEFAULT_LANGUAGE else f" name은 노트에 적힌 {language_name(language)} 표현을 그대로 쓰고, place와 why는 한국어로 써라."
+    source = f"{title} {text}"
+    # Only formulas the note backs up are offered: a shorter prompt, and no wrong one to pick.
+    offered = [key for key in FORMULAS if formula_fits(key, source)]
+    kinds = ["parts", "none", *(["formula"] if offered else [])]
     schema = _object(
-        formula={"type": "string", "enum": ["none", *FORMULAS]}, title=STRING,
+        kind={"type": "string", "enum": kinds}, formula={"type": "string", "enum": ["none", *offered]}, title=STRING,
         parts={"type": "array", "items": _object(name=STRING, place=STRING, why=STRING)},
     )
-    formulas = "\n".join(f"- {key}: {label}" for key, (label, _) in FORMULAS.items())
+    formula_rule = "" if not offered else (
+        "- formula: 노트가 아래 공식 가운데 하나를 중심으로 설명할 때. formula에 그 이름을 쓰고 parts는 빈 배열로 둔다\n"
+        + "".join(f"  - {key}: {FORMULAS[key][0]}\n" for key in offered)
+    )
     messages = [
         {"role": "system", "content": "너는 학습자의 노트를 읽고 직접 해 보는 실험의 재료를 고른다. 노트에 없는 내용은 쓰지 않는다. 오직 JSON으로만 답한다."},
         {"role": "user", "content": (
             f"노트 제목: {title}\n노트 내용:\n{text[:settings.AI_NOTE_CHARS]}\n\n"
-            f"1. formula: 노트가 아래 공식 가운데 하나를 중심으로 다루면 그 이름을, 아니면 none을 써라.\n{formulas}\n\n"
-            f"2. parts: 노트가 설명하는 구성 요소나 개념을 {MIN_PARTS}~{MAX_PARTS}개 골라, 각각이 맡은 역할과 짝지어라.\n"
+            f"1. kind: 이 노트에 맞는 것을 하나 골라라.\n{formula_rule}"
+            f"- parts: 어떤 대상을 이루는 구성 요소나 개념을 {MIN_PARTS}개 이상, 각각의 역할과 함께 설명할 때\n"
+            "- none: 일기, 다짐, 할 일, 감상처럼 배울 구성 요소가 없을 때. parts는 빈 배열로 둔다\n\n"
+            f"2. parts: kind가 parts일 때만 {MIN_PARTS}~{MAX_PARTS}개를 골라 역할과 짝지어라. 노트에 없으면 지어내지 마라.\n"
             "- name: 노트에 적힌 이름 그대로, 짧게\n"
-            "- place: 그것이 하는 일이나 있는 곳(30자 안팎). name이나 다른 요소의 이름을 쓰지 마라. 서로 겹치지 않아야 한다\n"
-            "- why: name이 왜 그 역할인지 노트에 근거한 한 문장\n"
-            "노트에 그런 요소가 부족하면 parts는 빈 배열로 두고 지어내지 마라.\n"
+            "- place: 그것만 하는 일이나 있는 곳(20~40자). 이것만 읽고도 하나로 정해지도록 다른 요소와 구별되는 특징을 넣어라. name이나 다른 요소의 이름은 쓰지 마라\n"
+            "- why: place를 되풀이하지 말고, 노트에 있는 까닭이나 특징을 덧붙인 한 문장\n"
             f"3. title: 이 요소들을 묶는 이름(예: 세포의 구조), 20자 이내.{lang_rule}\n"
-            '형식: {"formula": "none", "title": "...", "parts": [{"name": "...", "place": "...", "why": "..."}]}'
+            '형식: {"kind": "parts", "formula": "none", "title": "...", "parts": [{"name": "...", "place": "...", "why": "..."}]}'
         )},
     ]
     error = "AI가 실험을 올바른 형식으로 보내지 않았어요. 잠시 뒤 다시 시도해 주세요."
@@ -111,15 +119,16 @@ def write_simulation(title: str, text: str, language: str) -> dict | None:
         data = _json_reply(messages, error, STRUCTURED, schema)
         if not isinstance(data, dict):
             raise AIFormatError(error)
-        source = f"{title} {text}"
+        if data.get("kind") == "none":
+            return None
         formula = str(data.get("formula") or "").strip().lower()
-        if formula_fits(formula, source):
+        if data.get("kind") == "formula" and formula in offered:
             return {"kind": "formula", "formula": formula}
         parts = clean_parts(data.get("parts"), source)
         if len(parts) >= MIN_PARTS:
             return {"kind": "place", "title": _clean(data.get("title"), 40) or _clean(title, 40), "parts": parts}
-        # It did see parts but they failed the checks: worth one more try.
-        if data.get("parts") and tries["n"] == 1:
+        # It saw something to play but the reply failed the checks: worth one more try.
+        if tries["n"] == 1:
             raise AIFormatError(error)
         return None
     return _retry_format(attempt)
