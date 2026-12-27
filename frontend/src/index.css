@@ -317,3 +317,10 @@ button.bg-hologram-cyan:not(:disabled):hover { box-shadow: 0 0 18px rgba(var(--a
 @keyframes sim-current { to { stroke-dashoffset: -24; } }
 .sim-current { stroke-dasharray: 3 21; stroke-linecap: round; animation: sim-current linear infinite; }
 @media (prefers-reduced-motion: reduce) { .sim-current { animation: none; } }
+
+/* Running PC: fans turn and the power cable pulses at speeds set inline. */
+@keyframes rig-spin { to { transform: rotate(360deg); } }
+.rig-fan { transform-box: fill-box; transform-origin: center; animation: rig-spin linear infinite; }
+@keyframes rig-air { to { stroke-dashoffset: -28; } }
+.rig-air { stroke-dasharray: 8 20; animation: rig-air linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rig-fan, .rig-air { animation: none; } }

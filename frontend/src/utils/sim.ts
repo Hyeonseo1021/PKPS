@@ -2,6 +2,7 @@
 import type { KnowledgeRecord } from '../store/appStore.ts';
 import { scoreFromResults } from './practice.ts';
 import type { Simulation } from './simCatalog.ts';
+import { GOALS, RIG_SIM, type GoalId, type LogLine } from './simRig.ts';
 
 export const SIM_SOURCE = 'Simulation';
 
@@ -43,5 +44,21 @@ export function simNote(sim: Simulation, moonId: string, missed: string[], score
     understandingLevel: (score - 1) * 25,
     sourceType: SIM_SOURCE,
     sourceMetadata: JSON.stringify({ simId: sim.id }),
+  };
+}
+
+/** The note of a session with the running PC: what was brought about and what it showed. */
+export function rigNote(reached: GoalId[], log: LogLine[], moonId: string) {
+  const items = GOALS.filter(g => reached.includes(g.id)).map(g => `<li><strong>${escape(g.title)}</strong>: ${escape(g.learned)}</li>`);
+  const events = [...log].reverse().map(line => `<li>${escape(line.text)}</li>`);
+  return {
+    moonId,
+    title: `${RIG_SIM.title} 시뮬레이션`,
+    summary: 'PC를 직접 켜고 부하를 걸어 보며 온도, 전력, 속도의 관계를 확인했다.',
+    content: `<p>시뮬레이션 실험실에서 직접 일으켜 본 일이에요.</p><ul>${items.join('')}</ul><h3>있었던 일</h3><ol>${events.join('')}</ol>`,
+    tags: ['시뮬레이션', RIG_SIM.title],
+    understandingLevel: Math.round((100 * reached.length) / GOALS.length),
+    sourceType: SIM_SOURCE,
+    sourceMetadata: JSON.stringify({ simId: RIG_SIM.id }),
   };
 }
