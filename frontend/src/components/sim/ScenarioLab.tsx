@@ -12,6 +12,7 @@ export function ScenarioLab({ sim, mission, finished, onAnswer }: { sim: Scenari
       <div className="rounded-2xl border border-white/12 bg-white/[0.03] px-9 py-12">
         <p className="text-sm text-white/60">지금 상황</p>
         <p className="mt-4 text-2xl leading-10">{sim.cases[mission.case].scene}</p>
+        <p className="mt-5 leading-7 text-white/70"><span className="text-white/50">단서</span> {sim.cases[mission.case].when}</p>
       </div>
       <div className="mt-6 grid gap-3">
         {mission.options.map(option => (

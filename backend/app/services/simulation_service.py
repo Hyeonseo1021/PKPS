@@ -102,6 +102,10 @@ def clean_parts(raw, text: str, title: str = "") -> list[dict]:
 DAY = re.compile(r"([월화수목금토일]요일|평일|주말|오늘|내일|어제|아침|점심|저녁|오전|오후|\d+(일|시|월|주)(차)?$)")
 
 
+# A condition that always holds.
+ALWAYS = re.compile(r"(어느|어떤|모든|항상|언제나|무조건)")
+
+
 def _backed(phrase: str, text: str) -> bool:
     """Most words of the phrase come from the note, whatever their endings ("찬물로 식히기": "찬물에 식힌다")."""
     note = _squash(text)
@@ -111,7 +115,7 @@ def _backed(phrase: str, text: str) -> bool:
     return bool(words) and 3 * sum(word[:2] in note for word in words) >= 2 * len(words)
 
 
-def _rows(raw, keys: tuple[str, str, str], limits: tuple[int, int, int]) -> list[dict]:
+def _rows(raw, keys: tuple[str, ...], limits: tuple[int, ...]) -> list[dict]:
     """The complete rows of a list, tidied, with no first or second value given twice."""
     rows: list[dict] = []
     for item in raw if isinstance(raw, list) else []:
@@ -132,16 +136,27 @@ def clean_steps(raw, text: str) -> list[dict]:
 
 
 def clean_cases(raw, text: str) -> list[dict]:
-    """Situations with one answer each. The answers of the others are the wrong choices, so all differ."""
-    rows = _rows(raw, ("answer", "scene", "why"), (60, 160, 200))
-    return [row for row in rows if _backed(row["answer"], text) and _squash(row["answer"]) not in _squash(row["scene"])][:MAX_CASES]
+    """Cases the note states: a sentence of it (why), with its condition (when) and its answer both taken from
+    that sentence. The scene is the model's own, so the condition is shown with it. The answers of the
+    other cases are the wrong choices, so all differ and none is part of another."""
+    items = [{**item, "why": item.get("rule")} for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+    cases = []
+    for row in _rows(items, ("answer", "when", "scene", "why"), (60, 100, 160, 200)):
+        answer, when = _squash(row["answer"]), _squash(row["when"])
+        # "어느 경우든 ..." is right in every case, so it can't be the answer to one.
+        if ALWAYS.match(row["when"]) or answer in when or answer in _squash(row["scene"]):
+            continue
+        if _backed(row["why"], text) and _backed(row["answer"], row["why"]) and _backed(row["when"], row["why"]):
+            cases.append(row)
+    answers = [_squash(case["answer"]) for case in cases]
+    return [case for case, own in zip(cases, answers) if not any(own != other and own in other for other in answers)][:MAX_CASES]
 
 
 SYSTEM = "너는 학습자의 노트를 읽고 직접 해 보는 실험의 재료를 고른다. 노트에 없는 내용은 쓰지 않는다. 오직 JSON으로만 답한다."
 FORMAT_ERROR = "AI가 실험을 올바른 형식으로 보내지 않았어요. 잠시 뒤 다시 시도해 주세요."
 
 # What the model is asked for once the kind is known: the fields of an item, and how to write them.
-ASK: dict[str, tuple[tuple[str, str, str], str]] = {
+ASK: dict[str, tuple[tuple[str, ...], str]] = {
     "parts": (("name", "place", "why"), (
         f"노트가 설명하는 구성 요소나 개념을 {MIN_PARTS}~{MAX_PARTS}개 골라 역할과 짝지어라.\n"
         "- name: 노트에 적힌 이름 그대로, 짧게\n"
@@ -153,12 +168,13 @@ ASK: dict[str, tuple[tuple[str, str, str], str]] = {
         "- what: 그 단계에서 일어나는 일 한 문장\n"
         "- why: 바로 앞 단계가 끝나야 이 단계를 할 수 있는 까닭 한 문장\n"
         '예(빵 만들기): {"name": "발효", "what": "반죽을 따뜻한 곳에 두어 부풀린다.", "why": "반죽이 있어야 효모가 부풀릴 수 있다."}')),
-    "cases": (("answer", "scene", "why"), (
-        f"노트가 설명하는 경우를 {MIN_CASES}~{MAX_CASES}개 골라, 실제로 겪을 만한 장면으로 바꾸어라.\n"
-        "- answer: 그때 할 일이나 고를 것. 노트의 표현으로 짧게, 서로 다르게. 다른 answer를 포함하는 묶음 이름은 빼라\n"
-        "- scene: 누가 무엇을 하다가 어떤 일이 생겼는지 한두 문장. 노트의 조건을 넣되 answer의 낱말은 쓰지 마라. 다른 answer도 맞을 수 있는 장면이면 빼라\n"
-        "- why: 노트에 근거해, 이 장면에 그 answer가 맞는 까닭 한 문장\n"
-        '예(소화기 고르기): {"answer": "K급 소화기", "scene": "식당 주방에서 튀김을 하다가 기름에 불이 붙었다.", "why": "식용유 불은 K급 소화기로 끈다."}')),
+    "cases": (("rule", "when", "answer", "scene"), (
+        f"노트에서 '어떤 때는 무엇을 한다(쓴다)'고 말하는 문장을 {MIN_CASES}~{MAX_CASES}개 골라라. 서로 다른 경우여야 하고, 언제나 지켜야 하는 일이나 묶음 설명은 빼라.\n"
+        "- rule: 그 문장을 노트에서 그대로 옮긴 것\n"
+        "- when: rule에서 조건 부분만 그대로 옮긴 것\n"
+        "- answer: rule에서 그때 하거나 쓰는 것만 그대로 옮긴 것. 조건을 바꿔 말하지 마라\n"
+        "- scene: when을 실제로 겪는 짧은 장면 한 문장. 누가 어디서 무엇을 겪는지만 쓰고, answer의 낱말이나 다른 경우의 조건은 넣지 마라\n"
+        '예: {"rule": "식용유에 불이 붙으면 K급 소화기를 쓴다.", "when": "식용유에 불이 붙으면", "answer": "K급 소화기", "scene": "식당 주방에서 튀김을 하던 냄비에 불길이 올랐다."}')),
 }
 
 
@@ -205,7 +221,9 @@ def write_simulation(title: str, text: str, language: str) -> dict | None:
         return {"kind": "formula", "formula": kind}
 
     fields, how = ASK[kind]
-    lang_rule = "" if language == DEFAULT_LANGUAGE else f"\n{fields[0]} 값은 노트에 적힌 {language_name(language)} 표현을 그대로 쓰고, 나머지는 한국어로 써라."
+    # What the learner sees as the word to know, kept in the language of the note.
+    term = "answer" if kind == "cases" else "name"
+    lang_rule = "" if language == DEFAULT_LANGUAGE else f"\n{term} 값은 노트에 적힌 {language_name(language)} 표현을 그대로 쓰고, 나머지는 한국어로 써라."
     request = f"{how}\n노트에 없으면 지어내지 마라. title에는 내용을 묶는 이름을 20자 이내로 써라.{lang_rule}"
     schema = _object(title=STRING, **{kind: {"type": "array", "items": _object(**{field: STRING for field in fields})}})
     tries = {"n": 0}

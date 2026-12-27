@@ -6,7 +6,8 @@ import { formulaById, formulaMissions } from './simFormula.ts';
 export interface NotePart { name: string; place: string; why: string }
 /** `what` happens in the step, and `why` it comes after the one before. */
 export interface NoteStep { name: string; what: string; why: string }
-export interface NoteCase { scene: string; answer: string; why: string }
+/** `why` is the note's own sentence, with its condition in `when`. */
+export interface NoteCase { scene: string; when: string; answer: string; why: string }
 export interface NoteSimulationReply {
   recordId: string;
   title: string;
@@ -62,7 +63,7 @@ export function simulationFromNote(reply: NoteSimulationReply, rand: () => numbe
         id: `case-${at}`, case: at, title: `상황 ${i + 1}`, task: '이 상황에서는 어떻게 할까요?',
         // The right one among two others, which are right in other cases of the same note.
         options: shuffled([at, ...shuffled(cases.map((_, j) => j).filter(j => j !== at), rand).slice(0, 2)], rand),
-        concept: `${sentence(cases[at].scene)} → ${sentence(cases[at].answer)} ${cases[at].why}`,
+        concept: cases[at].why,
       })),
     };
   }
@@ -80,7 +81,7 @@ export function judgeStep(steps: NoteStep[], now: number, picked: number): { ok:
 /** Whether an answer fits a case. A wrong one is shown where it would have been right. */
 export function judgeCase(cases: NoteCase[], now: number, picked: number): { ok: boolean; message: string } {
   if (picked === now) return { ok: true, message: cases[now].why };
-  return { ok: false, message: `이 상황에는 ‘${cases[now].answer}’ 쪽이 맞아요. ${sentence(cases[now].why)} 고른 답은 이런 상황에 맞아요: ${sentence(cases[picked].scene)}` };
+  return { ok: false, message: `${sentence(cases[now].why)} 고른 답은 다른 경우에 맞아요: ${sentence(cases[picked].why)}` };
 }
 
 /** Whether a part belongs in a place (both are indexes into the parts). */

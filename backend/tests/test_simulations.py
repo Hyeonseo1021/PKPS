@@ -87,9 +87,9 @@ STEPS = [
 ]
 BURN = "가벼운 화상은 흐르는 찬물에 식힌다. 물집이 생기면 터뜨리지 않고 깨끗한 천으로 덮는다. 넓은 화상은 바로 119에 신고한다."
 CASES = [
-    {"answer": "흐르는 찬물에 식히기", "scene": "냄비에 손끝이 살짝 닿아 붉어졌다.", "why": "열을 빨리 빼야 한다."},
-    {"answer": "깨끗한 천으로 덮기", "scene": "덴 자리에 물집이 잡혔다.", "why": "터지면 감염되기 쉽다."},
-    {"answer": "119에 신고하기", "scene": "뜨거운 물이 등 전체에 쏟아졌다.", "why": "범위가 넓으면 바로 치료해야 한다."},
+    {"rule": "가벼운 화상은 흐르는 찬물에 식힌다.", "when": "가벼운 화상", "answer": "흐르는 찬물에 식힌다", "scene": "냄비에 손끝이 살짝 닿아 붉어졌다."},
+    {"rule": "물집이 생기면 터뜨리지 않고 깨끗한 천으로 덮는다.", "when": "물집이 생기면", "answer": "깨끗한 천으로 덮는다", "scene": "덴 자리가 볼록하게 부풀었다."},
+    {"rule": "넓은 화상은 바로 119에 신고한다.", "when": "넓은 화상", "answer": "119에 신고한다", "scene": "뜨거운 물이 등 전체에 쏟아졌다."},
 ]
 
 
@@ -118,9 +118,24 @@ class FlowAndScenarioTests(unittest.TestCase):
     def test_cases_have_their_own_answers(self):
         out, _ = self.write(BURN, {"kind": "cases", "title": "화상 응급 처치", "cases": CASES})
         self.assertEqual((out["kind"], len(out["cases"])), ("scenario", 3))
-        same = {**CASES[1], "answer": CASES[0]["answer"]}
-        told = {**CASES[2], "scene": "119에 신고하기로 했다."}
-        self.assertEqual(sims.clean_cases([CASES[0], same, told], BURN), CASES[:1])
+        self.assertEqual(out["cases"][0], {"answer": "흐르는 찬물에 식힌다", "when": "가벼운 화상", "scene": "냄비에 손끝이 살짝 닿아 붉어졌다.", "why": CASES[0]["rule"]})
+
+    def test_cases_the_note_does_not_back_up_are_dropped(self):
+        wrong = [
+            {**CASES[1], "answer": CASES[0]["answer"]},  # the answer of another case
+            {**CASES[1], "answer": "병원 문제 해결"},  # not in its own sentence
+            {**CASES[1], "rule": "감기에 걸리면 따뜻한 차를 마신다."},  # not in the note
+            {**CASES[2], "scene": "바로 119에 신고한다고 말했다."},  # told by the scene
+            {**CASES[1], "when": "어느 경우든"},  # right in every case
+        ]
+        for case in wrong:
+            self.assertEqual([c["answer"] for c in sims.clean_cases([CASES[0], case], BURN)], [CASES[0]["answer"]], case)
+
+    def test_an_answer_inside_another_is_dropped(self):
+        note = "주소가 바뀌면 301을 쓴다. 급하면 301을 두 번 쓴다."
+        cases = [{"rule": "주소가 바뀌면 301을 쓴다.", "when": "주소가 바뀌면", "answer": "301", "scene": "가게가 이사했다."},
+                 {"rule": "급하면 301을 두 번 쓴다.", "when": "급하면", "answer": "301을 두 번", "scene": "시간이 없다."}]
+        self.assertEqual([c["answer"] for c in sims.clean_cases(cases, note)], ["301을 두 번"])
 
     def test_too_few_are_asked_about_once_more(self):
         out, calls = self.write(BURN, {"kind": "cases", "cases": CASES[:2]}, {"kind": "cases", "title": "", "cases": CASES})

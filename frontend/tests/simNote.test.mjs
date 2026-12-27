@@ -74,7 +74,7 @@ test('a reason that is also the place is written once', () => {
 });
 
 const steps = ['발생', '적재', '갱신', '재실행'].map((name, i) => ({ name, what: `일 ${i}`, why: `까닭 ${i}` }));
-const cases = ['식히기', '덮기', '신고하기', '기다리기'].map((answer, i) => ({ answer, scene: `상황 ${i}`, why: `까닭 ${i}` }));
+const cases = ['식히기', '덮기', '신고하기', '기다리기'].map((answer, i) => ({ answer, scene: `상황 ${i}`, when: `조건 ${i}`, why: `까닭 ${i}` }));
 
 test('a flow keeps the order of the note and only shuffles what is offered', () => {
   const sim = simulationFromNote(reply({ kind: 'flow', title: '처리', steps }));
@@ -101,5 +101,5 @@ test('a scenario offers the right answer once among three', () => {
       assert.deepEqual(m.options.filter(o => judgeCase(cases, m.case, o).ok), [m.case]);
     }
   }
-  assert.match(judgeCase(cases, 0, 2).message, /‘식히기’.*상황 2/);
+  assert.match(judgeCase(cases, 0, 2).message, /까닭 0\. .*까닭 2\./);
 });
