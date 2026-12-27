@@ -4,24 +4,29 @@ import { useAppStore, type KnowledgeRecord } from '../../store/appStore';
 import { API_BASE, profileHeaders } from '../../utils/api';
 import { readApiResponse, requestErrorMessage } from '../../utils/apiError';
 import { timeText } from '../../utils/race';
-import { noteForSim, simNote, simResult } from '../../utils/sim';
+import { noteForSim, simIdOf, simNote, simResult } from '../../utils/sim';
 import { SIMULATIONS, simulationById, type Simulation } from '../../utils/simCatalog';
+import { simulationFromNote, type NoteSimulationReply } from '../../utils/simNote';
+import { isMemo } from '../../utils/records';
 import { CircuitLab } from './CircuitLab';
+import { FormulaLab } from './FormulaLab';
 import type { LabAnswer } from './lab';
 import { PcBuildLab } from './PcBuildLab';
+import { PlaceLab } from './PlaceLab';
 
 const plain = 'rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]';
 const primary = 'rounded-xl bg-hologram-cyan px-5 py-2.5 text-black hover:bg-white disabled:opacity-50';
 
-function Result({ sim, scope, missed, seconds, onAgain, onList }: {
-  sim: Simulation; scope: { moonId: string; recordId?: string }; missed: string[]; seconds: number; onAgain: () => void; onList: () => void;
+function Result({ sim, scope, missed, seconds, onAgain, onList, onRemake }: {
+  sim: Simulation; scope: { moonId: string; recordId?: string }; missed: string[]; seconds: number; onAgain: () => void; onList: () => void; onRemake?: () => void;
 }) {
   const profileId = useAppStore(s => s.profileId);
   const fetchRecords = useAppStore(s => s.fetchRecords);
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
   // Whether this moon already had a note of the simulation when the round ended.
-  const [note] = useState(() => noteForSim(useAppStore.getState().knowledgeRecords, sim.id, scope.moonId, scope.recordId));
-  const [keep, setKeep] = useState<'no' | 'saving' | 'saved'>(note ? 'saved' : 'no');
+  const [note] = useState(() => noteForSim(useAppStore.getState().knowledgeRecords, sim, scope.moonId, scope.recordId));
+  // A simulation made from a note never makes another note, even if that one was deleted meanwhile.
+  const [keep, setKeep] = useState<'no' | 'saving' | 'saved'>(note || sim.recordId ? 'saved' : 'no');
   const [error, setError] = useState('');
   const created = useRef<string | null>(null);
   const sent = useRef(false);
@@ -82,19 +87,20 @@ function Result({ sim, scope, missed, seconds, onAgain, onList }: {
       )}
       <p className="mt-7 text-white/70" role="status">
         {keep !== 'saved' ? '기록으로 남기면 이해도와 복습 일정에 반영돼요.'
-          : error ? '' : result.passed ? '이 실험의 기록에 결과를 반영했어요.' : '이 실험의 기록에 결과를 반영하고 약점 목록에 올렸어요.'}
+          : error || (sim.recordId && !note) ? '' : result.passed ? '이 실험의 기록에 결과를 반영했어요.' : '이 실험의 기록에 결과를 반영하고 약점 목록에 올렸어요.'}
       </p>
       {error && <p className="mt-2 text-rose-200" role="alert">{error}</p>}
       <div className="mt-5 flex flex-wrap gap-3">
         {keep !== 'saved' && <button onClick={() => void keepNote()} disabled={keep === 'saving'} className={primary}>{keep === 'saving' ? '저장하는 중…' : '기록으로 남기기'}</button>}
         <button onClick={onAgain} className={plain}>다시 하기</button>
+        {onRemake && <button onClick={onRemake} className={plain}>새 실험 만들기</button>}
         <button onClick={onList} className={plain}>다른 실험 고르기</button>
       </div>
     </main>
   );
 }
 
-function Run({ sim, scope, onAgain, onList }: { sim: Simulation; scope: { moonId: string; recordId?: string }; onAgain: () => void; onList: () => void }) {
+function Run({ sim, scope, onAgain, onList, onRemake }: { sim: Simulation; scope: { moonId: string; recordId?: string }; onAgain: () => void; onList: () => void; onRemake?: () => void }) {
   const [index, setIndex] = useState(0);
   const [missed, setMissed] = useState<string[]>([]);
   const [answer, setAnswer] = useState<LabAnswer | null>(null);
@@ -106,7 +112,7 @@ function Run({ sim, scope, onAgain, onList }: { sim: Simulation; scope: { moonId
 
   useEffect(() => { if (finished) nextButton.current?.focus(); }, [finished]);
 
-  if (seconds !== null) return <Result sim={sim} scope={scope} missed={missed} seconds={seconds} onAgain={onAgain} onList={onList} />;
+  if (seconds !== null) return <Result sim={sim} scope={scope} missed={missed} seconds={seconds} onAgain={onAgain} onList={onList} onRemake={onRemake} />;
 
   const onAnswer = (given: LabAnswer) => {
     setAnswer(given);
@@ -120,9 +126,10 @@ function Run({ sim, scope, onAgain, onList }: { sim: Simulation; scope: { moonId
   return (
     <main className="mx-auto grid w-full max-w-[78rem] flex-1 grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-10 overflow-y-auto px-10 pb-8 pt-6">
       <section>
-        {sim.kind === 'assemble'
-          ? <PcBuildLab mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />
-          : <CircuitLab key={mission.id} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
+        {sim.kind === 'assemble' && <PcBuildLab mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
+        {sim.kind === 'explore' && <CircuitLab key={mission.id} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
+        {sim.kind === 'formula' && <FormulaLab key={mission.id} formula={sim.formula} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
+        {sim.kind === 'place' && <PlaceLab sim={sim} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
       </section>
       <section>
         <p className="text-sm text-white/60">미션 {index + 1} / {sim.missions.length}</p>
@@ -135,15 +142,66 @@ function Run({ sim, scope, onAgain, onList }: { sim: Simulation; scope: { moonId
           {answer && <p className={`mt-6 rounded-xl border px-5 py-4 leading-7 ${answer.ok ? 'border-success/40 bg-success/[0.07]' : 'border-warning/45 bg-warning/[0.07]'}`}>{answer.message}</p>}
         </div>
         {finished && <button ref={nextButton} onClick={next} className={`mt-6 ${primary}`}>{index === sim.missions.length - 1 ? '결과 보기' : '다음 미션'}</button>}
+        {sim.kind === 'place' && <p className="mt-8 text-sm leading-6 text-white/50">AI가 ‘{sim.subject}’ 기록을 읽고 만들었어요. 기록과 다른 내용이 있으면 새로 만들어 주세요. {onRemake && <button onClick={onRemake} className="text-white/75 underline underline-offset-4 hover:text-white">새로 만들기</button>}</p>}
       </section>
     </main>
   );
 }
 
-function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; simId?: string }; onClose: () => void }) {
-  const [simId, setSimId] = useState(scope.simId ?? null);
+/** A simulation the AI makes from one of the learner's notes (or the one already made from it). */
+function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope: { moonId: string }; onList: () => void; onTitle: (title: string) => void }) {
+  const profileId = useAppStore(s => s.profileId);
+  const [request, setRequest] = useState({ round: 0, fresh: false });
+  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'none' } | { kind: 'ready'; reply: NoteSimulationReply; sim: Simulation }>({ kind: 'loading' });
   const [round, setRound] = useState(0);
-  const sim = simulationById(simId);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API_BASE}/simulations/from-record`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify({ recordId, fresh: request.fresh }) })
+      .then(res => readApiResponse<NoteSimulationReply>(res, '실험을 만들지 못했어요.'))
+      .then(reply => {
+        if (!alive) return;
+        const sim = simulationFromNote(reply);
+        onTitle(sim?.title ?? reply.title);
+        setState(sim ? { kind: 'ready', reply, sim } : { kind: 'none' });
+      })
+      .catch(cause => { if (alive) setState({ kind: 'error', message: requestErrorMessage(cause, '실험을 만들지 못했어요. 백엔드와 AI 연결을 확인해 주세요.') }); });
+    return () => { alive = false; };
+  }, [profileId, recordId, request, onTitle]);
+
+  const make = (fresh: boolean) => { setState({ kind: 'loading' }); setRequest(r => ({ round: r.round + 1, fresh })); };
+  // Again: the same parts in new places.
+  const again = () => {
+    if (state.kind !== 'ready') return;
+    setState({ ...state, sim: simulationFromNote(state.reply) ?? state.sim });
+    setRound(r => r + 1);
+  };
+
+  if (state.kind === 'loading') return <p className="m-auto animate-pulse text-white/65" role="status">기록을 읽고 실험을 만들고 있어요… 내 컴퓨터의 AI를 쓰면 1분쯤 걸려요.</p>;
+  if (state.kind === 'ready') return <Run key={`${request.round}-${round}`} sim={state.sim} scope={scope} onAgain={again} onList={onList} onRemake={state.sim.kind === 'place' ? () => make(true) : undefined} />;
+  return (
+    <div className="m-auto max-w-lg text-center" role="alert">
+      <p className="text-xl">{state.kind === 'error' ? state.message : '이 기록으로는 알맞은 실험을 만들지 못했어요.'}</p>
+      {state.kind === 'none' && <p className="mt-3 leading-7 text-white/65">구성 요소가 네 가지 이상 설명돼 있거나 공식을 다루는 기록이면 실험을 만들 수 있어요.</p>}
+      <div className="mt-6 flex justify-center gap-3">
+        <button onClick={() => make(state.kind === 'none')} className={primary}>다시 시도</button>
+        <button onClick={onList} className={plain}>다른 실험 고르기</button>
+      </div>
+    </div>
+  );
+}
+
+type Choice = { simId: string } | { noteId: string } | null;
+
+function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; simId?: string }; onClose: () => void }) {
+  const [choice, setChoice] = useState<Choice>(scope.simId ? { simId: scope.simId } : scope.recordId ? { noteId: scope.recordId } : null);
+  const [round, setRound] = useState(0);
+  const [noteTitle, setNoteTitle] = useState('');
+  const records = useAppStore(s => s.knowledgeRecords);
+  const notes = records.filter(r => r.moonId === scope.moonId && !isMemo(r) && !simIdOf(r));
+  const sim = choice && 'simId' in choice ? simulationById(choice.simId) : null;
+  const noteId = choice && 'noteId' in choice ? choice.noteId : null;
+  const list = () => { setChoice(null); setNoteTitle(''); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -156,31 +214,40 @@ function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; s
       <header className="flex items-center justify-between px-10 pt-7">
         <div>
           <p className="text-sm text-hologram-cyan/80">시뮬레이션 실험실</p>
-          <h1 className="mt-1 text-2xl">{sim ? sim.title : '어떤 실험을 해 볼까요?'}</h1>
+          <h1 className="mt-1 text-2xl">{sim ? sim.title : noteId ? noteTitle || '내 기록으로 실험 만들기' : '어떤 실험을 해 볼까요?'}</h1>
         </div>
         <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">닫기</button>
       </header>
-      {sim ? (
-        <Run key={`${sim.id}-${round}`} sim={sim} scope={scope} onAgain={() => setRound(r => r + 1)} onList={() => setSimId(null)} />
-      ) : (
-        <ul className="mx-auto mt-12 grid w-full max-w-4xl grid-cols-2 gap-6 px-10">
-          {SIMULATIONS.map(s => (
-            <li key={s.id}>
-              <button onClick={() => { setSimId(s.id); setRound(r => r + 1); }} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-7 text-left transition-colors hover:border-hologram-cyan/60 hover:bg-hologram-cyan/[0.05]">
-                <span className="text-sm text-white/60">{s.subject}</span>
-                <span className="mt-2 block text-2xl">{s.title}</span>
-                <span className="mt-3 block leading-7 text-white/80">{s.goal}</span>
-                <span className="mt-5 block text-sm text-white/60">미션 {s.missions.length}개</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      {sim && <Run key={`${sim.id}-${round}`} sim={sim} scope={scope} onAgain={() => setRound(r => r + 1)} onList={list} />}
+      {noteId && <NoteRun key={noteId} recordId={noteId} scope={scope} onList={list} onTitle={setNoteTitle} />}
+      {!sim && !noteId && (
+        <main className="custom-scrollbar mx-auto mt-10 w-full max-w-4xl overflow-y-auto px-10 pb-10">
+          <ul className="grid grid-cols-2 gap-6">
+            {SIMULATIONS.map(s => (
+              <li key={s.id}>
+                <button onClick={() => setChoice({ simId: s.id })} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-7 text-left transition-colors hover:border-hologram-cyan/60 hover:bg-hologram-cyan/[0.05]">
+                  <span className="text-sm text-white/60">{s.subject}</span>
+                  <span className="mt-2 block text-2xl">{s.title}</span>
+                  <span className="mt-3 block leading-7 text-white/80">{s.goal}</span>
+                  <span className="mt-5 block text-sm text-white/60">미션 {s.missions.length}개</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h2 className="mt-10 text-lg">내 기록으로 만들기</h2>
+          <p className="mt-1 text-sm text-white/60">{notes.length > 0 ? 'AI가 기록을 읽고 알맞은 실험을 골라 줘요.' : '이 위성에 기록을 남기면 그 내용으로 실험을 만들 수 있어요.'}</p>
+          <ul className="mt-4 grid grid-cols-2 gap-3">
+            {notes.map(n => (
+              <li key={n.id}><button onClick={() => setChoice({ noteId: n.id })} className="w-full truncate rounded-xl border border-white/12 bg-white/[0.03] px-5 py-3.5 text-left transition-colors hover:border-hologram-cyan/60">{n.title}</button></li>
+            ))}
+          </ul>
+        </main>
       )}
     </div>
   );
 }
 
-/** The simulation lab, opened from a moon or from a simulation's own note. */
+/** The simulation lab, opened from a moon or from a note. */
 export const SimLab = () => {
   const scope = useAppStore(s => s.simScope);
   const close = useAppStore(s => s.closeSim);

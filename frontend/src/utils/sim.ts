@@ -15,9 +15,10 @@ export function simIdOf(record: { sourceType?: string | null; sourceMetadata?: s
   } catch { return null; }
 }
 
-/** The note a result belongs to: the one it was opened from, or this moon's note of the same simulation. */
-export function noteForSim(records: KnowledgeRecord[], simId: string, moonId: string, recordId?: string): KnowledgeRecord | null {
-  const same = records.filter(r => r.moonId === moonId && simIdOf(r) === simId);
+/** The note a result belongs to: the one it was made from or opened from, or this moon's note of the same simulation. */
+export function noteForSim(records: KnowledgeRecord[], sim: Pick<Simulation, 'id' | 'recordId'>, moonId: string, recordId?: string): KnowledgeRecord | null {
+  if (sim.recordId) return records.find(r => r.id === sim.recordId) ?? null;
+  const same = records.filter(r => r.moonId === moonId && simIdOf(r) === sim.id);
   return same.find(r => r.id === recordId) ?? same[0] ?? null;
 }
 

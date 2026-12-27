@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { ExploreMission } from '../../utils/simCatalog';
 import { judgeCurrent, judgePower, measure, milliamps, ohmText, OHMS, VOLTS, wattText, type Circuit } from '../../utils/simCircuit';
-import type { LabAnswer } from './lab';
+import { Knob } from './Knob';
+import { choiceStyle, type LabAnswer } from './lab';
 
 /** The wire's moving dots: one pass is shorter the more current flows. */
 const Flow = ({ d, amps }: { d: string; amps: number }) =>
@@ -52,14 +53,6 @@ function Diagram({ circuit, shown }: { circuit: Circuit; shown: boolean }) {
   );
 }
 
-const Knob = ({ label, value, text, range, onChange }: { label: string; value: number; text: string; range: { min: number; max: number; step: number }; onChange: (v: number) => void }) => (
-  <label className="block flex-1">
-    <span className="flex justify-between text-sm text-white/70"><span>{label}</span><span className="tabular-nums text-white">{text}</span></span>
-    <input type="range" {...range} value={value} onChange={e => onChange(Number(e.target.value))} aria-valuetext={text}
-      className="slider-thumb-cyan mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/20" />
-  </label>
-);
-
 /** One circuit mission. Readings stay hidden until the learner has measured or guessed. */
 export function CircuitLab({ mission, finished, onAnswer }: { mission: ExploreMission; finished: boolean; onAnswer: (answer: LabAnswer) => void }) {
   const [circuit, setCircuit] = useState(mission.start);
@@ -98,7 +91,7 @@ export function CircuitLab({ mission, finished, onAnswer }: { mission: ExploreMi
         <div className="mt-5 grid grid-cols-3 gap-3">
           {mission.options.map((option, i) => (
             <button key={option} onClick={() => guess(i)} disabled={finished}
-              className={`rounded-xl border px-3 py-3 transition-colors ${finished && i === mission.answer ? 'border-success/70 bg-success/10' : picked === i ? 'border-danger/60 bg-danger/10' : 'border-white/15 bg-white/[0.04] enabled:hover:border-hologram-cyan/60 disabled:opacity-50'}`}>
+              className={choiceStyle(finished, i === mission.answer, picked === i)}>
               {option}
             </button>
           ))}
