@@ -2,7 +2,7 @@
 // live in simPc.ts and simCircuit.ts.
 import type { Circuit } from './simCircuit.ts';
 import type { Formula, FormulaMission } from './simFormula.ts';
-import type { NotePart } from './simNote.ts';
+import type { NoteCase, NotePart, NoteStep } from './simNote.ts';
 import type { PartId } from './simPc.ts';
 
 interface MissionBase { id: string; title: string; task: string; concept: string }
@@ -32,6 +32,10 @@ export interface PredictMission extends MissionBase {
 export type ExploreMission = AdjustMission | PredictMission;
 
 export interface PlaceMission extends MissionBase { part: number }
+/** Which step comes now (an index into the steps, which are in order). */
+export interface FlowMission extends MissionBase { step: number }
+/** What to do in one of the cases; `options` are indexes of the cases whose answers are offered. */
+export interface ScenarioMission extends MissionBase { case: number; options: number[] }
 
 interface SimulationBase {
   id: string; title: string; subject: string; goal: string;
@@ -41,11 +45,15 @@ interface SimulationBase {
 export type FormulaSimulation = SimulationBase & { kind: 'formula'; formula: Formula; missions: FormulaMission[] };
 /** Parts to put where they belong; `places` is the order the places are shown in. */
 export type PlaceSimulation = SimulationBase & { kind: 'place'; parts: NotePart[]; places: number[]; missions: PlaceMission[] };
+/** Steps to put in order; `choices` is the order they are offered in. */
+export type FlowSimulation = SimulationBase & { kind: 'flow'; steps: NoteStep[]; choices: number[]; missions: FlowMission[] };
+export type ScenarioSimulation = SimulationBase & { kind: 'scenario'; cases: NoteCase[]; missions: ScenarioMission[] };
+/** The kinds the AI fills in from a note. */
+export type NoteMadeSimulation = FormulaSimulation | PlaceSimulation | FlowSimulation | ScenarioSimulation;
 export type Simulation =
   | (SimulationBase & { kind: 'assemble'; missions: AssembleMission[] })
   | (SimulationBase & { kind: 'explore'; missions: ExploreMission[] })
-  | FormulaSimulation
-  | PlaceSimulation;
+  | NoteMadeSimulation;
 
 const base: Circuit = { volts: 5, ohms: 250, second: null };
 

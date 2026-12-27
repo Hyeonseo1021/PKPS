@@ -9,13 +9,18 @@ import { SIMULATIONS, simulationById, type Simulation } from '../../utils/simCat
 import { simulationFromNote, type NoteSimulationReply } from '../../utils/simNote';
 import { isMemo } from '../../utils/records';
 import { CircuitLab } from './CircuitLab';
+import { FlowLab } from './FlowLab';
 import { FormulaLab } from './FormulaLab';
 import type { LabAnswer } from './lab';
 import { PcBuildLab } from './PcBuildLab';
 import { PlaceLab } from './PlaceLab';
+import { ScenarioLab } from './ScenarioLab';
 
 const plain = 'rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]';
 const primary = 'rounded-xl bg-hologram-cyan px-5 py-2.5 text-black hover:bg-white disabled:opacity-50';
+
+/** The AI wrote its sentences. For a formula it only picks one the app knows. */
+const writtenByAi = (sim: Simulation) => sim.kind === 'place' || sim.kind === 'flow' || sim.kind === 'scenario';
 
 function Result({ sim, scope, missed, seconds, onAgain, onList, onRemake }: {
   sim: Simulation; scope: { moonId: string; recordId?: string }; missed: string[]; seconds: number; onAgain: () => void; onList: () => void; onRemake?: () => void;
@@ -130,6 +135,8 @@ function Run({ sim, scope, onAgain, onList, onRemake }: { sim: Simulation; scope
         {sim.kind === 'explore' && <CircuitLab key={mission.id} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
         {sim.kind === 'formula' && <FormulaLab key={mission.id} formula={sim.formula} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
         {sim.kind === 'place' && <PlaceLab sim={sim} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
+        {sim.kind === 'flow' && <FlowLab sim={sim} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
+        {sim.kind === 'scenario' && <ScenarioLab key={mission.id} sim={sim} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
       </section>
       <section>
         <p className="text-sm text-white/60">미션 {index + 1} / {sim.missions.length}</p>
@@ -142,7 +149,7 @@ function Run({ sim, scope, onAgain, onList, onRemake }: { sim: Simulation; scope
           {answer && <p className={`mt-6 rounded-xl border px-5 py-4 leading-7 ${answer.ok ? 'border-success/40 bg-success/[0.07]' : 'border-warning/45 bg-warning/[0.07]'}`}>{answer.message}</p>}
         </div>
         {finished && <button ref={nextButton} onClick={next} className={`mt-6 ${primary}`}>{index === sim.missions.length - 1 ? '결과 보기' : '다음 미션'}</button>}
-        {sim.kind === 'place' && <p className="mt-8 text-sm leading-6 text-white/50">AI가 ‘{sim.subject}’ 기록을 읽고 만들었어요. 기록과 다른 내용이 있으면 새로 만들어 주세요. {onRemake && <button onClick={onRemake} className="text-white/75 underline underline-offset-4 hover:text-white">새로 만들기</button>}</p>}
+        {writtenByAi(sim) && <p className="mt-8 text-sm leading-6 text-white/50">AI가 ‘{sim.subject}’ 기록을 읽고 만들었어요. 기록과 다른 내용이 있으면 새로 만들어 주세요. {onRemake && <button onClick={onRemake} className="text-white/75 underline underline-offset-4 hover:text-white">새로 만들기</button>}</p>}
       </section>
     </main>
   );
@@ -177,12 +184,12 @@ function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope
     setRound(r => r + 1);
   };
 
-  if (state.kind === 'loading') return <p className="m-auto animate-pulse text-white/65" role="status">기록을 읽고 실험을 만들고 있어요… 내 컴퓨터의 AI를 쓰면 1분쯤 걸려요.</p>;
-  if (state.kind === 'ready') return <Run key={`${request.round}-${round}`} sim={state.sim} scope={scope} onAgain={again} onList={onList} onRemake={state.sim.kind === 'place' ? () => make(true) : undefined} />;
+  if (state.kind === 'loading') return <p className="m-auto animate-pulse text-white/65" role="status">기록을 읽고 실험을 만들고 있어요… 내 컴퓨터의 AI를 쓰면 1분 넘게 걸리기도 해요.</p>;
+  if (state.kind === 'ready') return <Run key={`${request.round}-${round}`} sim={state.sim} scope={scope} onAgain={again} onList={onList} onRemake={writtenByAi(state.sim) ? () => make(true) : undefined} />;
   return (
     <div className="m-auto max-w-lg text-center" role="alert">
       <p className="text-xl">{state.kind === 'error' ? state.message : '이 기록으로는 알맞은 실험을 만들지 못했어요.'}</p>
-      {state.kind === 'none' && <p className="mt-3 leading-7 text-white/65">구성 요소가 네 가지 이상 설명돼 있거나 공식을 다루는 기록이면 실험을 만들 수 있어요.</p>}
+      {state.kind === 'none' && <p className="mt-3 leading-7 text-white/65">공식, 구성 요소의 역할, 일이 일어나는 순서, 상황별 대처 가운데 하나를 설명한 기록이면 실험을 만들 수 있어요.</p>}
       <div className="mt-6 flex justify-center gap-3">
         <button onClick={() => make(state.kind === 'none')} className={primary}>다시 시도</button>
         <button onClick={onList} className={plain}>다른 실험 고르기</button>
