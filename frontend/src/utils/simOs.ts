@@ -47,7 +47,6 @@ export interface OsState {
 export interface OsSetup { cores: number; gb: number; loadSeconds: number; apps: AppId[]; policy: PagePolicy; gameFirst: boolean }
 
 export const memoryNeeded = (apps: AppId[]) => apps.reduce((sum, app) => sum + OWNERS[app].gb, OWNERS.os.gb);
-export const pagesOf = (owner: OwnerId) => OWNERS[owner].gb;
 
 export function newOsState(gb: number): OsState {
   const frames: (Frame | null)[] = Array.from({ length: gb }, (_, i) => (i < OWNERS.os.gb ? { owner: 'os', page: i, loadedAt: 0, usedAt: 0 } : null));
