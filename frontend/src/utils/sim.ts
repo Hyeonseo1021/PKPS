@@ -2,7 +2,6 @@
 import type { KnowledgeRecord } from '../store/appStore.ts';
 import { scoreFromResults } from './practice.ts';
 import type { Simulation } from './simCatalog.ts';
-import { GOALS, RIG_SIM, type GoalId, type LogLine } from './simRig.ts';
 
 export const SIM_SOURCE = 'Simulation';
 
@@ -47,18 +46,27 @@ export function simNote(sim: Simulation, moonId: string, missed: string[], score
   };
 }
 
-/** The note of a session with the running PC: what was brought about and what it showed. */
-export function rigNote(reached: GoalId[], log: LogLine[], moonId: string) {
-  const items = GOALS.filter(g => reached.includes(g.id)).map(g => `<li><strong>${escape(g.title)}</strong>: ${escape(g.learned)}</li>`);
+/** What came of a session in a lab without questions. */
+export interface LabReport {
+  sim: { id: string; title: string };
+  summary: string;
+  goals: { id: string; title: string; learned: string }[];
+  reached: string[];
+  log: { text: string }[];
+}
+
+/** The note of such a session: what was brought about and what it showed. */
+export function labNote({ sim, summary, goals, reached, log }: LabReport, moonId: string) {
+  const items = goals.filter(g => reached.includes(g.id)).map(g => `<li><strong>${escape(g.title)}</strong>: ${escape(g.learned)}</li>`);
   const events = [...log].reverse().map(line => `<li>${escape(line.text)}</li>`);
   return {
     moonId,
-    title: `${RIG_SIM.title} 시뮬레이션`,
-    summary: 'PC를 직접 조립하고 켜서 온도, 전력, 코어, 메모리가 속도에 어떻게 얽히는지 확인했다.',
+    title: `${sim.title} 시뮬레이션`,
+    summary,
     content: `<p>시뮬레이션 실험실에서 직접 일으켜 본 일이에요.</p><ul>${items.join('')}</ul><h3>있었던 일</h3><ol>${events.join('')}</ol>`,
-    tags: ['시뮬레이션', RIG_SIM.title],
-    understandingLevel: Math.round((100 * reached.length) / GOALS.length),
+    tags: ['시뮬레이션', sim.title],
+    understandingLevel: Math.round((100 * reached.length) / goals.length),
     sourceType: SIM_SOURCE,
-    sourceMetadata: JSON.stringify({ simId: RIG_SIM.id }),
+    sourceMetadata: JSON.stringify({ simId: sim.id }),
   };
 }

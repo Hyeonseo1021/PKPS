@@ -1,13 +1,10 @@
 import { useEffect, useReducer, useState } from 'react';
-import { useAppStore, type KnowledgeRecord } from '../../store/appStore';
-import { API_BASE, profileHeaders } from '../../utils/api';
-import { readApiResponse, requestErrorMessage } from '../../utils/apiError';
-import { noteForSim, rigNote } from '../../utils/sim';
 import {
   APPS, COOLERS, CPUS, DISKS, GOALS, GPUS, MEMORY, MISFITS, newRigState, pressPower, PSUS, RIG_SIM, run, START_CONTROLS, START_RIG, tryMisfit,
-  type AppId, type Controls, type Removable, type Rig, type RigState,
+  type AppId, type Controls, type GoalId, type Removable, type Rig, type RigState,
 } from '../../utils/simRig';
-import { scoreFromResults } from '../../utils/practice';
+import { EventList, GoalLine, GoalList, KeepNote } from './Goals';
+import { quiet, toggle } from './lab';
 import { Knob } from './Knob';
 import { OsView } from './OsView';
 import { RigCase, type RigPart } from './RigCase';
@@ -53,47 +50,6 @@ const PARTS: { id: RigPart; label: string; options: { key: string; name: string;
   { id: 'caseFans', label: '케이스 팬', options: ([0, 1, 2, 3] as const).map(n => ({ key: String(n), name: n ? `${n}개` : '없음', note: '', change: { caseFans: n } })) },
 ];
 
-/** Keeps what was brought about as a note, or adds the result to the note this moon already has. */
-function KeepNote({ scope, machine }: { scope: { moonId: string; recordId?: string }; machine: Machine }) {
-  const profileId = useAppStore(s => s.profileId);
-  const fetchRecords = useAppStore(s => s.fetchRecords);
-  const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
-  const [saved, setSaved] = useState<{ goals: number; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const reached = machine.state.reached.length;
-  if (reached === 0) return <p className="text-sm leading-6 text-white/55">하나라도 이루면 알게 된 것을 기록으로 남길 수 있어요.</p>;
-
-  const post = (path: string, body: unknown) => fetch(`${API_BASE}/${path}`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify(body) });
-  const keep = async () => {
-    setBusy(true); setError('');
-    try {
-      const old = noteForSim(useAppStore.getState().knowledgeRecords, RIG_SIM, scope.moonId, scope.recordId);
-      const id = old?.id ?? (await readApiResponse<KnowledgeRecord>(await post('records/', rigNote(machine.state.reached, machine.state.log, scope.moonId)), '기록을 저장하지 못했어요. 다시 시도해 주세요.')).id;
-      // Listed at once, so that pressing again after a failure below adds to this note.
-      await fetchRecords();
-      const reviewed = await post('practice/record-result', { recordId: id, score: scoreFromResults(reached, GOALS.length) });
-      if (!reviewed.ok) throw new Error('review');
-      setSaved({ goals: reached, text: old ? '이 위성에 있던 컴퓨터 실험 기록에 결과를 더했어요.' : '기록으로 남겼어요.' });
-    } catch (cause) {
-      setError(requestErrorMessage(cause, '기록으로 남기지 못했어요. 백엔드 연결을 확인한 뒤 다시 눌러 주세요.'));
-    }
-    setBusy(false);
-    void fetchRecords(); void fetchStudyStats();
-  };
-
-  return (
-    <div>
-      {saved?.goals === reached ? <p className="text-sm text-white/70" role="status">{saved.text}</p>
-        : <button onClick={() => void keep()} disabled={busy} className="w-full rounded-xl border border-hologram-cyan/50 px-4 py-2 text-sm hover:bg-hologram-cyan/10 disabled:opacity-50">{busy ? '저장하는 중…' : `알게 된 것 ${reached}가지 기록하기`}</button>}
-      {error && <p className="mt-2 text-sm text-rose-200" role="alert">{error}</p>}
-    </div>
-  );
-}
-
-const toggle = (on: boolean) => `rounded-xl border px-4 py-2.5 text-left transition-colors ${on ? 'border-hologram-cyan bg-hologram-cyan/15' : 'border-white/15 bg-white/[0.03] hover:border-white/40'}`;
-const quiet = 'rounded-lg px-3 py-1.5 text-sm text-white/65 hover:bg-white/[0.06] hover:text-white';
-
 /** With the power off: what can go in the place that was clicked in the case. */
 function PartPicker({ id, rig, dispatch }: { id: RigPart; rig: Rig; dispatch: (action: Action) => void }) {
   const part = PARTS.find(p => p.id === id)!;
@@ -134,21 +90,11 @@ function Details({ scope, machine, dispatch }: { scope: { moonId: string; record
         <Knob label="팬 속도" value={controls.fan} text={`${controls.fan}%`} range={{ min: 0, max: 100, step: 5 }} onChange={fan => dispatch({ type: 'controls', change: { fan } })} />
         <div className="mt-3"><Knob label="방 온도" value={controls.room} text={`${controls.room}°C`} range={{ min: 15, max: 40, step: 1 }} onChange={room => dispatch({ type: 'controls', change: { room } })} /></div>
         <button aria-pressed={controls.cpuFanStuck} onClick={() => dispatch({ type: 'controls', change: { cpuFanStuck: !controls.cpuFanStuck } })} className={`mt-4 ${toggle(controls.cpuFanStuck)}`}>{controls.cpuFanStuck ? 'CPU 팬 놓아주기' : 'CPU 팬 붙잡기'}</button>
-        <h2 className="mb-2 mt-7 text-white/70">있었던 일</h2>
-        <ol className="custom-scrollbar max-h-44 space-y-1.5 overflow-y-auto text-sm leading-6 text-white/70">
-          {state.log.length === 0 && <li>아직 없어요.</li>}
-          {state.log.map(line => <li key={`${line.at}-${line.id}`}>{line.text}</li>)}
-        </ol>
+        <EventList log={state.log} />
       </section>
       <section>
-        <h2 className="mb-3 text-white/70">해 볼 만한 일 {state.reached.length}/{GOALS.length}</h2>
-        <ul className="mb-4 space-y-2 text-sm leading-6">
-          {GOALS.map(goal => {
-            const done = state.reached.includes(goal.id);
-            return <li key={goal.id} className={done ? '' : 'text-white/60'}><span className={done ? 'text-success' : 'text-white/40'}>{done ? '✓' : '○'}</span> {goal.title}</li>;
-          })}
-        </ul>
-        <KeepNote scope={scope} machine={machine} />
+        <GoalList goals={GOALS} reached={state.reached} />
+        <KeepNote scope={scope} report={{ sim: RIG_SIM, summary: 'PC를 직접 조립하고 켜서 온도, 전력, 코어, 메모리가 속도에 어떻게 얽히는지 확인했다.', goals: GOALS, reached: state.reached, log: state.log }} />
         <p className="mt-5 text-xs leading-5 text-white/45">실제 부품의 일반적인 값에 맞춘 단순한 모형이에요. 운영체제 안은 볼 수 있게 크게, 느리게 보여 줘요. 실제로는 페이지 하나가 보통 4 KB이고 코어의 차례는 훨씬 빨리 바뀌어요.</p>
       </section>
     </div>
@@ -163,7 +109,6 @@ export function RigLab({ scope }: { scope: { moonId: string; recordId?: string }
   const [picked, setPicked] = useState<RigPart | null>(null);
   const [view, setView] = useState<'case' | 'os'>('case');
   const [details, setDetails] = useState(false);
-  const [skipped, setSkipped] = useState(0);
   const { rig, controls, state } = machine;
   const off = state.power === 'off';
   const on = state.power === 'on';
@@ -174,9 +119,6 @@ export function RigLab({ scope }: { scope: { moonId: string; recordId?: string }
   }, [speed]);
 
   const inside = on && view === 'os';
-  const left = GOALS.filter(g => !state.reached.includes(g.id));
-  const goal = left[skipped % Math.max(1, left.length)];
-  const held = goal ? state.held[goal.id] ?? 0 : 0;
   const last = state.log[0];
   // What just happened stays up for a while; otherwise, what is holding the game back.
   const news = last && (off || !on || state.time - last.at < 8) ? last.text : on && state.limit ? LIMITS[state.limit] : '';
@@ -214,9 +156,7 @@ export function RigLab({ scope }: { scope: { moonId: string; recordId?: string }
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-6 text-sm">
-          <p className="min-w-0 text-white/70">
-            {goal ? <><span className="text-white/50">해 볼까요?</span> <span className="text-white">{goal.title}</span>{held > 0 && <span className="text-hologram-cyan"> {Math.floor(held)}초</span>} <button title={goal.hint} onClick={() => setSkipped(n => n + 1)} className={quiet}>다른 것</button></> : '해 볼 만한 일을 모두 해냈어요.'}
-          </p>
+          <GoalLine goals={GOALS} reached={state.reached} held={id => { const t = state.held[id as GoalId] ?? 0; return t > 0 ? `${Math.floor(t)}초` : ''; }} />
           <div className="flex shrink-0 gap-1">
             {!off && <button onClick={() => setSpeed(speed === 1 ? 5 : 1)} aria-pressed={speed === 5} className={`${quiet} ${speed === 5 ? '!text-hologram-cyan' : ''}`}>5배 빠르게</button>}
             <button onClick={() => setDetails(d => !d)} aria-expanded={details} className={quiet}>{details ? '접기' : `자세히${state.reached.length ? ` · 해낸 일 ${state.reached.length}` : ''}`}</button>
