@@ -114,8 +114,8 @@ def _rows(raw, keys: tuple[str, str, str], limits: tuple[int, int, int]) -> list
         if not isinstance(item, dict):
             continue
         row = {key: _clean(item.get(key), limit) for key, limit in zip(keys, limits)}
-        row = {**row, keys[0]: row[keys[0]].rstrip(" ."), keys[1]: row[keys[1]].rstrip(" .")}
-        if all(row.values()) and not any(_squash(row[key]) == _squash(other[key]) for other in rows for key in keys[:2]):
+        row[keys[0]] = row[keys[0]].rstrip(" .")
+        if all(row.values()) and not any(_squash(row[key]).rstrip(".") == _squash(other[key]).rstrip(".") for other in rows for key in keys[:2]):
             rows.append(row)
     return rows
 

@@ -111,7 +111,7 @@ class FlowAndScenarioTests(unittest.TestCase):
         self.assertEqual((out["kind"], len(out["cases"])), ("scenario", 3))
         same = {**CASES[1], "answer": CASES[0]["answer"]}
         told = {**CASES[2], "scene": "119에 신고하기로 했다."}
-        self.assertEqual(sims.clean_cases([CASES[0], same, told], BURN), [{**CASES[0], "scene": CASES[0]["scene"].rstrip(".")}])
+        self.assertEqual(sims.clean_cases([CASES[0], same, told], BURN), CASES[:1])
 
     def test_too_few_are_asked_about_once_more(self):
         out, calls = self.write(BURN, {"kind": "cases", "cases": CASES[:2]}, {"kind": "cases", "title": "", "cases": CASES})

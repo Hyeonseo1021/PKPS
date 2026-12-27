@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { josa } from '../src/utils/josa.ts';
 import { CHANGES, evaluate, FORMULAS, formulaMissions, judgeTarget } from '../src/utils/simFormula.ts';
-import { judgePlace, simulationFromNote } from '../src/utils/simNote.ts';
+import { judgeCase, judgePlace, judgeStep, simulationFromNote } from '../src/utils/simNote.ts';
 
 test('particles', () => {
   assert.equal(josa('저항', '은/는'), '저항은');
@@ -71,4 +71,35 @@ test('a formula, an unknown formula and nothing', () => {
 test('a reason that is also the place is written once', () => {
   const same = parts.map((p, i) => ({ ...p, place: `하는 일 ${i}`, why: `하는 일 ${i}.` }));
   for (const m of simulationFromNote(reply({ kind: 'place', title: '세포의 구조', parts: same })).missions) assert.match(m.concept, /^하는 일 \d\.$/);
+});
+
+const steps = ['발생', '적재', '갱신', '재실행'].map((name, i) => ({ name, what: `일 ${i}`, why: `까닭 ${i}` }));
+const cases = ['식히기', '덮기', '신고하기', '기다리기'].map((answer, i) => ({ answer, scene: `상황 ${i}`, why: `까닭 ${i}` }));
+
+test('a flow keeps the order of the note and only shuffles what is offered', () => {
+  const sim = simulationFromNote(reply({ kind: 'flow', title: '처리', steps }));
+  assert.deepEqual(sim.steps, steps);
+  assert.deepEqual([...sim.choices].sort(), [0, 1, 2, 3]);
+  assert.deepEqual(sim.missions.map(m => m.step), [0, 1, 2]);
+  assert.match(sim.missions[1].task, /‘발생’ 다음/);
+  assert.equal(judgeStep(steps, 0, 0).message, '일 0.');
+  for (let now = 0; now < 3; now++) for (let picked = now; picked < 4; picked++) {
+    const result = judgeStep(steps, now, picked);
+    assert.equal(result.ok, picked === now);
+    // A wrong pick never names the right step.
+    if (!result.ok) assert.ok(!result.message.includes(steps[now].name));
+  }
+});
+
+test('a scenario offers the right answer once among three', () => {
+  for (let round = 0; round < 30; round++) {
+    const sim = simulationFromNote(reply({ kind: 'scenario', title: '화상', cases }));
+    assert.deepEqual(sim.missions.map(m => m.case).sort(), [0, 1, 2, 3]);
+    assert.equal(new Set(sim.missions.map(m => m.id)).size, 4);
+    for (const m of sim.missions) {
+      assert.equal(new Set(m.options).size, 3);
+      assert.deepEqual(m.options.filter(o => judgeCase(cases, m.case, o).ok), [m.case]);
+    }
+  }
+  assert.match(judgeCase(cases, 0, 2).message, /‘식히기’.*상황 2/);
 });
