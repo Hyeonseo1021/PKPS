@@ -18,7 +18,7 @@ PARTS = [
     {"name": "리보솜", "place": "단백질을 합성하는 곳", "why": "단백질 합성을 맡는다."},
     {"name": "세포막", "place": "물질의 출입을 조절하는 경계", "why": "안팎을 나눈다."},
 ]
-REPLY = {"kind": "parts", "formula": "none", "title": "세포의 구조", "parts": PARTS}
+REPLY = {"note": "study", "kind": "parts", "title": "세포의 구조", "parts": PARTS}
 OHM = "옴의 법칙에 따르면 전류는 전압에 비례하고 저항에 반비례한다."
 
 
@@ -28,40 +28,40 @@ class WriteTests(unittest.TestCase):
         out = sims.write_simulation("세포", CELL, "ko")
         self.assertEqual((out["kind"], out["title"], len(out["parts"])), ("place", "세포의 구조", 4))
 
-    @patch.object(sims, "_json_reply", return_value={**REPLY, "kind": "formula", "formula": "ohm", "parts": []})
+    @patch.object(sims, "_json_reply", return_value={"note": "study", "kind": "ohm"})
     def test_formula_the_note_is_about(self, _reply):
         self.assertEqual(sims.write_simulation("옴의 법칙", OHM, "ko"), {"kind": "formula", "formula": "ohm"})
 
-    @patch.object(sims, "_json_reply", return_value={**REPLY, "kind": "formula", "formula": "ohm"})
-    def test_formula_the_note_never_mentions_is_ignored(self, _reply):
+    @patch.object(sims, "_json_reply", side_effect=[{"note": "study", "kind": "ohm"}, REPLY, REPLY])
+    def test_formula_the_note_never_mentions_is_asked_about_again(self, reply):
         self.assertEqual(sims.write_simulation("세포", CELL, "ko")["kind"], "place")
+        self.assertEqual(reply.call_count, 3)
 
-    @patch.object(sims, "_json_reply", return_value={"kind": "none", "formula": "none", "title": "", "parts": []})
+    @patch.object(sims, "_json_reply", return_value={"note": "personal", "kind": "parts"})
     def test_only_formulas_the_note_backs_up_are_offered(self, reply):
         sims.write_simulation("옴의 법칙", OHM, "ko")
         sims.write_simulation("세포", CELL, "ko")
-        (ohm, cell) = [(c.args[0][1]["content"], c.args[3]["properties"]) for c in reply.call_args_list]
+        (ohm, cell) = [(c.args[0][1]["content"], c.args[3]["properties"]["kind"]["enum"]) for c in reply.call_args_list]
         self.assertIn("옴의 법칙: 전류", ohm[0])
         self.assertNotIn("kinetic", ohm[0])
-        self.assertIn("ohm", ohm[1]["formula"]["enum"])
-        self.assertEqual((cell[1]["kind"]["enum"], cell[1]["formula"]["enum"]), (["parts", "steps", "cases", "none"], ["none"]))
+        self.assertEqual((ohm[1], cell[1]), (["ohm", "power", "steps", "cases", "parts"], ["steps", "cases", "parts"]))
 
-    @patch.object(sims, "_json_reply", return_value={**REPLY, "kind": "none"})
-    def test_parts_sent_with_none_are_ignored(self, reply):
-        self.assertIsNone(sims.write_simulation("일기", CELL, "ko"))
-        self.assertEqual(reply.call_count, 1)
+    @patch.object(sims, "_json_reply", return_value=REPLY)
+    def test_the_second_turn_asks_for_the_chosen_kind_alone(self, reply):
+        sims.write_simulation("세포", CELL, "ko")
+        self.assertEqual(set(reply.call_args_list[1].args[3]["properties"]), {"title", "parts"})
 
-    @patch.object(sims, "_json_reply", side_effect=[{**REPLY, "parts": PARTS[:2]}, REPLY])
+    @patch.object(sims, "_json_reply", side_effect=[REPLY, {**REPLY, "parts": PARTS[:2]}, REPLY])
     def test_asks_again_when_too_few_parts_pass(self, reply):
         self.assertEqual(len(sims.write_simulation("세포", CELL, "ko")["parts"]), 4)
-        self.assertEqual(reply.call_count, 2)
+        self.assertEqual(reply.call_count, 3)
 
     @patch.object(sims, "_json_reply", return_value={**REPLY, "parts": PARTS[:3]})
     def test_no_simulation_after_the_second_try(self, reply):
         self.assertIsNone(sims.write_simulation("세포", CELL, "ko"))
-        self.assertEqual(reply.call_count, 2)
+        self.assertEqual(reply.call_count, 3)
 
-    @patch.object(sims, "_json_reply", return_value={"kind": "none", "formula": "none", "title": "", "parts": []})
+    @patch.object(sims, "_json_reply", return_value={"note": "personal", "kind": "parts"})
     def test_a_note_that_suits_none_is_asked_about_once(self, reply):
         self.assertIsNone(sims.write_simulation("일기", "오늘은 비가 왔다.", "ko"))
         self.assertEqual(reply.call_count, 1)
@@ -69,7 +69,7 @@ class WriteTests(unittest.TestCase):
     @patch.object(sims, "_json_reply", return_value={**REPLY, "parts": [{**p, "name": n} for p, n in zip(PARTS, ("기상 시간", "점심 식사", "학습 활동", "저녁 휴식"))]})
     def test_made_up_parts_are_not_asked_about_again(self, reply):
         self.assertIsNone(sims.write_simulation("일기", "아침에 일어나 학교에 갔다.", "ko"))
-        self.assertEqual(reply.call_count, 1)
+        self.assertEqual(reply.call_count, 2)
 
     @patch.object(sims, "_json_reply", return_value=["x"])
     def test_wrong_shape(self, _reply):
@@ -95,8 +95,8 @@ CASES = [
 
 class FlowAndScenarioTests(unittest.TestCase):
     def write(self, text, *replies):
-        with patch.object(sims, "_json_reply", side_effect=[{"note": "study", **reply} for reply in replies]) as reply:
-            return sims.write_simulation("노트", text, "ko"), reply.call_count
+        with patch.object(sims, "_json_reply", side_effect=[{"note": "study", **replies[0]}, *replies]) as reply:
+            return sims.write_simulation("노트", text, "ko"), reply.call_count - 1
 
     def test_steps_keep_their_order(self):
         out, _ = self.write(PAGE_FAULT, {"kind": "steps", "title": "페이지 폴트 처리", "steps": STEPS, "parts": PARTS})
@@ -105,6 +105,15 @@ class FlowAndScenarioTests(unittest.TestCase):
     def test_steps_the_note_never_mentions_are_dropped(self):
         made_up = {"name": "캐시 비우기", "what": "모두 지운다.", "why": "깨끗해야 한다."}
         self.assertEqual(len(sims.clean_steps([*STEPS, made_up, STEPS[0], None], PAGE_FAULT)), 4)
+
+    def test_a_step_in_other_words_counts_by_what_happens(self):
+        # What gemma-4-e2b really sent.
+        steps = [{"name": "정보 갱신", "what": "페이지 테이블을 갱신한다.", "why": "위치가 바뀌었다."}, {"name": "프레임 확보", "what": "빈 프레임을 찾아 적재한다.", "why": "자리가 있어야 한다."}]
+        self.assertEqual(len(sims.clean_steps(steps, PAGE_FAULT)), 2)
+
+    def test_days_are_not_steps(self):
+        days = [{"name": name, "what": f"{name}에 책을 {i}번 읽는다.", "why": "계획이다."} for i, name in enumerate(("월요일", "주말", "3일 차", "오전 운동"))]
+        self.assertEqual(sims.clean_steps(days, "월요일 주말 3일 차 오전 운동 책을 읽는다"), [])
 
     def test_cases_have_their_own_answers(self):
         out, _ = self.write(BURN, {"kind": "cases", "title": "화상 응급 처치", "cases": CASES})
@@ -119,7 +128,7 @@ class FlowAndScenarioTests(unittest.TestCase):
         self.assertEqual(self.write(PAGE_FAULT, *[{"kind": "steps", "steps": STEPS[:2]}] * 2), (None, 2))
 
     def test_a_personal_note_gets_none_whatever_the_kind(self):
-        self.assertEqual(self.write(PAGE_FAULT, {"note": "personal", "kind": "steps", "steps": STEPS}), (None, 1))
+        self.assertEqual(self.write(PAGE_FAULT, {"note": "personal", "kind": "steps", "steps": STEPS}), (None, 0))
 
 
 class CleanTests(unittest.TestCase):
@@ -178,15 +187,15 @@ class RecordTests(unittest.TestCase):
         with patch.object(sims, "_json_reply", return_value=REPLY) as reply:
             first = sims.for_record("prof", "r1")
             self.assertEqual(sims.for_record("prof", "r1"), first)
-            self.assertEqual(reply.call_count, 1)
-            sims.for_record("prof", "r1", fresh=True)
             self.assertEqual(reply.call_count, 2)
+            sims.for_record("prof", "r1", fresh=True)
+            self.assertEqual(reply.call_count, 4)
             self.row["content"] += "<p>새 내용</p>"
             sims.for_record("prof", "r1")
-            self.assertEqual(reply.call_count, 3)
+            self.assertEqual(reply.call_count, 6)
 
     def test_none_is_remembered(self):
-        with patch.object(sims, "_json_reply", return_value={"kind": "none", "formula": "none", "title": "", "parts": []}) as reply:
+        with patch.object(sims, "_json_reply", return_value={"note": "personal", "kind": "parts"}) as reply:
             self.assertIsNone(sims.for_record("prof", "r1")["simulation"])
             self.assertIsNone(sims.for_record("prof", "r1")["simulation"])
             self.assertEqual(reply.call_count, 1)

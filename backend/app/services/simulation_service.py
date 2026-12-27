@@ -98,6 +98,10 @@ def clean_parts(raw, text: str, title: str = "") -> list[dict]:
     return (inner if len(inner) >= MIN_PARTS else parts)[:MAX_PARTS]
 
 
+# "월요일", "3일 차", "오전 9시": a plan or a diary, not steps of a process.
+DAY = re.compile(r"([월화수목금토일]요일|평일|주말|오늘|내일|어제|아침|점심|저녁|오전|오후|\d+(일|시|월|주)(차)?$)")
+
+
 def _backed(phrase: str, text: str) -> bool:
     """Most words of the phrase come from the note, whatever their endings ("찬물로 식히기": "찬물에 식힌다")."""
     note = _squash(text)
@@ -122,7 +126,9 @@ def _rows(raw, keys: tuple[str, str, str], limits: tuple[int, int, int]) -> list
 
 def clean_steps(raw, text: str) -> list[dict]:
     """Steps in the order the model gave, each one named in the note."""
-    return [row for row in _rows(raw, ("name", "what", "why"), (40, 120, 200)) if _backed(row["name"], text)][:MAX_STEPS]
+    rows = _rows(raw, ("name", "what", "why"), (40, 120, 200))
+    # A step is often named in other words than the note's, so what happens in it counts as well.
+    return [row for row in rows if not DAY.match(_squash(row["name"])) and (_backed(row["name"], text) or _backed(row["what"], text))][:MAX_STEPS]
 
 
 def clean_cases(raw, text: str) -> list[dict]:
@@ -131,84 +137,94 @@ def clean_cases(raw, text: str) -> list[dict]:
     return [row for row in rows if _backed(row["answer"], text) and _squash(row["answer"]) not in _squash(row["scene"])][:MAX_CASES]
 
 
-def write_simulation(title: str, text: str, language: str) -> dict | None:
-    """{"kind": "formula", "formula"}, {"kind": "place", "title", "parts"}, {"kind": "flow", "title", "steps"} or
-    {"kind": "scenario", "title", "cases"}; None when the note suits none of them."""
-    lang_rule = "" if language == DEFAULT_LANGUAGE else f" name과 answer는 노트에 적힌 {language_name(language)} 표현을 그대로 쓰고, 나머지는 한국어로 써라."
-    source = f"{title} {text}"
+SYSTEM = "너는 학습자의 노트를 읽고 직접 해 보는 실험의 재료를 고른다. 노트에 없는 내용은 쓰지 않는다. 오직 JSON으로만 답한다."
+FORMAT_ERROR = "AI가 실험을 올바른 형식으로 보내지 않았어요. 잠시 뒤 다시 시도해 주세요."
+
+# What the model is asked for once the kind is known: the fields of an item, and how to write them.
+ASK: dict[str, tuple[tuple[str, str, str], str]] = {
+    "parts": (("name", "place", "why"), (
+        f"노트가 설명하는 구성 요소나 개념을 {MIN_PARTS}~{MAX_PARTS}개 골라 역할과 짝지어라.\n"
+        "- name: 노트에 적힌 이름 그대로, 짧게\n"
+        "- place: 그것만 하는 일이나 있는 곳(20~40자). 이것만 읽고도 하나로 정해지도록 다른 요소와 구별되는 특징을 넣어라. name이나 다른 요소의 이름은 쓰지 마라\n"
+        "- why: place를 되풀이하지 말고, 노트에 있는 까닭이나 특징을 덧붙인 한 문장")),
+    "steps": (("name", "what", "why"), (
+        f"노트가 설명하는 과정을 일어나는 순서대로 {MIN_STEPS}~{MAX_STEPS}단계로 나누어라. 처음과 마지막 단계를 빠뜨리지 말고, 거의 동시에 일어나는 일은 한 단계로 합쳐라.\n"
+        "- name: 그 단계에서 하는 일을 나타내는 짧은 이름. 노트의 낱말을 쓰고, 번호나 '첫 번째', '마지막' 같은 순서 표현은 쓰지 마라\n"
+        "- what: 그 단계에서 일어나는 일 한 문장\n"
+        "- why: 바로 앞 단계가 끝나야 이 단계를 할 수 있는 까닭 한 문장\n"
+        '예(빵 만들기): {"name": "발효", "what": "반죽을 따뜻한 곳에 두어 부풀린다.", "why": "반죽이 있어야 효모가 부풀릴 수 있다."}')),
+    "cases": (("answer", "scene", "why"), (
+        f"노트가 설명하는 경우를 {MIN_CASES}~{MAX_CASES}개 골라, 실제로 겪을 만한 장면으로 바꾸어라.\n"
+        "- answer: 그때 할 일이나 고를 것. 노트의 표현으로 짧게, 서로 다르게. 다른 answer를 포함하는 묶음 이름은 빼라\n"
+        "- scene: 누가 무엇을 하다가 어떤 일이 생겼는지 한두 문장. 노트의 조건을 넣되 answer의 낱말은 쓰지 마라. 다른 answer도 맞을 수 있는 장면이면 빼라\n"
+        "- why: 노트에 근거해, 이 장면에 그 answer가 맞는 까닭 한 문장\n"
+        '예(소화기 고르기): {"answer": "K급 소화기", "scene": "식당 주방에서 튀김을 하다가 기름에 불이 붙었다.", "why": "식용유 불은 K급 소화기로 끈다."}')),
+}
+
+
+def _ask(note: str, request: str, schema: dict) -> dict:
+    data = _json_reply([{"role": "system", "content": SYSTEM}, {"role": "user", "content": f"{note}\n\n{request}"}], FORMAT_ERROR, STRUCTURED, schema)
+    if not isinstance(data, dict):
+        raise AIFormatError(FORMAT_ERROR)
+    return data
+
+
+def _choose(note: str, source: str) -> str | None:
+    """"parts", "steps", "cases" or a formula id; None for a diary, a plan and the like."""
     # Only formulas the note backs up are offered: a shorter prompt, and no wrong one to pick.
     offered = [key for key in FORMULAS if formula_fits(key, source)]
-    kinds = ["parts", "steps", "cases", "none", *(["formula"] if offered else [])]
-    # "note" comes first: asked what the note is, a small model sees a diary; asked for a kind alone, it does not.
-    schema = _object(
-        note={"type": "string", "enum": ["study", "personal"]},
-        kind={"type": "string", "enum": kinds}, formula={"type": "string", "enum": ["none", *offered]}, title=STRING,
-        parts={"type": "array", "items": _object(name=STRING, place=STRING, why=STRING)},
-        steps={"type": "array", "items": _object(name=STRING, what=STRING, why=STRING)},
-        cases={"type": "array", "items": _object(answer=STRING, scene=STRING, why=STRING)},
+    kinds = [*offered, "steps", "cases", "parts"]
+    request = (
+        "이 노트로 어떤 실험을 만들지 골라라.\n"
+        "1. note: 지식을 정리한 노트면 study. 일기, 다짐, 감상, 요일별 계획이나 할 일 목록처럼 개인의 일을 적은 노트면 personal.\n"
+        "2. kind: 노트의 중심 내용에 가장 가까운 것 하나.\n"
+        + "".join(f"- {key}: 노트가 이 공식을 중심으로 설명할 때. {FORMULAS[key][0]}\n" for key in offered)
+        + "- steps: 정해진 순서로 일어나는 과정이나 절차를 설명할 때\n"
+        "- cases: 상황이나 조건에 따라 무엇을 하거나 고르거나 쓰는지 설명할 때\n"
+        "- parts: 순서 없이, 구성 요소나 개념이 각각 맡은 역할을 설명할 때"
     )
-    formula_rule = "" if not offered else (
-        "- formula: 노트가 아래 공식 가운데 하나를 중심으로 설명할 때. formula에 그 이름을 쓴다\n"
-        + "".join(f"  - {key}: {FORMULAS[key][0]}\n" for key in offered)
-    )
-    messages = [
-        {"role": "system", "content": "너는 학습자의 노트를 읽고 직접 해 보는 실험의 재료를 고른다. 노트에 없는 내용은 쓰지 않는다. 오직 JSON으로만 답한다."},
-        {"role": "user", "content": (
-            f"노트 제목: {title}\n노트 내용:\n{text[:settings.AI_NOTE_CHARS]}\n\n"
-            "1. note: 지식을 정리한 노트면 study, 일기, 다짐, 할 일, 감상처럼 개인의 하루나 생각을 적은 노트면 personal.\n"
-            f"2. kind: 이 노트에 맞는 것을 하나 골라라. personal이면 none이다.\n{formula_rule}"
-            f"- steps: 정해진 순서로 일어나는 과정이나 절차를 {MIN_STEPS}단계 이상 설명할 때\n"
-            f"- cases: 상황이나 조건에 따라 무엇을 해야 하는지, 무엇을 골라야 하는지를 {MIN_CASES}가지 이상 설명할 때\n"
-            f"- parts: 순서 없이, 어떤 대상을 이루는 구성 요소나 개념을 {MIN_PARTS}개 이상 각각의 역할과 함께 설명할 때\n"
-            "- none: 맞는 것이 없을 때\n"
-            "아래 parts, steps, cases 가운데 kind로 고른 것만 채우고 나머지는 빈 배열로 둔다. 노트에 없으면 지어내지 마라.\n\n"
-            f"3. parts: {MIN_PARTS}~{MAX_PARTS}개\n"
-            "- name: 노트에 적힌 이름 그대로, 짧게\n"
-            "- place: 그것만 하는 일이나 있는 곳(20~40자). 이것만 읽고도 하나로 정해지도록 다른 요소와 구별되는 특징을 넣어라. name이나 다른 요소의 이름은 쓰지 마라\n"
-            "- why: place를 되풀이하지 말고, 노트에 있는 까닭이나 특징을 덧붙인 한 문장\n"
-            f"4. steps: 일어나는 순서대로 {MIN_STEPS}~{MAX_STEPS}개\n"
-            "- name: 노트의 표현을 쓴 짧은 단계 이름. 번호나 '첫 번째' 같은 순서 표현은 쓰지 마라\n"
-            "- what: 그 단계에서 일어나는 일 한 문장\n"
-            "- why: 바로 앞 단계 다음에 와야 하는 까닭 한 문장\n"
-            f"5. cases: {MIN_CASES}~{MAX_CASES}개\n"
-            "- scene: 노트의 조건이 드러나는 구체적인 상황 한두 문장. answer를 드러내지 말고, 다른 answer는 맞지 않게 써라\n"
-            "- answer: 그 상황에서 할 일이나 고를 것. 노트의 표현으로 짧게, 서로 다르게\n"
-            "- why: 그 상황에 그 answer가 맞는 까닭 한 문장\n"
-            f"6. title: 내용을 묶는 이름(예: 세포의 구조), 20자 이내.{lang_rule}"
-        )},
-    ]
-    error = "AI가 실험을 올바른 형식으로 보내지 않았어요. 잠시 뒤 다시 시도해 주세요."
+    data = _ask(note, request, _object(note={"type": "string", "enum": ["study", "personal"]}, kind={"type": "string", "enum": kinds}))
+    if data.get("note") == "personal":
+        return None
+    if data.get("kind") not in kinds:
+        raise AIFormatError(FORMAT_ERROR)
+    return data["kind"]
+
+
+def write_simulation(title: str, text: str, language: str) -> dict | None:
+    """{"kind": "formula", "formula"}, {"kind": "place", "title", "parts"}, {"kind": "flow", "title", "steps"} or
+    {"kind": "scenario", "title", "cases"}; None when the note suits none of them.
+
+    Asked in two turns, the kind and then its items: a small local model asked for both at once
+    filled in every list and mixed up the kinds."""
+    note, source = f"노트 제목: {title}\n노트 내용:\n{text[:settings.AI_NOTE_CHARS]}", f"{title} {text}"
+    kind = _retry_format(lambda: _choose(note, source))
+    if kind is None:
+        return None
+    if kind in FORMULAS:
+        return {"kind": "formula", "formula": kind}
+
+    fields, how = ASK[kind]
+    lang_rule = "" if language == DEFAULT_LANGUAGE else f"\n{fields[0]} 값은 노트에 적힌 {language_name(language)} 표현을 그대로 쓰고, 나머지는 한국어로 써라."
+    request = f"{how}\n노트에 없으면 지어내지 마라. title에는 내용을 묶는 이름을 20자 이내로 써라.{lang_rule}"
+    schema = _object(title=STRING, **{kind: {"type": "array", "items": _object(**{field: STRING for field in fields})}})
     tries = {"n": 0}
 
     def attempt():
         tries["n"] += 1
-        data = _json_reply(messages, error, STRUCTURED, schema)
-        if not isinstance(data, dict):
-            raise AIFormatError(error)
-        kind = data.get("kind")
-        if kind == "none" or data.get("note") == "personal":
-            return None
-        formula = str(data.get("formula") or "").strip().lower()
-        if kind == "formula" and formula in offered:
-            return {"kind": "formula", "formula": formula}
-        name = _clean(data.get("title"), 40) or _clean(title, 40)
+        data = _ask(note, request, schema)
+        name, raw = _clean(data.get("title"), 40) or _clean(title, 40), data.get(kind)
         if kind == "steps":
-            steps = clean_steps(data.get("steps"), source)
-            if len(steps) >= MIN_STEPS:
-                return {"kind": "flow", "title": name, "steps": steps}
+            made, enough = {"kind": "flow", "title": name, "steps": clean_steps(raw, source)}, MIN_STEPS
         elif kind == "cases":
-            cases = clean_cases(data.get("cases"), source)
-            if len(cases) >= MIN_CASES:
-                return {"kind": "scenario", "title": name, "cases": cases}
+            made, enough = {"kind": "scenario", "title": name, "cases": clean_cases(raw, source)}, MIN_CASES
         else:
-            parts = clean_parts(data.get("parts"), source, str(data.get("title") or ""))
-            if len(parts) >= MIN_PARTS:
-                return {"kind": "place", "title": name, "parts": parts}
-            # Parts of the note that failed the checks are worth one more try; made-up ones are not.
-            if not _named(data.get("parts"), source):
-                return None
-        if tries["n"] == 1:
-            raise AIFormatError(error)
+            made, enough = {"kind": "place", "title": name, "parts": clean_parts(raw, source, name)}, MIN_PARTS
+        if len(made[kind]) >= enough:
+            return made
+        # Items that failed the checks are worth one more try; made-up parts are not.
+        if tries["n"] == 1 and (kind != "parts" or _named(raw, source)):
+            raise AIFormatError(FORMAT_ERROR)
         return None
     return _retry_format(attempt)
 
