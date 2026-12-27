@@ -4,17 +4,18 @@ import { API_BASE, profileHeaders } from '../../utils/api';
 import { readApiResponse, requestErrorMessage } from '../../utils/apiError';
 import { noteForSim, rigNote } from '../../utils/sim';
 import {
-  APPS, COOLERS, CPUS, DISKS, GOALS, GPUS, MEMORY, newRigState, pressPower, PSUS, RIG_SIM, run, START_CONTROLS, START_RIG,
-  type AppId, type Controls, type Rig, type RigState,
+  APPS, COOLERS, CPUS, DISKS, GOALS, GPUS, MEMORY, MISFITS, newRigState, pressPower, PSUS, RIG_SIM, run, START_CONTROLS, START_RIG, tryMisfit,
+  type AppId, type Controls, type Removable, type Rig, type RigState,
 } from '../../utils/simRig';
 import { scoreFromResults } from '../../utils/practice';
 import { Knob } from './Knob';
+import { OsView } from './OsView';
 import { RigCase, type RigPart } from './RigCase';
 import { RigMonitor } from './RigMonitor';
 import { RigReadings } from './RigReadings';
 
 interface Machine { rig: Rig; controls: Controls; state: RigState }
-type Action = { type: 'tick'; seconds: number } | { type: 'power' } | { type: 'rig'; change: Partial<Rig> } | { type: 'controls'; change: Partial<Controls> } | { type: 'app'; app: AppId };
+type Action = { type: 'tick'; seconds: number } | { type: 'power' } | { type: 'rig'; change: Partial<Rig> } | { type: 'controls'; change: Partial<Controls> } | { type: 'app'; app: AppId } | { type: 'out'; part: Removable } | { type: 'misfit'; part: Removable };
 
 function reduce(m: Machine, action: Action): Machine {
   switch (action.type) {
@@ -22,6 +23,8 @@ function reduce(m: Machine, action: Action): Machine {
     case 'power': return { ...m, state: pressPower(m.state) };
     // As in a real one, parts are only changed with the power off.
     case 'rig': return m.state.power === 'off' ? { ...m, rig: { ...m.rig, ...action.change } } : m;
+    case 'out': return m.state.power === 'off' ? { ...m, rig: { ...m.rig, out: [...m.rig.out.filter(p => p !== action.part), action.part] } } : m;
+    case 'misfit': return m.state.power === 'off' ? { ...m, state: tryMisfit(m.state, action.part) } : m;
     case 'controls': return { ...m, controls: { ...m.controls, ...action.change } };
     case 'app': {
       const apps = m.controls.apps.includes(action.app) ? m.controls.apps.filter(a => a !== action.app) : [...m.controls.apps, action.app];
@@ -33,8 +36,12 @@ function reduce(m: Machine, action: Action): Machine {
 const LIMITS = {
   cpu: 'CPU가 화면을 준비하는 속도가 한계예요. 그래픽카드는 기다리고 있어요.',
   gpu: '그래픽카드가 화면을 그리는 속도가 한계예요. CPU는 여유가 있어요.',
-  memory: '메모리가 모자라 저장 장치를 오가느라 느려요.',
+  queue: '코어가 모자라 게임의 스레드가 차례를 기다려요.',
+  memory: '메모리에 없는 페이지를 저장 장치에서 읽어 올 때까지 게임이 멈춰 기다려요.',
 };
+
+const REMOVABLE: RigPart[] = ['cpu', 'cooler', 'memory', 'disk', 'psu'];
+const isRemovable = (part: RigPart): part is Removable => REMOVABLE.includes(part);
 
 const PARTS: { id: RigPart; label: string; options: { key: string; name: string; note: string; change: Partial<Rig> }[] }[] = [
   { id: 'cpu', label: 'CPU', options: Object.entries(CPUS).map(([key, p]) => ({ key, ...p, change: { cpu: key as Rig['cpu'] } })) },
@@ -67,7 +74,7 @@ function KeepNote({ scope, machine }: { scope: { moonId: string; recordId?: stri
       await fetchRecords();
       const reviewed = await post('practice/record-result', { recordId: id, score: scoreFromResults(reached, GOALS.length) });
       if (!reviewed.ok) throw new Error('review');
-      setSaved({ goals: reached, text: old ? '이 위성에 있던 PC 가동 기록에 결과를 더했어요.' : '기록으로 남겼어요.' });
+      setSaved({ goals: reached, text: old ? '이 위성에 있던 컴퓨터 실험 기록에 결과를 더했어요.' : '기록으로 남겼어요.' });
     } catch (cause) {
       setError(requestErrorMessage(cause, '기록으로 남기지 못했어요. 백엔드 연결을 확인한 뒤 다시 눌러 주세요.'));
     }
@@ -84,11 +91,12 @@ function KeepNote({ scope, machine }: { scope: { moonId: string; recordId?: stri
   );
 }
 
-/** A PC to put together, switch on and push. There is nothing to answer: whatever is done has its effect. */
+/** A PC to put together, switch on, push and look into. There is nothing to answer: whatever is done has its effect. */
 export function RigLab({ scope }: { scope: { moonId: string; recordId?: string } }) {
   const [machine, dispatch] = useReducer(reduce, undefined, (): Machine => ({ rig: START_RIG, controls: START_CONTROLS, state: newRigState() }));
   const [speed, setSpeed] = useState<1 | 5>(1);
   const [open, setOpen] = useState<RigPart | null>(null);
+  const [view, setView] = useState<'case' | 'os'>('case');
   const { rig, controls, state } = machine;
   const off = state.power === 'off';
 
@@ -108,14 +116,21 @@ export function RigLab({ scope }: { scope: { moonId: string; recordId?: string }
           {PARTS.map(part => {
             const now = part.options.find(o => o.key === String(rig[part.id]))!;
             const shown = open === part.id && off;
+            const id = part.id;
+            const out = isRemovable(id) && rig.out.includes(id);
+            const misfit = isRemovable(id) ? MISFITS[id] : undefined;
+            const fit = (change: Partial<Rig>) => { dispatch({ type: 'rig', change: { ...change, out: rig.out.filter(p => p !== id) } }); setOpen(null); };
             return (
               <li key={part.id}>
-                <button onClick={() => setOpen(shown ? null : part.id)} disabled={off === false} aria-expanded={shown} className="flex w-full justify-between px-3 py-1.5 text-sm enabled:hover:bg-white/[0.05]"><span className="text-white/60">{part.label}</span><span className={off ? '' : 'text-white/70'}>{now.name}</span></button>
+                <button onClick={() => setOpen(shown ? null : part.id)} disabled={off === false} aria-expanded={shown} className="flex w-full justify-between px-3 py-1.5 text-sm enabled:hover:bg-white/[0.05]"><span className="text-white/60">{part.label}</span><span className={out ? 'text-warning' : off ? '' : 'text-white/70'}>{out ? '빼 둠' : now.name}</span></button>
                 {shown && (
                   <div className="space-y-1 px-2 pb-2">
                     {part.options.map(o => (
-                      <button key={o.key} onClick={() => { dispatch({ type: 'rig', change: o.change }); setOpen(null); }} aria-pressed={o === now} className={`flex w-full justify-between ${toggle(o === now)} !py-1.5`}><span>{o.name}</span><span className="text-white/55">{o.note}</span></button>
+                      <button key={o.key} onClick={() => fit(o.change)} aria-pressed={o === now && !out} className={`flex w-full justify-between ${toggle(o === now && !out)} !py-1.5`}><span>{o.name}</span><span className="text-white/55">{o.note}</span></button>
                     ))}
+                    {misfit && isRemovable(id) && <button onClick={() => dispatch({ type: 'misfit', part: id })} className={`flex w-full justify-between ${toggle(false)} !py-1.5`}><span>{misfit.name}</span><span className="text-white/55">{misfit.note}</span></button>}
+                    {id === 'memory' && MEMORY[rig.memory].sticks === 2 && !out && <button onClick={() => dispatch({ type: 'rig', change: { sameChannel: !rig.sameChannel } })} className="w-full rounded-xl px-3 py-1.5 text-left text-sm text-white/70 hover:bg-white/[0.06]">{rig.sameChannel ? 'A2와 B2에 나눠 끼우기' : 'A1과 A2에 몰아 끼우기'}</button>}
+                    {isRemovable(id) && !out && <button onClick={() => { dispatch({ type: 'out', part: id }); setOpen(null); }} className="w-full rounded-xl px-3 py-1.5 text-left text-sm text-white/70 hover:bg-white/[0.06]">빼 두기</button>}
                   </div>
                 )}
               </li>
@@ -126,13 +141,18 @@ export function RigLab({ scope }: { scope: { moonId: string; recordId?: string }
         <h2 className="mt-4 text-sm text-white/70">무슨 일이 있었나</h2>
         <ol className="custom-scrollbar mt-2 max-h-60 space-y-2 overflow-y-auto text-sm leading-5" aria-live="polite">
           {state.log.length === 0 && <li className="text-white/50">전원을 켜 보세요.</li>}
-          {state.log.map((line, i) => <li key={`${line.at}-${line.id}`} className={i ? 'text-white/55' : line.id.startsWith('halt') ? 'text-danger' : 'text-white/90'}>{line.text}</li>)}
+          {state.log.map((line, i) => <li key={`${line.at}-${line.id}`} className={i ? 'text-white/55' : line.id.startsWith('halt') || line.id.startsWith('no-') ? 'text-danger' : 'text-white/90'}>{line.text}</li>)}
         </ol>
-        <p className="mt-4 text-xs leading-5 text-white/45">실제 부품의 일반적인 값에 맞춘 단순한 모형이에요. 특정 제품의 수치는 아니에요.</p>
+        <p className="mt-4 text-xs leading-5 text-white/45">실제 부품의 일반적인 값에 맞춘 단순한 모형이에요. 특정 제품의 수치는 아니에요. 운영체제 안은 눈으로 볼 수 있게 크게, 느리게 보여 줘요. 실제로는 페이지 하나가 보통 4 KB이고 코어의 차례는 훨씬 빨리 바뀌어요.</p>
       </section>
 
       <section>
-        <RigCase rig={rig} controls={controls} state={state} onPick={part => setOpen(part)} />
+        <div className="mb-3 flex gap-1" role="tablist" aria-label="보는 곳">
+          {([['case', '케이스 안'], ['os', '운영체제 안']] as const).map(([id, name]) => <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`rounded-lg px-4 py-1.5 text-sm ${view === id ? 'bg-white/[0.12] text-white' : 'text-white/60 hover:text-white'}`}>{name}</button>)}
+        </div>
+        {view === 'case'
+          ? <RigCase rig={rig} controls={controls} state={state} onPick={part => { if (off) setOpen(part); else if (state.power === 'on' && (part === 'cpu' || part === 'memory')) setView('os'); }} />
+          : <OsView rig={rig} controls={controls} state={state} onChange={change => dispatch({ type: 'controls', change })} />}
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-5">
           <div>
             <RigMonitor rig={rig} controls={controls} state={state} />
@@ -161,8 +181,8 @@ export function RigLab({ scope }: { scope: { moonId: string; recordId?: string }
           <button onClick={() => setSpeed(speed === 1 ? 5 : 1)} aria-pressed={speed === 5} className={`rounded-lg border px-2.5 py-0.5 ${speed === 5 ? 'border-hologram-cyan text-hologram-cyan' : 'border-white/20 text-white/70'}`}>5배 빠르게</button>
         </div>
         <RigReadings rig={rig} state={state} />
-        <h2 className="mt-5 text-sm text-white/70">해 볼 만한 일 {state.reached.length}/{GOALS.length}</h2>
-        <ul className="mb-3 mt-2 space-y-2">
+        <h2 className="mt-4 text-sm text-white/70">해 볼 만한 일 {state.reached.length}/{GOALS.length}</h2>
+        <ul className="mb-3 mt-2 space-y-1.5">
           {GOALS.map(goal => {
             const done = state.reached.includes(goal.id);
             const held = state.held[goal.id] ?? 0;

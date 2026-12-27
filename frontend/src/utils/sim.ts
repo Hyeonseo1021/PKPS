@@ -54,7 +54,7 @@ export function rigNote(reached: GoalId[], log: LogLine[], moonId: string) {
   return {
     moonId,
     title: `${RIG_SIM.title} 시뮬레이션`,
-    summary: 'PC를 직접 켜고 부하를 걸어 보며 온도, 전력, 속도의 관계를 확인했다.',
+    summary: 'PC를 직접 조립하고 켜서 온도, 전력, 코어, 메모리가 속도에 어떻게 얽히는지 확인했다.',
     content: `<p>시뮬레이션 실험실에서 직접 일으켜 본 일이에요.</p><ul>${items.join('')}</ul><h3>있었던 일</h3><ol>${events.join('')}</ol>`,
     tags: ['시뮬레이션', RIG_SIM.title],
     understandingLevel: Math.round((100 * reached.length) / GOALS.length),
