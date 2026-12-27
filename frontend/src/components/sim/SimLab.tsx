@@ -235,7 +235,8 @@ function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; s
             <span className="mt-3 block leading-7 text-white/80">{RIG_SIM.goal}</span>
           </button>
           <ul className="grid grid-cols-2 gap-6">
-            {SIMULATIONS.map(s => (
+            {/* Putting a PC together is part of the computer now; its old missions open only from their note. */}
+            {SIMULATIONS.filter(s => s.id !== 'pc-build').map(s => (
               <li key={s.id}>
                 <button onClick={() => setChoice({ simId: s.id })} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-7 text-left transition-colors hover:border-hologram-cyan/60 hover:bg-hologram-cyan/[0.05]">
                   <span className="text-sm text-white/60">{s.subject}</span>

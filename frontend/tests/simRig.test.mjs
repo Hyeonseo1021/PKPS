@@ -69,12 +69,14 @@ test('playback speed does not change the outcome', () => {
 
 test('every goal can be reached, and none by the machine it starts with', () => {
   const ways = {
+    noboot: [{ out: ['memory'] }, {}],
     smooth: [{ gpu: 'g350' }, { apps: ['game'], fourK: true }],
-    both: [{ cpu: 'c8', gpu: 'g220', cooler: 'tower', memory: 'r32' }, { apps: ['game', 'render'] }],
+    both: [{ cpu: 'c8', gpu: 'g220', cooler: 'tower', memory: 'r32', caseFans: 3 }, { apps: ['game', 'render'], gameFirst: true }],
     throttle: [{ cpu: 'c16' }, { apps: ['render'] }],
     heat: [{ cpu: 'c16' }, { apps: ['render'], cpuFanStuck: true }],
     overload: [{ gpu: 'g350', psu: 'p450' }, { apps: ['game'], fourK: true }],
     swap: [{ memory: 'r8' }, { apps: ['game'] }],
+    queue: [{ memory: 'r32' }, { apps: ['game', 'render'] }],
   };
   assert.deepEqual(Object.keys(ways), GOALS.map(g => g.id));
   for (const goal of GOALS) {
@@ -89,4 +91,21 @@ test('stays within sane numbers whatever is chosen', () => {
     for (const key of ['cpuTemp', 'gpuTemp', 'caseTemp']) assert.ok(s[key] >= room - 0.01 && s[key] < 125, `${key} ${s[key]}`);
     assert.ok(s.cpuLoad <= 1.0001 && s.gpuLoad <= 1.0001 && s.fps >= 0);
   }
+});
+
+test('what is missing decides how it fails to start', () => {
+  const dead = go({ out: ['psu', 'memory'] }, {}, 5);
+  assert.deepEqual([dead.power, dead.log[0].id, dead.watts], ['off', 'no-power', 0]);
+  for (const part of ['cpu', 'memory', 'disk']) {
+    const s = go({ out: [part] }, { apps: ['game'] }, 60);
+    assert.deepEqual([s.power, s.fault, s.fps, s.log.length], ['booting', part, 0, 1]);
+  }
+  const fixed = run(pressPower(pressPower(go({ out: ['disk'] }, {}, 20))), START_RIG, START_CONTROLS, 10);
+  assert.deepEqual([fixed.power, fixed.fault], ['on', null]);
+  assert.equal(go({ out: ['cooler'] }, { apps: ['render'] }, 120).halt, 'heat');
+});
+
+test('two sticks on one channel hold the CPU back', () => {
+  const fps = sameChannel => go({ gpu: 'g350', psu: 'p850', cooler: 'liquid', sameChannel }, { apps: ['game'] }, 60).fps;
+  assert.ok(fps(true) < fps(false) * 0.85);
 });

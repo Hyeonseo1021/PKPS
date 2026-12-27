@@ -1,4 +1,4 @@
-import { COOLERS, CPUS, DISKS, GPUS, MEMORY, PSUS, type Controls, type Rig, type RigState } from '../../utils/simRig';
+import { COOLERS, CPUS, DISKS, GPUS, MEMORY, PSUS, type Controls, type Removable, type Rig, type RigState } from '../../utils/simRig';
 
 export type RigPart = 'cpu' | 'cooler' | 'memory' | 'gpu' | 'disk' | 'psu' | 'caseFans';
 
@@ -28,11 +28,13 @@ export function RigCase({ rig, controls, state, onPick }: { rig: Rig; controls: 
   const turning = live ? Math.max(0.15, controls.fan / 100) : 0;
   const cpuFan = controls.cpuFanStuck ? 0 : turning;
   const cpuColor = heat(state.cpuTemp), gpuColor = heat(state.gpuTemp);
+  const reading = state.power === 'on' && state.os.loads.length > 0;
   const sticks = MEMORY[rig.memory].sticks;
   const part = (id: RigPart, label: string) => ({
     role: 'button', tabIndex: 0, 'aria-label': label, className: 'cursor-pointer outline-none [&:hover>.edge]:stroke-white [&:focus-visible>.edge]:stroke-white',
     onClick: () => onPick(id), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(id); } },
   });
+  const out = (id: Removable) => rig.out.includes(id);
   const text = { fill: 'white', fontSize: 13 };
   const small = { fill: 'rgba(255,255,255,0.65)', fontSize: 11 };
 
@@ -51,23 +53,28 @@ export function RigCase({ rig, controls, state, onPick }: { rig: Rig; controls: 
       <rect x="128" y="38" width="318" height="232" rx="8" fill="#0f1a1a" stroke="rgba(255,255,255,0.18)" />
       <path className={live ? 'sim-current' : undefined} style={{ animationDuration: `${(260 / Math.max(30, state.watts)).toFixed(2)}s` }} d="M130 318 H108 V120 H128" fill="none" stroke={live ? 'var(--accent)' : 'rgba(255,255,255,0.25)'} strokeWidth="4" />
 
-      <g {...part('cooler', `쿨러: ${COOLERS[rig.cooler].name}`)}>
+      {out('cooler') ? <g {...part('cooler', '쿨러 없음')}>
+        <rect className="edge" x="172" y="78" width="108" height="88" rx="8" fill="transparent" stroke="rgba(255,255,255,0.25)" strokeDasharray="6 6" /><text x="226" y="126" textAnchor="middle" {...small}>쿨러 없음</text>
+      </g> : <g {...part('cooler', `쿨러: ${COOLERS[rig.cooler].name}`)}>
         {rig.cooler === 'liquid' && <><path d="M214 96 V58 M238 96 V58" stroke="rgba(255,255,255,0.4)" strokeWidth="6" /><rect x="150" y="44" width="150" height="16" rx="4" fill="#20262f" /></>}
         <rect className="edge" x={rig.cooler === 'tower' ? 160 : 172} y={rig.cooler === 'tower' ? 66 : 78} width={rig.cooler === 'tower' ? 132 : 108} height={rig.cooler === 'tower' ? 104 : 88} rx="8" fill={cpuColor} fillOpacity="0.28" stroke={cpuColor} strokeWidth="2" />
         {rig.cooler === 'tower' && Array.from({ length: 11 }, (_, i) => <path key={i} d={`M${168 + i * 11.6} 72 V164`} stroke={cpuColor} strokeOpacity="0.55" strokeWidth="2" />)}
         <Fan x={226} y={rig.cooler === 'tower' ? 118 : 122} r={rig.cooler === 'stock' ? 30 : 38} speed={cpuFan} />
         {live && controls.cpuFanStuck && <text x="226" y="126" textAnchor="middle" fontSize="12" fill="white" stroke="#05070f" strokeWidth="4" paintOrder="stroke">멈춤</text>}
-      </g>
-      <g {...part('cpu', `CPU: ${CPUS[rig.cpu].name}`)}>
+      </g>}
+      {out('cpu') ? <g {...part('cpu', 'CPU 없음')}>
+        <rect className="edge" x="160" y="176" width="132" height="24" rx="5" fill="transparent" stroke="rgba(255,255,255,0.25)" strokeDasharray="6 6" /><text x="226" y="192" textAnchor="middle" {...small}>빈 소켓 (AM5)</text>
+      </g> : <g {...part('cpu', `CPU: ${CPUS[rig.cpu].name}`)}>
         <rect className="edge" x="160" y="176" width="132" height="24" rx="5" fill="#141a22" stroke="rgba(255,255,255,0.2)" />
         <text x="168" y="192" {...text} fontSize={12}>{CPUS[rig.cpu].name}</text>
         <text x="284" y="192" textAnchor="end" {...text} fontSize={12} fill={state.cpuTemp > 70 ? cpuColor : 'white'}>{Math.round(state.cpuTemp)}°C</text>
-      </g>
+      </g>}
 
-      <g {...part('memory', `메모리: ${MEMORY[rig.memory].name}`)}>
+      <g {...part('memory', out('memory') ? '메모리 없음' : `메모리: ${MEMORY[rig.memory].name}`)}>
         <rect className="edge" x="326" y="58" width="96" height="128" rx="6" fill="transparent" stroke="rgba(255,255,255,0.12)" />
-        {[0, 1, 2, 3].map(i => <rect key={i} x={336 + i * 21} y="66" width="12" height="92" rx="2" fill={i === 1 || (i === 3 && sticks === 2) ? `rgba(var(--accent-rgb), ${live ? 0.35 + 0.5 * Math.min(1, state.memoryGb / MEMORY[rig.memory].gb) : 0.3})` : 'rgba(255,255,255,0.05)'} stroke="rgba(255,255,255,0.25)" />)}
-        <text x="374" y="177" textAnchor="middle" {...small}>{MEMORY[rig.memory].name}</text>
+        {[0, 1, 2, 3].map(i => <rect key={i} x={336 + i * 21} y="76" width="12" height="84" rx="2" fill={!out('memory') && (i === 1 || (sticks === 2 && i === (rig.sameChannel ? 0 : 3))) ? `rgba(var(--accent-rgb), ${live ? 0.35 + 0.5 * Math.min(1, state.memoryGb / MEMORY[rig.memory].gb) : 0.3})` : 'rgba(255,255,255,0.05)'} stroke="rgba(255,255,255,0.25)" />)}
+        {['A1', 'A2', 'B1', 'B2'].map((slot, i) => <text key={slot} x={342 + i * 21} y="71" textAnchor="middle" {...small} fontSize={9}>{slot}</text>)}
+        <text x="374" y="177" textAnchor="middle" {...small}>{out('memory') ? '없음' : MEMORY[rig.memory].name}</text>
       </g>
 
       <g {...part('gpu', `그래픽: ${GPUS[rig.gpu].name}`)}>
@@ -81,17 +88,21 @@ export function RigCase({ rig, controls, state, onPick }: { rig: Rig; controls: 
           </>}
       </g>
 
-      <g {...part('psu', `파워: ${PSUS[rig.psu].name}`)}>
+      {out('psu') ? <g {...part('psu', '파워 없음')}>
+        <rect className="edge" x="130" y="290" width="150" height="60" rx="8" fill="transparent" stroke="rgba(255,255,255,0.25)" strokeDasharray="6 6" /><text x="205" y="324" textAnchor="middle" {...small}>파워 없음</text>
+      </g> : <g {...part('psu', `파워: ${PSUS[rig.psu].name}`)}>
         <rect className="edge" x="130" y="290" width="150" height="60" rx="8" fill="#161a21" stroke={state.halt === 'power' ? 'var(--danger)' : 'rgba(255,255,255,0.3)'} strokeWidth="1.5" />
         <text x="146" y="316" {...text}>파워 {PSUS[rig.psu].name}</text>
         <text x="146" y="335" {...small}>{live ? `지금 ${Math.round(state.watts)} W 공급` : '공급 안 함'}</text>
-      </g>
-      <g {...part('disk', `저장 장치: ${DISKS[rig.disk].name}`)}>
+      </g>}
+      {out('disk') ? <g {...part('disk', '저장 장치 없음')}>
+        <rect className="edge" x="326" y="290" width="120" height="60" rx="8" fill="transparent" stroke="rgba(255,255,255,0.25)" strokeDasharray="6 6" /><text x="386" y="324" textAnchor="middle" {...small}>저장 장치 없음</text>
+      </g> : <g {...part('disk', `저장 장치: ${DISKS[rig.disk].name}`)}>
         <rect className="edge" x="326" y="290" width="120" height="60" rx="8" fill="#161a21" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
         <text x="342" y="316" {...text}>{DISKS[rig.disk].name}</text>
-        <text x="342" y="335" {...small}>{state.power === 'booting' ? '읽는 중' : state.memorySpeed < 0.9 && state.power === 'on' ? '메모리 대신 쓰는 중' : '대기'}</text>
-        {(state.power === 'booting' || (state.power === 'on' && state.memorySpeed < 0.9)) && <circle className="animate-pulse" cx="430" cy="304" r="4" fill="var(--warning)" />}
-      </g>
+        <text x="342" y="335" {...small}>{state.power === 'booting' ? '읽는 중' : reading ? '페이지 읽는 중' : '대기'}</text>
+        {(state.power === 'booting' || reading) && <circle className="animate-pulse" cx="430" cy="304" r="4" fill="var(--warning)" />}
+      </g>}
     </svg>
   );
 }

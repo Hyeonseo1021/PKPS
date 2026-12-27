@@ -51,10 +51,11 @@ export function RigMonitor({ rig, controls, state }: { rig: Rig; controls: Contr
   const others = controls.apps.filter(a => a !== 'game');
   return (
     <div className="relative aspect-video overflow-hidden rounded-xl border-4 border-[#20242c] bg-black" role="img"
-      aria-label={state.power === 'off' ? '꺼진 모니터' : state.power === 'booting' ? '켜지는 중' : game ? `게임 화면, 초당 ${Math.round(state.fps)}장` : '바탕 화면'}>
+      aria-label={state.power === 'off' ? '꺼진 모니터' : state.power === 'booting' ? (state.fault ? '켜지지 않는 PC' : '켜지는 중') : game ? `게임 화면, 초당 ${Math.round(state.fps)}장` : '바탕 화면'}>
       <canvas ref={canvas} width={W} height={H} className={`h-full w-full ${game ? '' : 'hidden'}`} />
       {state.power === 'off' && <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-white/50">{state.halt ? '신호 없음' : '전원이 꺼져 있어요'}</p>}
-      {state.power === 'booting' && (
+      {state.power === 'booting' && state.fault && <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white/60">{state.fault === 'disk' ? '부팅할 장치를 찾지 못했습니다.' : '신호 없음'}</p>}
+      {state.power === 'booting' && !state.fault && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-white/75">켜지는 중
           <span className="h-1 w-24 overflow-hidden rounded-full bg-white/20"><span className="block h-full bg-hologram-cyan" style={{ width: `${(100 * state.booted) / DISKS[rig.disk].boot}%` }} /></span>
         </div>
