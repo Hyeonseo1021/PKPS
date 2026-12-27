@@ -44,7 +44,7 @@ class WriteTests(unittest.TestCase):
         self.assertIn("옴의 법칙: 전류", ohm[0])
         self.assertNotIn("kinetic", ohm[0])
         self.assertIn("ohm", ohm[1]["formula"]["enum"])
-        self.assertEqual((cell[1]["kind"]["enum"], cell[1]["formula"]["enum"]), (["parts", "none"], ["none"]))
+        self.assertEqual((cell[1]["kind"]["enum"], cell[1]["formula"]["enum"]), (["parts", "steps", "cases", "none"], ["none"]))
 
     @patch.object(sims, "_json_reply", return_value={**REPLY, "kind": "none"})
     def test_parts_sent_with_none_are_ignored(self, reply):
@@ -75,6 +75,51 @@ class WriteTests(unittest.TestCase):
     def test_wrong_shape(self, _reply):
         with self.assertRaises(AIFormatError):
             sims.write_simulation("세포", CELL, "ko")
+
+
+PAGE_FAULT = ("페이지 폴트가 발생하면 운영체제가 처리한다. 먼저 트랩이 걸리고, 디스크에서 페이지를 찾아 빈 프레임에 적재한다. "
+              "그다음 페이지 테이블을 갱신하고 명령을 다시 실행한다.")
+STEPS = [
+    {"name": "트랩 발생", "what": "운영체제로 제어가 넘어간다.", "why": "없는 페이지를 읽으려 했기 때문이다."},
+    {"name": "페이지 적재", "what": "디스크의 페이지를 빈 프레임에 읽어 온다.", "why": "운영체제가 제어를 받아야 읽을 수 있다."},
+    {"name": "페이지 테이블 갱신", "what": "새 위치를 적는다.", "why": "적재한 위치가 정해져야 적을 수 있다."},
+    {"name": "명령 다시 실행", "what": "멈췄던 명령을 처음부터 한다.", "why": "이제 페이지를 찾을 수 있다."},
+]
+BURN = "가벼운 화상은 흐르는 찬물에 식힌다. 물집이 생기면 터뜨리지 않고 깨끗한 천으로 덮는다. 넓은 화상은 바로 119에 신고한다."
+CASES = [
+    {"answer": "흐르는 찬물에 식히기", "scene": "냄비에 손끝이 살짝 닿아 붉어졌다.", "why": "열을 빨리 빼야 한다."},
+    {"answer": "깨끗한 천으로 덮기", "scene": "덴 자리에 물집이 잡혔다.", "why": "터지면 감염되기 쉽다."},
+    {"answer": "119에 신고하기", "scene": "뜨거운 물이 등 전체에 쏟아졌다.", "why": "범위가 넓으면 바로 치료해야 한다."},
+]
+
+
+class FlowAndScenarioTests(unittest.TestCase):
+    def write(self, text, *replies):
+        with patch.object(sims, "_json_reply", side_effect=[{"note": "study", **reply} for reply in replies]) as reply:
+            return sims.write_simulation("노트", text, "ko"), reply.call_count
+
+    def test_steps_keep_their_order(self):
+        out, _ = self.write(PAGE_FAULT, {"kind": "steps", "title": "페이지 폴트 처리", "steps": STEPS, "parts": PARTS})
+        self.assertEqual((out["kind"], [s["name"] for s in out["steps"]]), ("flow", [s["name"] for s in STEPS]))
+
+    def test_steps_the_note_never_mentions_are_dropped(self):
+        made_up = {"name": "캐시 비우기", "what": "모두 지운다.", "why": "깨끗해야 한다."}
+        self.assertEqual(len(sims.clean_steps([*STEPS, made_up, STEPS[0], None], PAGE_FAULT)), 4)
+
+    def test_cases_have_their_own_answers(self):
+        out, _ = self.write(BURN, {"kind": "cases", "title": "화상 응급 처치", "cases": CASES})
+        self.assertEqual((out["kind"], len(out["cases"])), ("scenario", 3))
+        same = {**CASES[1], "answer": CASES[0]["answer"]}
+        told = {**CASES[2], "scene": "119에 신고하기로 했다."}
+        self.assertEqual(sims.clean_cases([CASES[0], same, told], BURN), [{**CASES[0], "scene": CASES[0]["scene"].rstrip(".")}])
+
+    def test_too_few_are_asked_about_once_more(self):
+        out, calls = self.write(BURN, {"kind": "cases", "cases": CASES[:2]}, {"kind": "cases", "title": "", "cases": CASES})
+        self.assertEqual((out["title"], calls), ("노트", 2))
+        self.assertEqual(self.write(PAGE_FAULT, *[{"kind": "steps", "steps": STEPS[:2]}] * 2), (None, 2))
+
+    def test_a_personal_note_gets_none_whatever_the_kind(self):
+        self.assertEqual(self.write(PAGE_FAULT, {"note": "personal", "kind": "steps", "steps": STEPS}), (None, 1))
 
 
 class CleanTests(unittest.TestCase):
