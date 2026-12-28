@@ -87,8 +87,9 @@ export function TownLab({ scope }: { scope: LabScope }) {
     dispatch({ type: 'spoken', id, said }); setDraft(''); setError('');
     if (!/[a-z]/i.test(said)) { dispatch({ type: 'answered', id, reply: NO_ENGLISH }); return; }
     setBusy(true);
-    // Asked first because it is quick; the talk goes on without it when it fails.
-    void ask('correct', { before, said }).then(res => readApiResponse<Correction>(res, '')).then(correction => { if (asked === round.current) dispatch({ type: 'corrected', id, turn, correction }); }).catch(() => undefined);
+    // First, because it is quick and a local model takes one request at a time. The talk goes on without it when it fails or takes long.
+    const fixed = ask('correct', { before, said }).then(res => readApiResponse<Correction>(res, '')).then(correction => { if (asked === round.current) dispatch({ type: 'corrected', id, turn, correction }); }).catch(() => undefined);
+    await Promise.race([fixed, new Promise(done => window.setTimeout(done, 4000))]);
     try {
       const reply = await readApiResponse<TownReply>(await ask('speak', { ...sceneFor(state, id), said }), '상대의 대답을 받지 못했어요.');
       if (asked === round.current) dispatch({ type: 'answered', id, reply });

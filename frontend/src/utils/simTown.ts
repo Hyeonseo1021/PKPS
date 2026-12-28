@@ -70,6 +70,8 @@ function english(name: string, count: number): string {
   return `${COUNTS[count]} ${head ? `${head}s${rest}` : name.endsWith('ch') ? `${name}es` : `${name}s`}`;
 }
 const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+const RUDE = /\b(idiots?|stupid|dumb|fools?|morons?|jerk|crazy|shut up|damn|hell|fuck\w*|shit\w*|ass(hole)?|bitch|suck\w*)\b/i, ASKING = /\?|\b(can|could|would|will|may|please|discount|cheaper|lower|deal|less)\b/i;
+const asksKindly = (said: string) => ASKING.test(said) && !RUDE.test(said);
 /** Answered at once, without the AI. */
 export const NO_ENGLISH: TownReply = { reply: "I'm sorry, I only understand English.", act: 'none', items: [] };
 const TRAINS = { riverside: 'Riverside', lakeside: 'Lakeside' };
@@ -126,15 +128,16 @@ export function answered(before: TownState, id: PersonId, r: TownReply): TownSta
       if (id === 'omar' && s.cut) reach(s, 'deal');
     }
   } else if (r.act === 'swap' && first) {
-    // The last thing bought here that isn't what they want now.
-    const at = s.bag.findLastIndex(b => b.from === id && b.id !== first.id), price = priceOf(s, id, first.price);
+    // Both things may be named, the old one mostly first: they want the one they don't have.
+    const want = (items.findLast(({ item }) => !s.bag.some(b => b.from === id && b.id === item.id)) ?? items[items.length - 1]).item;
+    const at = s.bag.findLastIndex(b => b.from === id && b.id !== want.id), price = priceOf(s, id, want.price);
     if (at < 0) reply = "I'm sorry, you don't have anything from here to change.";
     else if (price - s.bag[at].paid > s.money) reply = `I'm sorry, that one is $${price}. You don't have enough for it.`;
     else {
       const [old] = s.bag.splice(at, 1), more = price - old.paid;
-      s.money -= more; s.bag.push({ id: first.id, from: id, paid: price });
-      reply = `No problem! Here's ${english(first.name, 1)} instead.${more > 0 ? ` That's $${more} more.` : more < 0 ? ` And here's $${-more} back.` : ''}`;
-      say(s, 'swap', `${josa(itemOf(id, old.id)!.ko, '을/를')} 돌려주고 ${josa(first.ko, '을/를')} 받았어요.`);
+      s.money -= more; s.bag.push({ id: want.id, from: id, paid: price });
+      reply = `No problem! Here's ${english(want.name, 1)} instead.${more > 0 ? ` That's $${more} more.` : more < 0 ? ` And here's $${-more} back.` : ''}`;
+      say(s, 'swap', `${josa(itemOf(id, old.id)!.ko, '을/를')} 돌려주고 ${josa(want.ko, '을/를')} 받았어요.`);
     }
   } else if (r.act === 'refund' && first) {
     let paid = 0;
@@ -144,7 +147,10 @@ export function answered(before: TownState, id: PersonId, r: TownReply): TownSta
     if (paid) { reply = `I'm sorry about that. Here's your $${paid} back.`; say(s, 'back', `${josa([...new Set(back)].join(', '), '을/를')} 돌려주고 $${paid}를 받았어요.`); reach(s, 'back'); }
     else { reply = "I'm sorry, you don't have that with you."; say(s, 'none', `가방에 ${josa(first.ko, '이/가')} 없어서 돌려줄 수 없어요.`); }
   } else if (r.act === 'cut' && id === 'omar') {
-    if (s.cut) reply = "Sorry, that's already my best price."; else { s.cut = true; reply = 'All right, all right! Twenty percent off everything, just for you.'; say(s, 'cut', `${p.name}가 모든 값을 20% 깎아 줬어요.`); }
+    if (s.cut) reply = "Sorry, that's already my best price.";
+    // The AI is too kind to rude people.
+    else if (!asksKindly(s.talks[id].findLast(t => t.who === 'me')?.text ?? '')) reply = "That's the price, I'm afraid. You could ask me nicely, though.";
+    else { s.cut = true; reply = 'All right, all right! Twenty percent off everything, just for you.'; say(s, 'cut', `${p.name}가 모든 값을 20% 깎아 줬어요.`); }
   } else if (r.act === 'walk' && id === 'lily' && first) {
     // Directions name the places on the way first.
     const to = items[items.length - 1].item;

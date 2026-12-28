@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { answered, board, corrected, newTownState, PEOPLE, PERSON_IDS, runTown, sceneFor, spoken, trainAt, unspoken } from '../src/utils/simTown.ts';
 
-const says = (s, id, act, thing, count = 1) => answered(spoken(s, id, 'Hello'), id, { reply: 'Sure.', act, items: thing ? [{ thing, count }] : [] });
+const says = (s, id, act, thing, count = 1, said = 'Can you?') => answered(spoken(s, id, said), id, { reply: 'Sure.', act, items: thing ? [{ thing, count }] : [] });
 
 test('what was asked for is handed over and paid', () => {
   const s = says(newTownState(), 'mia', 'sell', 'coffee', 2);
@@ -72,6 +72,10 @@ test('one thing is changed for another, and the difference paid', () => {
   assert.equal(s.talks.mia.at(-1).text, "No problem! Here's a hot coffee instead. And here's $1 back.");
   assert.equal(says(newTownState(), 'mia', 'swap', 'coffee').bag.length, 0);
   assert.equal(says(s, 'mia', 'swap', 'cake').money, 25);
+  for (const named of [['iced-coffee', 'coffee'], ['coffee', 'iced-coffee']]) {
+    const both = answered(says(newTownState(), 'mia', 'sell', 'iced-coffee'), 'mia', { reply: '', act: 'swap', items: named.map(thing => ({ thing, count: 1 })) });
+    assert.deepEqual(both.bag.map(b => b.id), ['coffee']);
+  }
 });
 
 test('Lily goes to the last place named, and people say what really happens', () => {
@@ -79,4 +83,10 @@ test('Lily goes to the last place named, and people say what really happens', ()
   assert.ok(s.lily.to === 'station' && s.talks.lily.at(-1).text.includes('the station'));
   assert.ok(says(newTownState(), 'omar', 'sell', 'guitar').talks.omar.at(-1).text.includes('you only have $30'));
   assert.equal(says(newTownState(), 'mia', 'none').talks.mia.at(-1).text, 'Sure.');
+});
+
+test('the price comes down only for those who ask nicely', () => {
+  const asks = said => says(newTownState(), 'omar', 'cut', undefined, 1, said).cut;
+  assert.ok(asks('I only have 30 dollars. Could you give me a discount?') && asks('A little cheaper, please'));
+  assert.ok(!asks('It is too expensive, idiot') && !asks('It is too expensive') && !asks('Give me a discount, stupid'));
 });
