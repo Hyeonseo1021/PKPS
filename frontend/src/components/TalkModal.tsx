@@ -198,7 +198,7 @@ const TalkContent = ({ moonId, recordId }: { moonId: string; recordId?: string }
                 {notes.length === 0 ? (
                   <p className="mt-4 rounded-xl border border-dashed border-white/15 p-6 text-white/70">이 위성에는 아직 정리된 기록이 없어요. 메모는 발표 자료로 쓰지 않아요.</p>
                 ) : (
-                  <ul className="mt-4 grid gap-2 md:grid-cols-2">
+                  <ul className="custom-scrollbar mt-4 grid max-h-80 gap-2 overflow-y-auto pr-1 md:grid-cols-2">
                     {notes.map(record => {
                       const on = selected.includes(record.id);
                       return (

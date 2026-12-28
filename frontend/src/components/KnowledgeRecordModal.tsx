@@ -500,7 +500,7 @@ export const KnowledgeRecordModal = () => {
       )}
 
       {/* Left: the moon's notebook index */}
-      <aside className="flex w-[380px] shrink-0 flex-col border-r border-white/10 bg-panel/60">
+      <aside className="flex w-[clamp(280px,22vw,380px)] shrink-0 flex-col border-r border-white/10 bg-panel/60">
         <div className="px-6 pt-10 pb-5" style={{ WebkitAppRegion: 'no-drag' } as any}>
           <button
             onClick={(e) => { e.stopPropagation(); guardLeave(() => { setIsAddingNew(false); setIsEditing(false); setSelectedMoonId(null); }); }}
@@ -584,9 +584,9 @@ export const KnowledgeRecordModal = () => {
       {/* Right: the page */}
       <main className="custom-scrollbar relative flex-1 overflow-y-auto">
         {isWriting ? (
-          <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_22rem] gap-x-16 px-16 pb-24">
+          <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_clamp(15rem,24vw,22rem)] gap-x-[clamp(1.5rem,3.5vw,4rem)] px-[clamp(1.5rem,3.5vw,4rem)] pb-24">
             {/* Toolbar spans the page; save/cancel sit at the far right. */}
-            <div className="sticky top-0 z-20 col-span-2 -mx-4 mb-10 flex items-center justify-between gap-4 bg-base/90 px-4 pt-10 pb-4 backdrop-blur-md">
+            <div className="sticky top-0 z-20 col-span-2 -mx-[clamp(1.5rem,3.5vw,4rem)] mb-10 flex items-center justify-between gap-4 bg-base/90 px-[clamp(1.5rem,3.5vw,4rem)] pt-10 pb-4 backdrop-blur-md">
               <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-white/10 bg-panel p-1" role="toolbar" aria-label="서식">
                 <button title="굵게" onMouseDown={(e) => { e.preventDefault(); execCommand('bold'); }} className={toolbarButton}><b>B</b></button>
                 <button title="기울임" onMouseDown={(e) => { e.preventDefault(); execCommand('italic'); }} className={toolbarButton}><i className="note-serif">I</i></button>
@@ -689,7 +689,7 @@ export const KnowledgeRecordModal = () => {
             </aside>
           </div>
         ) : selectedRecord ? (
-          <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_22rem] gap-x-16 px-16 pt-14 pb-24">
+          <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_clamp(15rem,24vw,22rem)] gap-x-[clamp(1.5rem,3.5vw,4rem)] px-[clamp(1.5rem,3.5vw,4rem)] pt-14 pb-24">
             <article className="min-w-0">
               <button
                 onClick={() => setSelectedRecordId(null)}
@@ -773,7 +773,7 @@ export const KnowledgeRecordModal = () => {
             </aside>
           </div>
         ) : (
-          <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_22rem] gap-x-16 px-16 pt-16 pb-24">
+          <div className="mx-auto grid w-full max-w-[108rem] grid-cols-[minmax(0,1fr)_clamp(15rem,24vw,22rem)] gap-x-[clamp(1.5rem,3.5vw,4rem)] px-[clamp(1.5rem,3.5vw,4rem)] pt-16 pb-24">
             <div className="min-w-0">
               <p className="text-white/70">{parentPlanet?.name ?? ''}</p>
               <h1 className="mt-1 text-6xl leading-tight text-white">{currentMoon.name}</h1>
@@ -792,7 +792,7 @@ export const KnowledgeRecordModal = () => {
                 <div className="mt-3 flex items-center justify-between gap-4">
                   <span />
                   <div className="flex gap-2">
-                    <button onClick={startNewEntry} className="rounded-lg px-4 py-2 text-sm text-white/70 transition-colors hover:text-white">제대로 쓰기</button>
+                    <button onClick={startNewEntry} className="whitespace-nowrap rounded-lg px-4 py-2 text-sm text-white/70 transition-colors hover:text-white">제대로 쓰기</button>
                     <button onClick={saveQuickNote} disabled={isMutating || !quickNote.trim()} className="rounded-lg bg-hologram-cyan px-5 py-2 text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-30">메모 저장</button>
                   </div>
                 </div>
