@@ -3,18 +3,20 @@ import { useAppStore } from '../../store/appStore';
 import { API_BASE, profileHeaders } from '../../utils/api';
 import { readApiResponse, requestErrorMessage } from '../../utils/apiError';
 import { carry, fresh } from '../../utils/simLab';
-import { answered, board, clockText, corrected, itemOf, newTownState, PEOPLE, PERSON_IDS, PLACES, runTown, sceneFor, TOWN_GOALS, TOWN_SIM, townNews, trainAt, type Correction, type PersonId, type PlaceId, type TownReply, type TownState } from '../../utils/simTown';
+import { answered, board, clockText, corrected, itemOf, newTownState, NO_ENGLISH, PEOPLE, PERSON_IDS, PLACES, runTown, sceneFor, spoken, TOWN_GOALS, TOWN_SIM, townNews, trainAt, unspoken, type Correction, type PersonId, type PlaceId, type TownReply, type TownState } from '../../utils/simTown';
 import { ListenButton } from '../ListenButton';
 import { quiet } from './lab';
 import { Invite, LabFrame, type LabScope } from './LabFrame';
 import { Scene } from './Scene';
 import { useTicks } from './useTicks';
 
-type Action = { type: 'tick'; seconds: number } | { type: 'answered'; id: PersonId; said: string; reply: TownReply } | { type: 'corrected'; id: PersonId; turn: number; correction: Correction } | { type: 'board' } | { type: 'fresh' };
+type Action = { type: 'tick'; seconds: number } | { type: 'spoken'; id: PersonId; said: string } | { type: 'unspoken'; id: PersonId; turn: number } | { type: 'answered'; id: PersonId; reply: TownReply } | { type: 'corrected'; id: PersonId; turn: number; correction: Correction } | { type: 'board' } | { type: 'fresh' };
 function reduce(s: TownState, a: Action): TownState {
   switch (a.type) {
     case 'tick': return runTown(s, a.seconds);
-    case 'answered': return answered(s, a.id, a.said, a.reply);
+    case 'spoken': return spoken(s, a.id, a.said);
+    case 'unspoken': return unspoken(s, a.id, a.turn);
+    case 'answered': return answered(s, a.id, a.reply);
     case 'corrected': return corrected(s, a.id, a.turn, a.correction);
     case 'board': return board(s);
     case 'fresh': return carry(newTownState(), s);
@@ -73,26 +75,25 @@ export function TownLab({ scope }: { scope: LabScope }) {
   const round = useRef(0);
   // Nobody is hurried: time waits while a sentence is written or answered.
   useTicks(busy || draft ? 0 : speed, useCallback(seconds => dispatch({ type: 'tick', seconds }), []));
-  const talk = near ? state.talks[near] : [], count = talk.length, last = talk[count - 2];
-  useEffect(() => { lines.current?.scrollTo({ top: lines.current.scrollHeight }); }, [near, count, busy, last?.better]);
+  const talk = near ? state.talks[near] : [], count = talk.length, better = talk.reduce((n, t) => n + (t.better ? 1 : 0), 0);
+  useEffect(() => { lines.current?.scrollTo({ top: lines.current.scrollHeight }); }, [near, count, busy, better]);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
     const said = draft.trim(), id = near, asked = round.current;
     if (!id || !said || busy) return;
-    setBusy(true); setError('');
     const ask = (path: string, body: unknown) => fetch(`${API_BASE}/simulations/${path}`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify(body) });
-    // The answer takes this number for the sentence.
     const turn = state.nextTurn, before = state.talks[id][state.talks[id].length - 1].text;
+    dispatch({ type: 'spoken', id, said }); setDraft(''); setError('');
+    if (!/[a-z]/i.test(said)) { dispatch({ type: 'answered', id, reply: NO_ENGLISH }); return; }
+    setBusy(true);
+    // Asked first because it is quick; the talk goes on without it when it fails.
+    void ask('correct', { before, said }).then(res => readApiResponse<Correction>(res, '')).then(correction => { if (asked === round.current) dispatch({ type: 'corrected', id, turn, correction }); }).catch(() => undefined);
     try {
       const reply = await readApiResponse<TownReply>(await ask('speak', { ...sceneFor(state, id), said }), '상대의 대답을 받지 못했어요.');
-      if (asked === round.current) {
-        dispatch({ type: 'answered', id, said, reply }); setDraft('');
-        // Comes later and beside the talk; without it the talk just goes on.
-        void ask('correct', { before, said }).then(res => readApiResponse<Correction>(res, '')).then(correction => { if (asked === round.current) dispatch({ type: 'corrected', id, turn, correction }); }).catch(() => undefined);
-      }
+      if (asked === round.current) dispatch({ type: 'answered', id, reply });
     } catch (cause) {
-      if (asked === round.current) setError(requestErrorMessage(cause, '상대의 대답을 받지 못했어요. 백엔드와 AI 연결을 확인해 주세요.'));
+      if (asked === round.current) { dispatch({ type: 'unspoken', id, turn }); setDraft(said); setError(requestErrorMessage(cause, '상대의 대답을 받지 못했어요. 백엔드와 AI 연결을 확인해 주세요.')); }
     }
     if (asked === round.current) setBusy(false);
   };
@@ -103,7 +104,7 @@ export function TownLab({ scope }: { scope: LabScope }) {
     <LabFrame scope={scope} sim={TOWN_SIM} goals={TOWN_GOALS} state={state} news={fresh(state, 8) ?? townNews(state)}
       summary="영어만 통하는 마을에서 주문하고, 값을 깎고, 길을 알려 주며 말한 대로 일이 벌어지는 것을 겪었다."
       speeds={[4, '4배 빠르게']} speed={speed} onSpeed={setSpeed} onFresh={onFresh}
-      about="마을 사람의 대답은 AI가 만들어서 어색하거나 틀릴 수 있어요. 값과 돈, 기차 시간은 AI가 아니라 정해진 규칙대로 움직여요. 글을 쓰는 동안에는 시간이 멈춰요."
+      about="마을 사람의 대답은 AI가 만들어서 어색하거나 틀릴 수 있어요. 물건, 돈, 기차 시간은 AI가 아니라 정해진 규칙대로 움직여요. 글을 쓰는 동안에는 시간이 멈춰요."
       scene={<>
         <Scene w={W} h={H} label={`거리. ${clockText(state.clock)}${near ? `, ${PEOPLE[near].name} 앞` : ''}`} draw={g => drawStreet(g, state, near)}
           onDown={p => { if (busy) return; const id = [...PERSON_IDS].sort((a, b) => Math.abs(xOf(state, a) - p.x) - Math.abs(xOf(state, b) - p.x))[0]; if (Math.abs(xOf(state, id) - p.x) < 95) { setNear(id); setError(''); } }} />

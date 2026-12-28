@@ -63,6 +63,7 @@ class SceneTests(unittest.TestCase):
         self.assertEqual(correct("How much is the cake?", better="It is five dollars."), fine)
         self.assertEqual(correct("What can I get", better="Hi! What can I get for you?"), fine)
         self.assertEqual(correct("A tea, please", natural=True, better="Can I have a tea, please?"), fine)
+        self.assertEqual(correct("He go to station", better="I went to the station."), fine)
         with patch.object(scene, "_json_reply") as call:
             self.assertEqual(scene.correct("Hi!", "커피 주세요"), fine)
         call.assert_not_called()

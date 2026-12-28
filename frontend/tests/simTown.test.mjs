@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, board, corrected, newTownState, PEOPLE, PERSON_IDS, runTown, sceneFor, trainAt } from '../src/utils/simTown.ts';
+import { answered, board, corrected, newTownState, PEOPLE, PERSON_IDS, runTown, sceneFor, spoken, trainAt, unspoken } from '../src/utils/simTown.ts';
 
-const says = (s, id, act, thing, count = 1) => answered(s, id, 'Hello', { reply: 'Sure.', act, items: thing ? [{ thing, count }] : [] });
+const says = (s, id, act, thing, count = 1) => answered(spoken(s, id, 'Hello'), id, { reply: 'Sure.', act, items: thing ? [{ thing, count }] : [] });
 
 test('what was asked for is handed over and paid', () => {
   const s = says(newTownState(), 'mia', 'sell', 'coffee', 2);
@@ -11,7 +11,8 @@ test('what was asked for is handed over and paid', () => {
   const back = says(s, 'mia', 'refund', 'coffee');
   assert.ok(back.money === 27 && back.bag.length === 1 && back.reached.includes('back'));
   assert.equal(says(newTownState(), 'mia', 'refund', 'cake').money, 30);
-  const both = answered(newTownState(), 'mia', 'Two teas and a cake, please.', { reply: 'Sure.', act: 'sell', items: [{ thing: 'tea', count: 2 }, { thing: 'cake', count: 1 }] });
+  const both = answered(newTownState(), 'mia', { reply: 'Sure.', act: 'sell', items: [{ thing: 'tea', count: 2 }, { thing: 'cake', count: 1 }] });
+  assert.equal(both.talks.mia.at(-1).text, "Here you go, two teas and a slice of cake. That's $9. Thank you!");
   assert.deepEqual([both.money, both.bag.length, both.log[0].text], [21, 3, '차 2개, 케이크, $9에 샀어요.']);
 });
 
@@ -43,7 +44,8 @@ test('the AI is told prices as they are, and a better sentence is kept', () => {
   assert.ok(sceneFor(newTownState(), 'omar').facts.some(f => f.startsWith('guitar: $36, more than')));
   assert.ok(sceneFor(says(newTownState(), 'omar', 'cut'), 'omar').facts.includes('guitar: $29'));
   const s = says(newTownState(), 'mia', 'sell', 'tea'), better = corrected(s, 'mia', 1, { better: 'Hello there!', why: '인사' });
-  assert.ok(better.talks.mia[1].better === 'Hello there!' && better.log[0].id === 'buy' && better.log[1].text.includes('Hello there!'));
+  assert.ok(better.talks.mia[1].better === 'Hello there!' && better.log[0].text.includes('Hello there!'));
+  assert.equal(unspoken(s, 'mia', 1).talks.mia.length, 2);
   assert.equal(corrected(s, 'mia', 1, { better: '', why: '' }), s);
   assert.equal(corrected(s, 'mia', 99, { better: 'x', why: '' }), s);
 });
@@ -62,4 +64,19 @@ test('what is sent keeps to what the backend takes', () => {
 test('a new morning fills an empty purse', () => {
   const s = runTown({ ...newTownState(), money: 1, cut: true, clock: 1259 }, 6);
   assert.ok(s.money === 30 && !s.cut && s.clock < 600);
+});
+
+test('one thing is changed for another, and the difference paid', () => {
+  const s = says(says(newTownState(), 'mia', 'sell', 'iced-coffee'), 'mia', 'swap', 'coffee');
+  assert.deepEqual([s.money, s.bag.map(b => b.id)], [27, ['coffee']]);
+  assert.equal(s.talks.mia.at(-1).text, "No problem! Here's a hot coffee instead. And here's $1 back.");
+  assert.equal(says(newTownState(), 'mia', 'swap', 'coffee').bag.length, 0);
+  assert.equal(says(s, 'mia', 'swap', 'cake').money, 25);
+});
+
+test('Lily goes to the last place named, and people say what really happens', () => {
+  const s = answered(newTownState(), 'lily', { reply: '?', act: 'walk', items: [{ thing: 'shop', count: 1 }, { thing: 'station', count: 1 }] });
+  assert.ok(s.lily.to === 'station' && s.talks.lily.at(-1).text.includes('the station'));
+  assert.ok(says(newTownState(), 'omar', 'sell', 'guitar').talks.omar.at(-1).text.includes('you only have $30'));
+  assert.equal(says(newTownState(), 'mia', 'none').talks.mia.at(-1).text, 'Sure.');
 });

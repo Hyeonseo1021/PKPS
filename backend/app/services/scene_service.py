@@ -14,6 +14,8 @@ from app.services.ai_service import AIFormatError, CREATIVE, GRADING, STRING, _j
 ERROR = "상대가 알아듣지 못했어요. 다시 한번 말해 주세요."
 NOTHING = "none"
 MAX_COUNT, MAX_ITEMS = 9, 5
+# How long a local model may think first. Picking the act needs it (without, it sells at a mere question); correcting doesn't.
+ANSWER_EFFORT, CORRECT_EFFORT = None, "none"
 
 
 def _clean(text, limit: int) -> str:
@@ -68,7 +70,7 @@ def answer(name: str, role: str, facts: list[str], acts: list[dict], things: lis
     ]
 
     def attempt():
-        data = _json_reply(messages, ERROR, CREATIVE, schema)
+        data = _json_reply(messages, ERROR, CREATIVE, schema, ANSWER_EFFORT)
         reply = _clean(data.get("reply"), 400) if isinstance(data, dict) else ""
         # "..." is no answer.
         if not _words(reply):
@@ -92,21 +94,23 @@ def correct(before: str, said: str) -> dict:
     messages = [
         {"role": "system", "content": (
             "너는 영어 회화 교사다. 학습자가 방금 한 말을 원어민이 같은 상황에서 같은 뜻으로 할 말로 고쳐 준다. 상대에게 대답하지 마라. 오직 JSON으로만 답한다.\n"
-            "- natural: 문법이 맞고 공손하며 자연스러우면 true\n"
-            "- better: natural이 false일 때 학습자의 말을 고친 영어 문장. 학습자가 하려던 뜻과 낱말을 지킨다. true면 빈 문자열\n"
+            "- natural: 문법이 맞고 무례하지 않으면 true. 다르게 말할 수도 있다는 까닭만으로 고치지 마라\n"
+            "- better: natural이 false일 때 학습자의 말을 고친 영어 문장. 학습자가 하려던 뜻과 낱말, 주어(I, he, she 등)를 지킨다. true면 빈 문자열\n"
             "- why: natural이 false일 때 무엇이 달라졌는지 한국어 한 문장. true면 빈 문자열\n"
             "대문자와 문장 부호만 다른 것은 고치지 않는다."
         )},
         {"role": "user", "content": "상대: Hi! What can I get for you?\n학습자: I want coffee"},
         {"role": "assistant", "content": '{"natural": false, "better": "Can I have a coffee, please?", "why": "주문할 때는 I want보다 Can I have ~, please?가 공손해요."}'},
-        {"role": "user", "content": "상대: Can I help you?\n학습자: How much is this bag?"},
+        {"role": "user", "content": "상대: How was your weekend?\n학습자: She go to park with me"},
+        {"role": "assistant", "content": '{"natural": false, "better": "She went to the park with me.", "why": "지난 일이라 go를 went로 쓰고, park 앞에 the를 붙여요."}'},
+        {"role": "user", "content": "상대: Can I help you?\n학습자: Can I have two apples and a banana please"},
         {"role": "assistant", "content": '{"natural": true, "better": "", "why": ""}'},
         {"role": "user", "content": f"상대: {_clean(before, 400)}\n학습자: {said}"},
     ]
     error = "고칠 곳을 살펴보지 못했어요."
 
     def attempt():
-        data = _json_reply(messages, error, GRADING, schema)
+        data = _json_reply(messages, error, GRADING, schema, CORRECT_EFFORT)
         if not isinstance(data, dict):
             raise AIFormatError(error)
         return data
@@ -115,6 +119,8 @@ def correct(before: str, said: str) -> dict:
     mine, theirs = _words(said), _words(better)
     # Only a change of the learner's own sentence counts: not new marks, nor an answer to it.
     kept = sum(word in theirs for word in set(mine)) / len(set(mine))
-    if data.get("natural") is True or not theirs or mine == theirs or theirs == _words(before) or kept < 1 / 3:
+    # Nobody else than the learner spoke of.
+    swapped = any(word in mine and word not in theirs for word in ("he", "she", "they", "we"))
+    if swapped or data.get("natural") is True or not theirs or mine == theirs or theirs == _words(before) or kept < 1 / 3:
         return fine
     return {"better": better, "why": _clean(data.get("why"), 200)}

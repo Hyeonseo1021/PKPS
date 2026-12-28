@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from functools import partial
 from html import unescape
 
 import requests
@@ -62,11 +63,12 @@ def provider_for(temperature: float) -> str:
     return settings.LLM_PROVIDER
 
 
-def _call_lm_studio(messages: list, temperature: float = CREATIVE, schema: dict | None = None) -> str:
-    """One chat completion from the configured provider (the name stays from when LM Studio was the only one)."""
+def _call_lm_studio(messages: list, temperature: float = CREATIVE, schema: dict | None = None, effort: str | None = None) -> str:
+    """One chat completion from the configured provider (the name stays from when LM Studio was the only one).
+    effort ("none", "low", ...) limits how long a local model thinks before it answers."""
     if provider_for(temperature) == "claude":
         return _call_claude(messages, temperature)
-    return _call_local(messages, temperature, schema)
+    return _call_local(messages, temperature, schema, effort)
 
 
 CLAUDE_URL = "https://api.anthropic.com/v1/messages"
@@ -141,9 +143,9 @@ def _log_refusal(response) -> None:
     print(f"[ai] LM Studio answered {response.status_code}: {text}", flush=True)
 
 
-def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | None = None) -> str:
+def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | None = None, effort: str | None = None) -> str:
     """One chat completion from LM Studio. With a JSON schema, LM Studio constrains the reply to it
-    (structured output); a server or model that refuses response_format is asked again without it."""
+    (structured output); a server or model that refuses response_format (or reasoning_effort) is asked again without it."""
     payload = {
         "model": settings.LM_MODEL_NAME,
         "messages": messages,
@@ -152,8 +154,12 @@ def _call_local(messages: list, temperature: float = CREATIVE, schema: dict | No
     }
     if schema:
         payload["response_format"] = _schema_format(schema)
+    if effort:
+        payload["reasoning_effort"] = effort
     try:
         response = requests.post(settings.LM_STUDIO_URL, json=payload, timeout=settings.LM_TIMEOUT)
+        if effort and response.status_code == 400:
+            return _call_local(messages, temperature, schema)
         if schema and response.status_code == 400:
             return _call_local(messages, temperature)
         # A busy server (another program using the same model filled its memory: "Context size has
@@ -460,9 +466,10 @@ def _extract_json_reply(call, messages: list, error: str, temperature: float, sc
         raise AIFormatError(error) from exc
 
 
-def _json_reply(messages: list, error: str, temperature: float = STRUCTURED, schema: dict | None = None):
+def _json_reply(messages: list, error: str, temperature: float = STRUCTURED, schema: dict | None = None, effort: str | None = None):
     """The model's reply as parsed JSON; a reply that is not JSON is a format error (retried once)."""
-    return _extract_json_reply(_call_lm_studio, messages, error, temperature, schema)
+    call = partial(_call_lm_studio, effort=effort) if effort else _call_lm_studio
+    return _extract_json_reply(call, messages, error, temperature, schema)
 
 
 def _plain_text(html: str) -> str:
