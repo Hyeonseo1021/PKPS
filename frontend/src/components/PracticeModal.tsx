@@ -728,10 +728,12 @@ const QuizCard = ({ question, title, speech, onAnswer }: { question: QuizQuestio
       {isChoice ? (
         <div className="mt-10 flex flex-col gap-2">
           {question.choices.map(choice => {
-            const state = picked === null ? '' : choice === question.answer ? 'border-success/60 bg-success/10 text-white' : choice === picked ? 'border-danger/60 bg-danger/10 text-white' : 'opacity-50';
+            const state = picked === null ? 'border-white/10' : choice === question.answer ? 'border-success bg-success/10' : choice === picked ? 'border-danger bg-danger/10' : 'border-white/10 opacity-50';
             return (
-              <button key={choice} disabled={picked !== null} onClick={() => setPicked(choice)} className={`rounded-xl border border-white/10 px-5 py-4 text-left text-lg text-white/90 transition-colors enabled:hover:bg-white/[0.06] ${state}`}>
+              <button key={choice} disabled={picked !== null} onClick={() => setPicked(choice)} className={`flex items-baseline justify-between gap-4 rounded-xl border px-5 py-4 text-left text-lg text-white/90 transition-colors enabled:hover:bg-white/[0.06] ${state}`}>
                 {choice}
+                {picked !== null && choice === question.answer && <span className="shrink-0 text-sm text-success">정답</span>}
+                {choice === picked && choice !== question.answer && <span className="shrink-0 text-sm text-danger">내가 고른 답</span>}
               </button>
             );
           })}

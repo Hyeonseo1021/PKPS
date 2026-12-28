@@ -159,7 +159,7 @@ export const BadgeLayer = () => {
       // The first time, medals already deserved are given quietly, with one line about them.
       if (first) { if (fresh.length) show('항해 훈장', `이미 훈장 ${fresh.length}개를 받았어요. 훈장 진열장에서 볼 수 있어요.`); }
       else if (fresh.length === 1) show('새 훈장', `${fresh[0].name} · ${fresh[0].desc}`);
-      else show('새 훈장', fresh.map((b: Badge) => b.name).join(', '));
+      else show('새 훈장', fresh.length === 2 ? fresh.map((b: Badge) => b.name).join(', ') : `${fresh[0].name} 외 ${fresh.length - 1}개를 받았어요.`);
     }, 0);
   }, [ctx, profileId, saved, addBadges, show]);
 
@@ -168,7 +168,7 @@ export const BadgeLayer = () => {
       {toast && (
         <button
           onClick={() => { setToast(null); setOpen(true); }}
-          className="fixed bottom-28 right-8 z-[750] flex items-center gap-3 rounded-2xl border border-warning/30 bg-panel px-5 py-4 text-left shadow-2xl backdrop-blur"
+          className="fixed bottom-28 right-8 z-[750] flex max-w-md items-center gap-3 rounded-2xl border border-warning/30 bg-panel px-5 py-4 text-left shadow-2xl backdrop-blur"
         >
           <Medal group="항해" earned size={40} />
           <span><span className="block text-sm text-warning">{toast.title}</span><span className="block text-white">{toast.text}</span></span>
