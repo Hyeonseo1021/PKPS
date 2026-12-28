@@ -184,19 +184,19 @@ export const FocusVoyage = () => {
 
   if (!open) return null;
 
-  const chip = (on: boolean) => `rounded-xl border px-4 py-2 text-sm transition ${on ? 'border-hologram-cyan/70 bg-hologram-cyan/15 text-white' : 'border-white/12 text-white/75 hover:border-white/30 hover:text-white'}`;
+  const chip = (on: boolean) => `rounded-xl border px-4 py-2 text-sm transition ${on ? 'border-hologram-cyan/70 bg-hologram-cyan/15 text-white' : 'border-white/10 text-white/70 hover:border-white/30 hover:text-white'}`;
 
   return createPortal(
-    <div className="fixed inset-0 z-[860] bg-[#03050c] text-white">
+    <div className="fixed inset-0 z-[860] bg-base text-white">
       {phase !== 'setup' && <Warp paused={phase === 'done' || paused} />}
 
       {phase === 'setup' && (
         <div className="flex h-full items-center justify-center p-6">
-          <div className="w-[min(40rem,94vw)] rounded-3xl border border-white/10 bg-white/[0.03] p-8">
+          <div className="w-[min(40rem,94vw)] rounded-3xl border border-white/10 bg-white/[0.04] p-8">
             <p className="text-sm tracking-wide text-hologram-cyan/80">집중 항해</p>
             <h2 className="mt-1 text-3xl">어디로, 얼마나 날아갈까요?</h2>
 
-            <h3 className="mt-6 text-sm text-white/55">목적지</h3>
+            <h3 className="mt-6 text-sm text-white/50">목적지</h3>
             <div className="mt-2 flex flex-wrap gap-2">
               <button className={chip(planetId === null)} onClick={() => { setPlanetId(null); setMoonId(null); }}>정하지 않음</button>
               {planets.map(p => (
@@ -210,22 +210,22 @@ export const FocusVoyage = () => {
               </div>
             )}
 
-            <h3 className="mt-6 text-sm text-white/55">항해 시간</h3>
+            <h3 className="mt-6 text-sm text-white/50">항해 시간</h3>
             <div className="mt-2 flex gap-2">
               {DURATIONS.map(d => <button key={d} className={chip(minutes === d)} onClick={() => setMinutes(d)}>{d}분</button>)}
             </div>
 
-            <h3 className="mt-6 text-sm text-white/55">이번 항해에서 할 일 (선택)</h3>
+            <h3 className="mt-6 text-sm text-white/50">이번 항해에서 할 일 (선택)</h3>
             <input
               value={goal} maxLength={80} onChange={e => setGoal(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') launch(); }}
               placeholder="예: 역전파 강의 2강 보고 정리하기"
-              className="mt-2 w-full rounded-xl border border-white/12 bg-black/30 px-4 py-3 text-white placeholder:text-white/30 focus:border-hologram-cyan/60 focus:outline-none"
+              className="mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white placeholder:text-white/40 focus:border-hologram-cyan/60 focus:outline-none"
             />
 
             <div className="mt-8 flex justify-end gap-3">
               <button onClick={close} className="rounded-xl px-5 py-2.5 text-white/70 hover:text-white">닫기</button>
-              <button onClick={launch} className="rounded-xl bg-hologram-cyan/20 px-6 py-2.5 text-white hover:bg-hologram-cyan/30">출발</button>
+              <button onClick={launch} className="rounded-xl bg-hologram-cyan px-6 py-2.5 text-black hover:bg-white">출발</button>
             </div>
           </div>
         </div>
@@ -237,30 +237,30 @@ export const FocusVoyage = () => {
           {plan.goal && <p className="mt-2 max-w-xl text-center text-xl text-white/90">{plan.goal}</p>}
           <div className="mt-6 font-light tabular-nums text-[7rem] leading-none tracking-tight">{clockText(totalMs - flownMs)}</div>
           {paused && <p className="mt-3 text-hologram-cyan">멈춤 · Space로 다시 출발</p>}
-          <div className="mt-8 h-1.5 w-[min(36rem,80vw)] overflow-hidden rounded-full bg-white/10">
+          <div className="mt-8 h-1.5 w-[min(36rem,80vw)] overflow-hidden rounded-full bg-white/[0.08]">
             <div className="h-full rounded-full bg-hologram-cyan/80 transition-[width] duration-300" style={{ width: `${Math.min(100, (flownMs / totalMs) * 100)}%` }} />
           </div>
-          <p className="mt-3 text-white/55">{distanceText(flownMs)} 비행 · 전체 {plan.minutes}분</p>
+          <p className="mt-3 text-white/50">{distanceText(flownMs)} 비행 · 전체 {plan.minutes}분</p>
 
           <div className="absolute bottom-24 left-1/2 w-[min(36rem,88vw)] -translate-x-1/2 space-y-1.5 text-base text-white/70">
             {voyageLog(flownMs, totalMs, plan.destination).slice(-3).map(line => <p key={line}>{line}</p>)}
           </div>
 
           <div className="absolute bottom-8 flex gap-3">
-            <button onClick={togglePause} className="rounded-xl border border-white/15 bg-black/30 px-5 py-2.5 text-white/85 hover:bg-white/[0.06]">{paused ? '다시 출발 (Space)' : '잠깐 멈춤 (Space)'}</button>
+            <button onClick={togglePause} className="rounded-xl border border-white/15 bg-black/30 px-5 py-2.5 text-white/90 hover:bg-white/[0.06]">{paused ? '다시 출발 (Space)' : '잠깐 멈춤 (Space)'}</button>
             <button onClick={() => setAsking(true)} className="rounded-xl border border-white/15 bg-black/30 px-5 py-2.5 text-white/70 hover:text-white">귀환</button>
           </div>
 
           {asking && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-              <div className="w-[min(26rem,90vw)] rounded-2xl border border-white/10 bg-[#0a0f1c] p-6">
+              <div className="w-[min(26rem,90vw)] rounded-2xl border border-white/10 bg-panel p-6">
                 <p className="text-lg">항해를 여기서 끝낼까요?</p>
-                <p className="mt-2 text-sm text-white/60">
+                <p className="mt-2 text-sm text-white/50">
                   {creditSeconds(flownMs) ? `지금까지 ${Math.round(flownMs / 60000)}분은 학습 기록에 남아요.` : `${MIN_CREDIT_SECONDS / 60}분이 안 돼서 기록에는 남지 않아요.`}
                 </p>
                 <div className="mt-5 flex justify-end gap-3">
-                  <button onClick={() => setAsking(false)} className="rounded-xl px-4 py-2 text-white/80 hover:text-white">계속 항해</button>
-                  <button onClick={() => void finish(false, Date.now())} className="rounded-xl bg-white/10 px-4 py-2 hover:bg-white/15">끝내기</button>
+                  <button onClick={() => setAsking(false)} className="rounded-xl px-4 py-2 text-white/70 hover:text-white">계속 항해</button>
+                  <button onClick={() => void finish(false, Date.now())} className="rounded-xl bg-white/[0.08] px-4 py-2 hover:bg-white/15">끝내기</button>
                 </div>
               </div>
             </div>
@@ -270,19 +270,19 @@ export const FocusVoyage = () => {
 
       {phase === 'done' && plan && result && (
         <div className="relative flex h-full items-center justify-center p-6">
-          <div className="w-[min(32rem,92vw)] rounded-3xl border border-white/10 bg-[#070b16]/90 p-8 backdrop-blur">
+          <div className="w-[min(32rem,92vw)] rounded-3xl border border-white/10 bg-panel p-8 backdrop-blur">
             <p className="text-sm tracking-wide text-hologram-cyan/80">항해 일지</p>
             <h2 className="mt-1 text-3xl">{result.finished ? `${plan.destination} 도착` : '중간 귀환'}</h2>
-            <p className="mt-3 text-lg text-white/85">{Math.round(result.flownMs / 60000)}분 집중 · {distanceText(result.flownMs)} 비행</p>
-            {plan.goal && <p className="mt-2 text-white/65">할 일: {plan.goal}</p>}
-            <p className="mt-4 text-sm text-white/55">
+            <p className="mt-3 text-lg text-white/90">{Math.round(result.flownMs / 60000)}분 집중 · {distanceText(result.flownMs)} 비행</p>
+            {plan.goal && <p className="mt-2 text-white/70">할 일: {plan.goal}</p>}
+            <p className="mt-4 text-sm text-white/50">
               {result.error ?? (creditSeconds(result.flownMs) === 0 ? '1분이 안 돼서 학습 기록에는 남기지 않았어요.' : result.saved ? '학습 기록에 공부 시간을 더했어요.' : '학습 기록에 저장하는 중…')}
             </p>
             <div className="mt-7 flex flex-wrap justify-end gap-3">
               <button onClick={close} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">닫기</button>
-              <button onClick={() => { setPhase('setup'); setResult(null); setClock(null); }} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]">한 번 더</button>
+              <button onClick={() => { setPhase('setup'); setResult(null); setClock(null); }} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/90 hover:bg-white/[0.06]">한 번 더</button>
               {plan.planetId && (
-                <button onClick={goThere} className="rounded-xl bg-hologram-cyan/20 px-5 py-2.5 hover:bg-hologram-cyan/30">
+                <button onClick={goThere} className="rounded-xl bg-hologram-cyan px-5 py-2.5 text-black hover:bg-white">
                   {plan.moonId ? '위성에 기록 남기러 가기' : '행성으로 가기'}
                 </button>
               )}

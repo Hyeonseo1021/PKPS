@@ -107,13 +107,13 @@ export function GridLab({ scope }: { scope: LabScope }) {
           onDown={p => { const gap = nearest(p); if (gap) { dispatch({ type: 'touch', gap, tool }); setLast(gap); } }}
           onMove={p => { const gap = nearest(p); setOver(gap); if (last && gap && gap !== last && (tool === 'remove' || (tool === 'wire' && !state.parts[gap]))) { dispatch({ type: 'touch', gap, tool }); setLast(gap); } }}
           onUp={() => setLast(null)} />
-        {Object.keys(state.parts).length === 7 && state.log.length === 0 && !state.reached.length && <p className="pointer-events-none absolute inset-x-0 top-6 mx-auto w-fit rounded-xl bg-black/65 px-5 py-3">위쪽의 끊긴 곳을 눌러 전선을 이어 보세요.</p>}
+        {Object.keys(state.parts).length === 7 && state.log.length === 0 && !state.reached.length && <p className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto w-fit rounded-xl bg-black/70 px-4 py-2">위쪽의 끊긴 곳을 눌러 전선을 이어 보세요.</p>}
       </>}
       side={<>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="놓을 것">
           {tools.map(([id, name]) => <button key={id} aria-pressed={tool === id} onClick={() => setTool(id)} className={`${toggle(tool === id)} !px-1 !text-center`}>{name}</button>)}
         </div>
-        <p className="mt-4 min-h-12 text-sm leading-6 text-white/60">{under && under.kind !== 'wire' ? `${KINDS[under.kind]}: ${Math.abs(under.amps).toFixed(2)} A${under.kind === 'bulb' ? `, ${watts(under).toFixed(1)} W` : under.kind === 'battery' ? `, ${Math.round(under.charge * 100)}% 남음` : ''}` : tool === 'switch' ? '놓은 스위치를 다시 누르면 열리고 닫혀요.' : tool === 'battery' ? '놓은 전지를 다시 누르면 방향이 바뀌어요.' : '부품 위에 올리면 흐르는 전류가 보여요.'}</p>
+        <p className="mt-4 min-h-12 text-sm leading-6 text-white/50">{under && under.kind !== 'wire' ? `${KINDS[under.kind]}: ${Math.abs(under.amps).toFixed(2)} A${under.kind === 'bulb' ? `, ${watts(under).toFixed(1)} W` : under.kind === 'battery' ? `, ${Math.round(under.charge * 100)}% 남음` : ''}` : tool === 'switch' ? '놓은 스위치를 다시 누르면 열리고 닫혀요.' : tool === 'battery' ? '놓은 전지를 다시 누르면 방향이 바뀌어요.' : '부품 위에 올리면 흐르는 전류가 보여요.'}</p>
       </>} />
   );
 }

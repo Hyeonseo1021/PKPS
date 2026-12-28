@@ -58,12 +58,12 @@ export function EpidemicLab({ scope }: { scope: LabScope }) {
       scene={<>
         <Scene w={W} h={H} cursor="cursor-crosshair" label={`마을 사람 ${PEOPLE}명. 아픈 사람 ${sick}명`} draw={g => drawTown(g, world)} onDown={p => dispatch({ type: 'infect', at: { x: p.x / UNIT, y: p.y / UNIT } })} />
         {state.caught === 0 && <Invite>마을을 누르면 그곳의 세 사람이 병에 걸려요.</Invite>}
-        <p className="mt-2 flex gap-5 text-sm text-white/65">{KEY.map(([color, name]) => <span key={name}><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />{name}</span>)}</p>
+        <p className="mt-2 flex gap-5 text-sm text-white/70">{KEY.map(([color, name]) => <span key={name}><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />{name}</span>)}</p>
       </>}
       side={<>
         <Knob label="만남" value={rules.contact} text={rules.contact === 100 ? '평소대로' : `평소의 ${rules.contact}%`} range={{ min: 10, max: 100, step: 5 }} onChange={contact => change({ contact })} />
         <div className="mt-5"><Pick label="마스크" value={rules.masks} options={[[0, '안 씀'], [0.5, '절반'], [1, '모두']]} onPick={masks => change({ masks })} /></div>
-        <button onClick={() => dispatch({ type: 'vaccinate' })} className={`mt-4 w-full ${toggle(false)} !text-center`}>백신 놓기 <span className="text-white/60">지금까지 {Math.round((100 * shots) / PEOPLE)}%</span></button>
+        <button onClick={() => dispatch({ type: 'vaccinate' })} className={`mt-4 w-full ${toggle(false)} !text-center`}>백신 놓기 <span className="text-white/50">지금까지 {Math.round((100 * shots) / PEOPLE)}%</span></button>
         <div className="mt-6 space-y-2">
           <Strip name="아픈 사람" value={`${sick}명`} points={state.history.map(p => p.ill)} color="#f05448" room={160} />
           <Strip name={`중환자 / 병상`} value={`${bad} / ${BEDS}`} points={state.history.map(p => p.severe)} color={bad > BEDS ? '#ffb454' : '#cfd6e0'} room={160} />

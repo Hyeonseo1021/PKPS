@@ -77,12 +77,12 @@ export function FormulaLab({ formula, mission, finished, onAnswer }: { formula: 
 
   return (
     <div>
-      <div className="rounded-2xl border border-white/10 bg-[#05070f] p-5">
-        <p className="text-center text-lg text-white/85">{formula.expression}</p>
+      <div className="rounded-2xl border border-white/10 bg-base p-5">
+        <p className="text-center text-lg text-white/90">{formula.expression}</p>
         <Curve formula={formula} knob={knob} values={values} before={before} target={mission.kind === 'adjust' ? mission.target : undefined} shown={shown} />
         <dl className="mt-2 flex gap-3 text-center">
           {formula.inputs.map(i => (
-            <div key={i.key} className="flex-1 rounded-xl bg-white/[0.04] py-2"><dt className="text-xs text-white/60">{i.name}</dt><dd className="text-lg tabular-nums">{withUnit(values[i.key], i.unit)}</dd></div>
+            <div key={i.key} className="flex-1 rounded-xl bg-white/[0.04] py-2"><dt className="text-xs text-white/50">{i.name}</dt><dd className="text-lg tabular-nums">{withUnit(values[i.key], i.unit)}</dd></div>
           ))}
         </dl>
       </div>
@@ -97,7 +97,7 @@ export function FormulaLab({ formula, mission, finished, onAnswer }: { formula: 
           {!finished && <button onClick={check} className="rounded-xl bg-hologram-cyan px-6 py-2.5 text-black hover:bg-white">확인하기</button>}
         </div>
       )}
-      {finished && <p className="mt-3 text-sm text-white/60">값을 바꿔 보며 더 살펴봐도 돼요. 점수에는 영향이 없어요.</p>}
+      {finished && <p className="mt-3 text-sm text-white/50">값을 바꿔 보며 더 살펴봐도 돼요. 점수에는 영향이 없어요.</p>}
     </div>
   );
 }

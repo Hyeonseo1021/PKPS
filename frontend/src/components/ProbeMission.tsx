@@ -74,7 +74,7 @@ export const ProbeMission = () => {
   const returning = probe.returningAt !== null;
   return (
     <div role="status" aria-live="polite" className="fixed bottom-6 right-6 z-[900] w-[min(92vw,32rem)] rounded-2xl border border-white/10 bg-panel/95 p-6 text-white shadow-2xl backdrop-blur-xl pointer-events-auto">
-      <p className="flex items-center gap-2 text-base text-white/75">
+      <p className="flex items-center gap-2 text-base text-white/70">
         <span className={`h-2.5 w-2.5 rounded-full ${outcome && 'error' in outcome ? 'bg-danger' : 'animate-pulse bg-hologram-cyan'}`} />
         탐사선 {probe.request.kind === 'moons' ? '미개척 위성 탐사' : probe.request.kind === 'weak' ? '약점 탐사' : '보급품 탐사'}
       </p>
@@ -89,7 +89,7 @@ export const ProbeMission = () => {
             <button onClick={close} className="rounded-lg px-4 py-2 text-base text-white/70 hover:text-white">닫기</button>
             <button
               onClick={() => { const request = probe.request; close(); useAppStore.getState().launchProbe(request); }}
-              className="rounded-lg border border-white/20 px-4 py-2 text-base text-white hover:bg-white/[0.06]"
+              className="rounded-lg border border-white/15 px-4 py-2 text-base text-white hover:bg-white/[0.06]"
             >
               다시 보내기
             </button>
@@ -119,17 +119,17 @@ const ReportFrame = ({ kind, target, headline, stats, actions, onClose, children
 
   return createPortal(
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 p-4 text-white backdrop-blur-md pointer-events-auto">
-      <div role="dialog" aria-modal="true" aria-label="탐사 보고서" className="flex max-h-[90vh] w-[min(56rem,94vw)] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#070b16]/95 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="탐사 보고서" className="flex max-h-[90vh] w-[min(56rem,94vw)] flex-col overflow-hidden rounded-3xl border border-white/10 bg-panel shadow-2xl">
         <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-8">
           <p className="text-sm tracking-wide text-hologram-cyan/80">탐사 보고서 · {MISSION[kind]}</p>
           <h2 className="mt-1 text-3xl text-white">{headline}</h2>
-          <p className="mt-2 text-white/60">{target} · {stamp}</p>
+          <p className="mt-2 text-white/50">{target} · {stamp}</p>
           {stats.length > 0 && (
-            <div className="mt-6 grid grid-cols-2 gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:grid-cols-4">
               {stats.map(s => (
                 <div key={s.label}>
-                  <div className={`text-2xl ${s.tone === 'alert' ? 'text-rose-200' : s.tone === 'ok' ? 'text-hologram-cyan' : 'text-white'}`}>{s.value}</div>
-                  <div className="mt-0.5 text-sm text-white/55">{s.label}</div>
+                  <div className={`text-2xl ${s.tone === 'alert' ? 'text-danger' : s.tone === 'ok' ? 'text-hologram-cyan' : 'text-white'}`}>{s.value}</div>
+                  <div className="mt-0.5 text-sm text-white/50">{s.label}</div>
                 </div>
               ))}
             </div>
@@ -154,7 +154,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
   </section>
 );
 
-const card = 'rounded-2xl border border-white/10 bg-white/[0.03]';
+const card = 'rounded-2xl border border-white/10 bg-white/[0.04]';
 const primary = 'rounded-xl bg-hologram-cyan px-5 py-2.5 font-medium text-black hover:bg-white disabled:opacity-30';
 
 const Report = ({ report, planetId, moonId, onClose }: { report: ProbeReport; planetId: string; moonId?: string; onClose: () => void }) =>
@@ -201,8 +201,8 @@ const MoonReport = ({ planet, candidates, planetId, onClose }: { planet: string;
             <li key={c.name} className={`flex items-start gap-4 p-4 ${card}`}>
               <span className="mt-1.5 h-3 w-3 shrink-0 rounded-full" style={{ background: getDifficultyColor(c.difficulty) }} />
               <div className="min-w-0 flex-1">
-                <p className="text-white">{c.name} <span className="ml-1 text-sm text-white/55">난이도 {c.difficulty} · {difficultyLabel(c.difficulty)}</span></p>
-                {c.why && <p className="mt-1 text-sm leading-6 text-white/72">{c.why}</p>}
+                <p className="text-white">{c.name} <span className="ml-1 text-sm text-white/50">난이도 {c.difficulty} · {difficultyLabel(c.difficulty)}</span></p>
+                {c.why && <p className="mt-1 text-sm leading-6 text-white/70">{c.why}</p>}
               </div>
               {made.has(c.name)
                 ? <span className="shrink-0 pt-1 text-sm text-hologram-cyan">띄웠어요</span>
@@ -259,13 +259,13 @@ const SupplyReport = ({ report, moonId, onClose }: { report: Extract<ProbeReport
         : <button onClick={() => void save()} disabled={picked.size === 0 || saving || !moonId} className={primary}>{saving ? '담는 중…' : `자료함에 담기 (${picked.size})`}</button>)}
     >
       {(report.emptyKinds.length > 0 || report.failedSources.length > 0) && (
-        <p className="mt-2 text-xs text-white/55">
+        <p className="mt-2 text-xs text-white/50">
           {report.emptyKinds.length > 0 && `못 찾음: ${report.emptyKinds.map(kindLabel).join(', ')}  `}
           {report.failedSources.length > 0 && `연락 끊김: ${report.failedSources.join(', ')}`}
         </p>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
-      {report.items.length === 0 && <p className="mt-5 rounded-xl border border-dashed border-white/[0.12] px-4 py-6 text-sm text-white/70">위성 이름을 더 구체적으로 바꾸거나 다른 종류로 다시 보내 보세요.</p>}
+      {report.items.length === 0 && <p className="mt-5 rounded-xl border border-dashed border-white/10 px-4 py-6 text-sm text-white/70">위성 이름을 더 구체적으로 바꾸거나 다른 종류로 다시 보내 보세요.</p>}
       <div className="mt-5">
         {groups.map(group => (
           <Section key={group.kind} title={`${group.label} ${group.items.length}개`}>
@@ -276,7 +276,7 @@ const SupplyReport = ({ report, moonId, onClose }: { report: Extract<ProbeReport
                   <div className="min-w-0">
                     <a href={item.url} target="_blank" rel="noreferrer" className="text-white underline decoration-white/25 underline-offset-4 hover:decoration-white">{item.title}</a>
                     <p className="mt-0.5 text-xs text-white/50">{[item.source, item.meta].filter(Boolean).join(' · ')}</p>
-                    {(item.reason || item.summary) && <p className="mt-1.5 line-clamp-3 text-sm leading-6 text-white/72">{item.reason || item.summary}</p>}
+                    {(item.reason || item.summary) && <p className="mt-1.5 line-clamp-3 text-sm leading-6 text-white/70">{item.reason || item.summary}</p>}
                   </div>
                 </li>
               ))}
@@ -349,7 +349,7 @@ const WeakCard = ({ spot, no }: { spot: WeakFinding; no: number }) => {
   return (
     <li className={card}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 pt-5">
-        <span className="text-sm text-white/45">{no}</span>
+        <span className="text-sm text-white/50">{no}</span>
         <span className="text-lg text-white">{spot.title}</span>
         <span className="text-xs text-white/50">{spot.kind === 'term' ? '용어' : '기록'}</span>
         <span className="flex flex-wrap gap-1.5">
@@ -364,15 +364,15 @@ const WeakCard = ({ spot, no }: { spot: WeakFinding; no: number }) => {
               {note.points.length > 0 && (
                 <div>
                   <Label>핵심 정리</Label>
-                  <ul className="mt-1 flex flex-col gap-1 text-white/85">
-                    {note.points.map(p => <li key={p} className="flex gap-2"><span className="text-white/40">·</span><span>{p}</span></li>)}
+                  <ul className="mt-1 flex flex-col gap-1 text-white/90">
+                    {note.points.map(p => <li key={p} className="flex gap-2"><span className="text-white/50">·</span><span>{p}</span></li>)}
                   </ul>
                 </div>
               )}
               {note.hook && <div><Label>기억 고리</Label><p className="mt-1 text-hologram-cyan/95">{note.hook}</p></div>}
             </>
           ) : (
-            <p className="text-white/60">이번엔 보강 메모를 받지 못했어요. 아래 연습으로 다시 점검해 보세요.</p>
+            <p className="text-white/50">이번엔 보강 메모를 받지 못했어요. 아래 연습으로 다시 점검해 보세요.</p>
           )}
         </div>
         {side && (
@@ -388,8 +388,8 @@ const WeakCard = ({ spot, no }: { spot: WeakFinding; no: number }) => {
                 <Label>확인 문제</Label>
                 <p className="mt-1 text-white">{note.question}</p>
                 {shown
-                  ? <p className="mt-2 border-t border-white/[0.08] pt-2 text-white/85"><span className="mr-2 text-xs text-white/50">정답</span>{note.answer}</p>
-                  : <button onClick={() => setShown(true)} className="mt-2 text-sm text-white/65 underline underline-offset-4 hover:text-white">머릿속으로 답한 뒤 정답 보기</button>}
+                  ? <p className="mt-2 border-t border-white/10 pt-2 text-white/90"><span className="mr-2 text-xs text-white/50">정답</span>{note.answer}</p>
+                  : <button onClick={() => setShown(true)} className="mt-2 text-sm text-white/70 underline underline-offset-4 hover:text-white">머릿속으로 답한 뒤 정답 보기</button>}
               </div>
             )}
             {spot.supplies.length > 0 && (
@@ -398,7 +398,7 @@ const WeakCard = ({ spot, no }: { spot: WeakFinding; no: number }) => {
                 <ul className="mt-1 flex flex-col gap-1">
                   {spot.supplies.map(item => (
                     <li key={item.url}>
-                      <span className="mr-2 text-xs text-white/45">{kindLabel(item.kind)}</span>
+                      <span className="mr-2 text-xs text-white/50">{kindLabel(item.kind)}</span>
                       <a href={item.url} target="_blank" rel="noreferrer" className="text-white/90 underline decoration-white/25 underline-offset-4 hover:decoration-white">{item.title}</a>
                     </li>
                   ))}
@@ -406,7 +406,7 @@ const WeakCard = ({ spot, no }: { spot: WeakFinding; no: number }) => {
                 {spot.moonId && (
                   saved
                     ? <p className="mt-1.5 text-xs text-hologram-cyan">위성 자료함에 담았어요</p>
-                    : <button onClick={() => void save()} className="mt-1.5 text-xs text-white/65 underline underline-offset-4 hover:text-white">위성 자료함에 담기</button>
+                    : <button onClick={() => void save()} className="mt-1.5 text-xs text-white/70 underline underline-offset-4 hover:text-white">위성 자료함에 담기</button>
                 )}
                 {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
               </div>

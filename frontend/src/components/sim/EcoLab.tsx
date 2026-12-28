@@ -67,7 +67,7 @@ export function EcoLab({ scope }: { scope: LabScope }) {
       details={<>
         <h2 className="mb-3 text-white/70">토끼 무리의 털색</h2>
         <div className="relative h-3 rounded-full" style={{ background: 'linear-gradient(90deg, rgb(150 104 66), rgb(250 250 252))' }}>{rabbits > 0 && <span className="absolute -bottom-1 -top-1 w-1 rounded bg-hologram-cyan outline-2 outline-black" style={{ left: `${meanCoat(state) * 100}%` }} />}</div>
-        <p className="mt-2 text-sm text-white/60">{rabbits > 0 ? '선은 지금 무리의 평균이에요. 새끼는 부모와 조금씩 달라요.' : '토끼가 없어요.'}</p>
+        <p className="mt-2 text-sm text-white/50">{rabbits > 0 ? '선은 지금 무리의 평균이에요. 새끼는 부모와 조금씩 달라요.' : '토끼가 없어요.'}</p>
       </>} />
   );
 }

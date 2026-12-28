@@ -340,7 +340,7 @@ export const AsteroidDefense = () => {
             onChange={e => setTyped(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); fire(); } }}
             placeholder={mode === 'listen' ? '들은 단어를 쓰고 Enter' : '뜻에 맞는 용어를 쓰고 Enter'}
-            className={`w-full rounded-2xl border bg-black/70 px-5 py-4 text-center text-xl text-white outline-none backdrop-blur placeholder:text-white/45 ${missFlash ? 'defense-miss' : ''} border-white/25 focus:border-hologram-cyan`}
+            className={`w-full rounded-2xl border bg-black/70 px-5 py-4 text-center text-xl text-white outline-none backdrop-blur placeholder:text-white/40 ${missFlash ? 'defense-miss' : ''} border-white/30 focus:border-hologram-cyan`}
             autoComplete="off"
             spellCheck={false}
           />
@@ -350,17 +350,17 @@ export const AsteroidDefense = () => {
 
       {phase === 'ready' && (
         <Panel>
-          <p className="text-sm text-white/60">{planet.name} 방어 기지</p>
+          <p className="text-sm text-white/50">{planet.name} 방어 기지</p>
           <h2 className="mt-1 text-3xl text-white">소행성 방어전</h2>
-          <p className="mt-4 leading-7 text-white/80">
+          <p className="mt-4 leading-7 text-white/70">
             용어의 뜻을 단 소행성이 행성으로 떨어져요. 맞는 용어를 쓰고 Enter를 누르면 레이저로 깨져요.
             행성에 부딪히면 실드가 하나 줄고, 그 용어는 약점에 들어가요. 실드는 {SHIELD}개예요.
           </p>
-          <p className="mt-2 text-sm text-white/60">{best > 0 ? `최고 기록 ${best.toLocaleString()}점` : ''}</p>
+          <p className="mt-2 text-sm text-white/50">{best > 0 ? `최고 기록 ${best.toLocaleString()}점` : ''}</p>
           {foreign && (
             <div className="mt-5 flex gap-2">
               {(['read', 'listen'] as const).map(m => (
-                <button key={m} onClick={() => setMode(m)} className={`flex-1 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${mode === m ? 'border-hologram-cyan/60 bg-white/[0.06] text-white' : 'border-white/[0.12] text-white/70 hover:text-white'}`}>
+                <button key={m} onClick={() => setMode(m)} className={`flex-1 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${mode === m ? 'border-hologram-cyan/60 bg-white/[0.08] text-white' : 'border-white/10 text-white/70 hover:text-white'}`}>
                   {m === 'read' ? '뜻 보고 쏘기' : '듣고 쏘기 (소리로 나오는 단어 받아쓰기)'}
                 </button>
               ))}
@@ -386,19 +386,19 @@ export const AsteroidDefense = () => {
 
       {phase === 'over' && summary && (
         <Panel>
-          <p className="text-sm text-white/60">{planet.name} 방어 기지</p>
+          <p className="text-sm text-white/50">{planet.name} 방어 기지</p>
           <h2 className="mt-1 text-3xl text-white">{summary.won ? '방어 성공!' : '실드가 무너졌어요'}</h2>
-          <p className="mt-4 text-5xl text-white tabular-nums">{summary.score.toLocaleString()}<span className="ml-2 text-lg text-white/60">점</span></p>
+          <p className="mt-4 text-5xl text-white tabular-nums">{summary.score.toLocaleString()}<span className="ml-2 text-lg text-white/50">점</span></p>
           {summary.newBest && <p className="mt-1 text-hologram-cyan">최고 기록!</p>}
-          <p className="mt-3 text-white/75">명중 {summary.hits} · 쏜 횟수 {summary.shots} · 최고 연속 {summary.bestCombo}</p>
+          <p className="mt-3 text-white/70">명중 {summary.hits} · 쏜 횟수 {summary.shots} · 최고 연속 {summary.bestCombo}</p>
           {summary.missed.length > 0 && (
             <div className="mt-5">
-              <p className="text-sm text-white/65">부딪힌 용어 (약점에 들어갔어요)</p>
+              <p className="text-sm text-white/70">부딪힌 용어 (약점에 들어갔어요)</p>
               <ul className="custom-scrollbar mt-2 flex max-h-56 flex-col gap-1.5 overflow-y-auto">
                 {summary.missed.map(m => (
-                  <li key={m.answer} className="rounded-lg border border-white/[0.08] px-3 py-2">
+                  <li key={m.answer} className="rounded-lg border border-white/10 px-3 py-2">
                     <span className="text-white">{m.answer}</span>
-                    <span className="ml-2 text-sm text-white/65">{m.prompt}</span>
+                    <span className="ml-2 text-sm text-white/70">{m.prompt}</span>
                   </li>
                 ))}
               </ul>

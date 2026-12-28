@@ -31,10 +31,10 @@ export const KoreanMeaning = ({ text, className = '' }: { text: string; classNam
   return (
     <div className={className}>
       <button type="button" onClick={() => void toggle()} disabled={state === 'loading'}
-        className="rounded-full border border-white/15 px-4 py-1.5 text-sm text-white/78 transition-colors hover:border-hologram-cyan/50 hover:text-hologram-cyan disabled:opacity-50">
+        className="rounded-full border border-white/15 px-4 py-1.5 text-sm text-white/70 transition-colors hover:border-hologram-cyan/50 hover:text-hologram-cyan disabled:opacity-50">
         {state === 'loading' ? '뜻 찾는 중…' : state === 'open' ? '한국어 뜻 접기' : '한국어 뜻'}
       </button>
-      {state === 'open' && <p className="mt-3 whitespace-pre-line text-lg leading-relaxed text-white/85">{korean}</p>}
+      {state === 'open' && <p className="mt-3 whitespace-pre-line text-lg leading-relaxed text-white/90">{korean}</p>}
       {state === 'error' && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );

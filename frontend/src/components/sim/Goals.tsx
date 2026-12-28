@@ -26,7 +26,7 @@ export function GoalList({ goals, reached }: { goals: Goal[]; reached: string[] 
       <ul className="mb-4 space-y-2 text-sm leading-6">
         {goals.map(goal => {
           const done = reached.includes(goal.id);
-          return <li key={goal.id} className={done ? '' : 'text-white/60'}><span className={done ? 'text-success' : 'text-white/40'}>{done ? '✓' : '○'}</span> {goal.title}{!done && <span className="block pl-5 text-white/45">{goal.hint}</span>}</li>;
+          return <li key={goal.id} className={done ? '' : 'text-white/50'}><span className={done ? 'text-success' : 'text-white/50'}>{done ? '✓' : '○'}</span> {goal.title}{!done && <span className="block pl-5 text-white/50">{goal.hint}</span>}</li>;
         })}
       </ul>
     </>
@@ -36,8 +36,8 @@ export function GoalList({ goals, reached }: { goals: Goal[]; reached: string[] 
 export function EventList({ log }: { log: { at: number; id: string; text: string }[] }) {
   return (
     <>
-      <h2 className="mb-2 mt-7 text-white/70">있었던 일</h2>
-      <ol className="custom-scrollbar max-h-44 space-y-1.5 overflow-y-auto text-sm leading-6 text-white/70">
+      <h2 className="mb-2 text-white/70">있었던 일</h2>
+      <ol className="space-y-1.5 text-sm leading-6 text-white/70">
         {log.length === 0 && <li>아직 없어요.</li>}
         {log.map((line, i) => <li key={log.length - i}>{line.text}</li>)}
       </ol>
@@ -58,7 +58,7 @@ export function KeepNote({ scope, report }: { scope: { moonId?: string; recordId
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const reached = report.reached.length;
-  if (reached === 0) return <p className="text-sm leading-6 text-white/55">하나라도 이루면 알게 된 것을 기록으로 남길 수 있어요.</p>;
+  if (reached === 0) return <p className="text-sm leading-6 text-white/50">하나라도 이루면 알게 된 것을 기록으로 남길 수 있어요.</p>;
 
   const post = (path: string, body: unknown) => fetch(`${API_BASE}/${path}`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify(body) });
   const keep = async () => {
@@ -79,18 +79,18 @@ export function KeepNote({ scope, report }: { scope: { moonId?: string; recordId
   };
 
   const done = saved?.goals === reached;
-  if (!scope.moonId && !planets.some(p => p.moons.length > 0)) return <p className="text-sm leading-6 text-white/55">행성에 위성을 만들면 알게 된 것을 기록으로 남길 수 있어요.</p>;
+  if (!scope.moonId && !planets.some(p => p.moons.length > 0)) return <p className="text-sm leading-6 text-white/50">행성에 위성을 만들면 알게 된 것을 기록으로 남길 수 있어요.</p>;
   return (
     <div>
       {!scope.moonId && !done && (
-        <select aria-label="기록을 남길 위성" value={moonId} onChange={e => setPicked(e.target.value)} className="mb-3 w-full rounded-xl border border-white/15 bg-[#101d24] px-4 py-2 text-sm text-white outline-none focus:border-hologram-cyan">
+        <select aria-label="기록을 남길 위성" value={moonId} onChange={e => setPicked(e.target.value)} className="mb-3 w-full rounded-xl border border-white/15 bg-panel px-4 py-2 text-sm text-white outline-none focus:border-hologram-cyan">
           <option value="" disabled>어느 위성에 남길까요?</option>
           {planets.map(p => p.moons.map(m => <option key={m.id} value={m.id}>{p.name} · {m.name}</option>))}
         </select>
       )}
       {done ? <p className="text-sm text-white/70" role="status">{saved?.text}</p>
         : <button onClick={() => void keep()} disabled={busy || !moonId} className="w-full rounded-xl border border-hologram-cyan/50 px-4 py-2 text-sm hover:bg-hologram-cyan/10 disabled:opacity-50">{busy ? '저장하는 중…' : `알게 된 것 ${reached}가지 기록하기`}</button>}
-      {error && <p className="mt-2 text-sm text-rose-200" role="alert">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
     </div>
   );
 }

@@ -22,7 +22,7 @@ export function Scene({ w, h, label, draw, onDown, onMove, onUp, cursor = 'curso
     return { x: ((e.clientX - box.left) / box.width) * w, y: ((e.clientY - box.top) / box.height) * h };
   };
   return (
-    <canvas ref={canvas} width={w * 2} height={h * 2} role="img" aria-label={label} className={`w-full touch-none rounded-2xl border border-white/12 ${cursor}`}
+    <canvas ref={canvas} width={w * 2} height={h * 2} role="img" aria-label={label} className={`w-full touch-none rounded-2xl border border-white/10 ${cursor}`}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); onDown?.(at(e)); }}
       onPointerMove={e => onMove?.(at(e))} onPointerUp={e => onUp?.(at(e))} onPointerCancel={e => onUp?.(at(e))} />
   );

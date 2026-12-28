@@ -81,26 +81,25 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
 
 
   return (
-    <div className="absolute inset-0 z-[300] bg-base/60 backdrop-blur-md flex items-center justify-center pointer-events-auto transition-all" onMouseDown={() => { if (!submitInFlight.current) onClose(); }}>
+    <div className="absolute inset-0 z-[300] bg-black/75 backdrop-blur-sm flex items-center justify-center pointer-events-auto transition-all" onMouseDown={() => { if (!submitInFlight.current) onClose(); }}>
       <form
         onSubmit={handleSubmit}
         onMouseDown={e => e.stopPropagation()}
-        className="relative z-10 w-[500px] bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl flex flex-col p-8 transition-shadow duration-500 font-sans"
-        style={{ boxShadow: `0 20px 50px -10px ${liveColor}30, inset 0 0 0 1px rgba(255,255,255,0.05)` }}
+        className="relative z-10 custom-scrollbar flex max-h-[94vh] w-[500px] flex-col overflow-y-auto rounded-3xl border border-white/10 bg-panel p-8 font-sans shadow-2xl"
       >
         {/* 닫기 버튼 */}
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); if (!submitInFlight.current) onClose(); }}
           disabled={isSaving}
-          className="absolute top-6 right-6 z-50 w-8 h-8 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-all cursor-pointer pointer-events-auto"
+          className="absolute top-6 right-6 z-50 w-8 h-8 flex items-center justify-center rounded-full text-white/50 hover:text-white hover:bg-white/[0.1] transition-all cursor-pointer pointer-events-auto"
         >
           ✕
         </button>
 
         {/* 헤더 */}
         <div className="border-b border-white/10 pb-5 mb-8">
-          <h2 className="text-2xl font-normal text-white/95">{title}</h2>
+          <h2 className="text-2xl font-normal text-white/90">{title}</h2>
         </div>
 
         {/* 이름 입력 */}
@@ -110,7 +109,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
             onChange={e => setName(e.target.value)}
             disabled={isSaving}
             placeholder={placeholder}
-            className="w-full bg-black/20 border border-white/10 rounded-xl px-5 py-4 text-lg text-white outline-none focus:border-hologram-cyan/50 focus:bg-white/5 transition-all placeholder:text-white/35 shadow-inner"
+            className="w-full bg-black/20 border border-white/10 rounded-xl px-5 py-4 text-lg text-white outline-none focus:border-hologram-cyan/50 focus:bg-white/[0.06] transition-all placeholder:text-white/40 shadow-inner"
             autoFocus
             spellCheck={false}
           />
@@ -119,7 +118,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 학습 언어: 외계인이 이 언어로 묻고 듣고 말한다 */}
         {showLanguage && (
           <div className="mb-8">
-            <p className="mb-3 px-1 text-white/60 text-xs font-medium">언어</p>
+            <p className="mb-3 px-1 text-white/50 text-xs font-medium">언어</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="학습 언어">
               {STUDY_LANGUAGES.map(lang => {
                 const active = lang.code === language;
@@ -131,10 +130,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
                     aria-checked={active}
                     disabled={isSaving}
                     onClick={() => setLanguage(lang.code)}
-                    className="rounded-full border px-4 py-1.5 text-xs transition-all"
-                    style={active
-                      ? { color: liveColor, borderColor: `${liveColor}80`, backgroundColor: `${liveColor}15` }
-                      : { color: 'rgba(255,255,255,0.5)', borderColor: 'rgba(255,255,255,0.1)' }}
+                    className={`rounded-full border px-4 py-1.5 text-xs transition-colors ${active ? 'border-hologram-cyan bg-hologram-cyan/15 text-white' : 'border-white/10 text-white/70 hover:border-white/30'}`}
                   >
                     {lang.label}
                   </button>
@@ -147,7 +143,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 행성 모습: 자동(행성마다 정해짐) 또는 7가지 중 하나 */}
         {showSurface && (
           <div className="mb-8">
-            <p className="mb-3 px-1 text-white/60 text-xs font-medium">행성 모습</p>
+            <p className="mb-3 px-1 text-white/50 text-xs font-medium">행성 모습</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="행성 모습">
               {[{ kind: 'auto' as const, label: '자동', swatch: null as string | null }, ...PLANET_KINDS].map(option => {
                 const active = option.kind === surface;
@@ -159,10 +155,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
                     aria-checked={active}
                     disabled={isSaving}
                     onClick={() => setSurface(option.kind)}
-                    className="flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs transition-all"
-                    style={active
-                      ? { color: liveColor, borderColor: `${liveColor}80`, backgroundColor: `${liveColor}15` }
-                      : { color: 'rgba(255,255,255,0.6)', borderColor: 'rgba(255,255,255,0.1)' }}
+                    className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs transition-colors ${active ? 'border-hologram-cyan bg-hologram-cyan/15 text-white' : 'border-white/10 text-white/70 hover:border-white/30'}`}
                   >
                     {option.swatch && <span className="h-2.5 w-2.5 rounded-full" style={{ background: option.swatch }} />}
                     {option.label}
@@ -176,10 +169,10 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
         {/* 난이도 슬라이더 */}
         <div className="mb-10">
           <div className="flex items-end justify-between mb-4 px-1">
-            <p className="text-white/60 text-xs font-medium">난이도</p>
+            <p className="text-white/50 text-xs font-medium">난이도</p>
             <p
               className="text-xs font-medium transition-colors duration-150"
-              style={{ color: liveColor, textShadow: `0 0 15px ${liveColor}80` }}
+              style={{ color: liveColor }}
             >
               난이도 {nearestLevel} <span className="mx-1 text-white/35">|</span> {nearestLabel} <span className="mx-1 text-white/35">|</span> {Math.round(percent)}%
             </p>
@@ -231,13 +224,7 @@ export const AddSubjectModal = ({ title, placeholder, initialName = '', initialD
           <button
             type="submit"
             disabled={isSaving || !name.trim()}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-bold transition-all hover:brightness-125 relative z-50 pointer-events-auto disabled:cursor-wait disabled:opacity-50"
-            style={{
-              backgroundColor: `${liveColor}15`,
-              color: liveColor,
-              border: `1px solid ${liveColor}40`,
-              boxShadow: `0 0 20px ${liveColor}10`
-            }}
+            className="rounded-xl bg-hologram-cyan px-8 py-3 text-sm text-black transition-colors hover:bg-white disabled:opacity-40"
           >
             {isSaving ? '저장 중...' : initialName ? '업데이트' : '생성'}
           </button>

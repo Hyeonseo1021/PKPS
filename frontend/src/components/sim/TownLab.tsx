@@ -109,26 +109,26 @@ export function TownLab({ scope }: { scope: LabScope }) {
       scene={<>
         <Scene w={W} h={H} label={`거리. ${clockText(state.clock)}${near ? `, ${PEOPLE[near].name} 앞` : ''}`} draw={g => drawStreet(g, state, near)}
           onDown={p => { if (busy) return; const id = [...PERSON_IDS].sort((a, b) => Math.abs(xOf(state, a) - p.x) - Math.abs(xOf(state, b) - p.x))[0]; if (Math.abs(xOf(state, id) - p.x) < 95) { setNear(id); setError(''); } }} />
-        {!near && <Invite>말을 걸 사람을 눌러 보세요.</Invite>}
-        <p className="mt-2 text-sm text-white/65">가진 돈 <span className="text-base text-white">${state.money}</span><span className="ml-5">가방 <span className="text-white">{state.bag.length ? state.bag.map(b => itemOf(b.from, b.id)?.ko).join(', ') : '비어 있음'}</span></span></p>
+        {!near && <Invite high>말을 걸 사람을 눌러 보세요.</Invite>}
+        <p className="mt-2 text-sm text-white/70">가진 돈 <span className="text-base text-white">${state.money}</span><span className="ml-5">가방 <span className="text-white">{state.bag.length ? state.bag.map(b => itemOf(b.from, b.id)?.ko).join(', ') : '비어 있음'}</span></span></p>
       </>}
       side={near ? <>
-        <p className="text-lg">{PEOPLE[near].name} <span className="text-sm text-white/55">{PEOPLE[near].job}</span></p>
+        <p className="text-lg">{PEOPLE[near].name} <span className="text-sm text-white/50">{PEOPLE[near].job}</span></p>
         <ol ref={lines} aria-live="polite" className="custom-scrollbar mt-3 h-64 space-y-3 overflow-y-auto pr-2 leading-7">
           {talk.map((t, i) => (
             <li key={t.id} className={t.who === 'me' ? 'text-right' : ''}>
-              <span lang="en" className={`inline-block rounded-xl px-4 py-1.5 text-left ${t.who === 'me' ? 'bg-hologram-cyan/15' : 'bg-white/[0.07]'}`}>{t.text}</span>
-              {t.better && <span className="mt-1 block text-sm leading-6 text-warning">이렇게도 말해 보세요. <span lang="en" className="text-white">{t.better}</span>{t.why && <span className="block text-white/60">{t.why}</span>}</span>}
+              <span lang="en" className={`inline-block rounded-xl px-4 py-1.5 text-left ${t.who === 'me' ? 'bg-hologram-cyan/15' : 'bg-white/[0.08]'}`}>{t.text}</span>
+              {t.better && <span className="mt-1 block text-sm leading-6 text-warning">이렇게도 말해 보세요. <span lang="en" className="text-white">{t.better}</span>{t.why && <span className="block text-white/50">{t.why}</span>}</span>}
               {t.who === 'them' && i === talk.length - 1 && <span className="mt-2 block"><ListenButton text={t.text} speechTag="en-US" /></span>}
             </li>
           ))}
-          {busy && <li className="animate-pulse text-white/55">{PEOPLE[near].name}, 듣고 있어요…</li>}
+          {busy && <li className="animate-pulse text-white/50">{PEOPLE[near].name}, 듣고 있어요…</li>}
         </ol>
         <form onSubmit={e => void send(e)} className="mt-3 flex gap-2">
           <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={300} disabled={busy} lang="en" aria-label="영어로 말하기" placeholder="영어로 말해 보세요" autoComplete="off" className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-4 py-2.5 outline-none focus:border-hologram-cyan" />
           <button disabled={busy || !draft.trim()} className="rounded-xl bg-hologram-cyan px-4 text-black hover:bg-white disabled:opacity-40">말하기</button>
         </form>
-        {error && <p role="alert" className="mt-2 text-sm text-rose-200">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
         {near === 'reed' && train && <button onClick={() => dispatch({ type: 'board' })} className={`mt-2 !text-hologram-cyan ${quiet}`}>기차에 타기</button>}
       </> : <p className="leading-7 text-white/70">마을 사람들은 영어만 알아들어요. 짧고 서툰 영어도 괜찮아요. 말한 그대로 일이 벌어져요.</p>} />
   );

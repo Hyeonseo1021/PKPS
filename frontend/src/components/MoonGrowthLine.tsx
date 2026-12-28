@@ -20,7 +20,7 @@ export const MoonGrowthLine = ({ moonId }: { moonId: string }) => {
               {i > 0 && <span className={`h-px w-5 ${i <= growth.stage ? 'bg-hologram-cyan/50' : 'bg-white/15'}`} />}
               <span className="flex items-center gap-1.5 px-1.5">
                 <span className={`h-2 w-2 rounded-full ${current ? (cold ? 'bg-[#cfe0f0]' : 'bg-hologram-cyan shadow-[0_0_8px_rgba(var(--accent-rgb),0.8)]') : reached ? 'bg-hologram-cyan/50' : 'bg-white/20'}`} />
-                <span className={`whitespace-nowrap text-sm ${current ? (cold ? 'text-[#cfe0f0]' : 'text-white') : reached ? 'text-white/60' : 'text-white/35'}`}>{name}</span>
+                <span className={`whitespace-nowrap text-sm ${current ? (cold ? 'text-[#cfe0f0]' : 'text-white') : reached ? 'text-white/50' : 'text-white/35'}`}>{name}</span>
               </span>
             </div>
           );

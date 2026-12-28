@@ -89,9 +89,9 @@ function Energy({ body, setting }: { body: Body; setting: Setting }) {
   const sum = parts.reduce((a, p) => a + p[2], 0) || 1;
   return (
     <div>
-      <p className="mb-2 flex justify-between text-sm text-white/65"><span>처음 에너지는 지금 어디에</span><span className="tabular-nums text-white">{speedOf(body).toFixed(1)} m/s</span></p>
+      <p className="mb-2 flex justify-between text-sm text-white/70"><span>처음 에너지는 지금 어디에</span><span className="tabular-nums text-white">{speedOf(body).toFixed(1)} m/s</span></p>
       <div className="flex h-4 gap-0.5 overflow-hidden rounded">{parts.map(([name, color, v]) => <span key={name} style={{ width: `${(100 * v) / sum}%`, backgroundColor: color }} />)}</div>
-      <p className="mt-1.5 flex gap-4 text-sm text-white/65">{parts.map(([name, color, v]) => <span key={name}><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />{name} {Math.round((100 * v) / sum)}%</span>)}</p>
+      <p className="mt-1.5 flex gap-4 text-sm text-white/70">{parts.map(([name, color, v]) => <span key={name}><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />{name} {Math.round((100 * v) / sum)}%</span>)}</p>
     </div>
   );
 }

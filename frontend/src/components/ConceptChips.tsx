@@ -30,9 +30,9 @@ export const ConceptChips = ({ recordId }: { recordId: string }) => {
 
   const roots = graph && concepts ? weakRoots(graph, concepts.map(c => c.id)).slice(0, 3) : [];
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-panel p-5 text-sm">
+    <section className="rounded-2xl border border-white/10 bg-panel p-5 text-sm">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-white/65">개념</h2>
+        <h2 className="text-white/70">개념</h2>
         <button onClick={() => setExtracting(true)} className="text-white/70 underline underline-offset-4 hover:text-white">
           {concepts && concepts.length > 0 ? '다시 뽑기' : 'AI로 개념 뽑기'}
         </button>
@@ -46,12 +46,12 @@ export const ConceptChips = ({ recordId }: { recordId: string }) => {
           ))}
         </div>
       ) : (
-        <p className="mt-2 leading-6 text-white/55">아직 개념 지도에 연결되지 않았어요. 개념을 뽑으면 다른 기록·과목과 이어져요.</p>
+        <p className="mt-2 leading-6 text-white/50">아직 개념 지도에 연결되지 않았어요. 개념을 뽑으면 다른 기록·과목과 이어져요.</p>
       )}
       {roots.length > 0 && (
         <div className="mt-4 rounded-lg bg-danger/[0.08] px-3 py-2.5">
           <p className="text-danger/90">먼저 다질 개념</p>
-          <p className="mt-1 leading-6 text-white/80">
+          <p className="mt-1 leading-6 text-white/70">
             이 기록을 이해하려면 먼저 알아야 하는 개념이 아직 약해요:{' '}
             {roots.map((r, i) => (
               <span key={r.id}>

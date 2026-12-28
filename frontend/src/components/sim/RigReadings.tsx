@@ -2,7 +2,7 @@ import { CPU_LIMIT, MEMORY, PSU_MARGIN, PSUS, type Rig, type RigState } from '..
 
 const Bar = ({ label, text, share, mark, hot }: { label: string; text: string; share: number; mark?: number; hot?: boolean }) => (
   <div>
-    <p className="flex justify-between text-sm"><span className="text-white/65">{label}</span><span className={`tabular-nums ${hot ? 'text-warning' : ''}`}>{text}</span></p>
+    <p className="flex justify-between text-sm"><span className="text-white/70">{label}</span><span className={`tabular-nums ${hot ? 'text-warning' : ''}`}>{text}</span></p>
     <div className="relative mt-1 h-1.5 rounded-full bg-white/12">
       <span className={`absolute inset-y-0 left-0 rounded-full ${hot ? 'bg-warning' : 'bg-hologram-cyan'}`} style={{ width: `${Math.min(100, share * 100)}%` }} />
       {mark !== undefined && <span className="absolute -bottom-0.5 -top-0.5 w-0.5 bg-white/80" style={{ left: `${Math.min(99.5, mark * 100)}%` }} />}

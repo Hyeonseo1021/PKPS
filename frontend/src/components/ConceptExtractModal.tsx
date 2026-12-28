@@ -58,18 +58,18 @@ export const ConceptExtractModal = ({ source, sourceId, onClose, queue }: {
 
   return (
     <div className="fixed inset-0 z-[920] flex items-center justify-center bg-black/70 backdrop-blur-sm pointer-events-auto" onClick={onClose}>
-      <div role="dialog" aria-label="개념 뽑기" className="custom-scrollbar max-h-[88vh] w-[min(94vw,44rem)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-label="개념 뽑기" className="custom-scrollbar max-h-[88vh] w-[min(94vw,44rem)] overflow-y-auto rounded-3xl border border-white/10 bg-panel p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         {queue && <p className="text-sm text-hologram-cyan">개념 없는 기록 {queue.index + 1} / {queue.total} · {queue.title}</p>}
         <h2 className="text-2xl text-white">개념 뽑기</h2>
-        <p className="mt-1 text-sm text-white/65">맞는 것만 남기세요. 이름은 고칠 수 있고, 이미 있는 개념은 그대로 이어져요.</p>
-        {concepts === null && <p className="mt-6 text-white/65">AI가 기록을 읽고 있어요…</p>}
+        <p className="mt-1 text-sm text-white/70">맞는 것만 남기세요. 이름은 고칠 수 있고, 이미 있는 개념은 그대로 이어져요.</p>
+        {concepts === null && <p className="mt-6 text-white/70">AI가 기록을 읽고 있어요…</p>}
         {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
         {concepts && concepts.length > 0 && (
           <>
-            <h3 className="mt-5 text-sm text-white/60">개념</h3>
+            <h3 className="mt-5 text-sm text-white/50">개념</h3>
             <ul className="mt-2 flex flex-col gap-2">
               {concepts.map((c, i) => (
-                <li key={i} className={`flex items-start gap-3 rounded-xl border border-white/[0.08] p-3 ${c.keep ? '' : 'opacity-45'}`}>
+                <li key={i} className={`flex items-start gap-3 rounded-xl border border-white/10 p-3 ${c.keep ? '' : 'opacity-45'}`}>
                   <input type="checkbox" checked={c.keep} onChange={() => setConcepts(list => list!.map((x, j) => (j === i ? { ...x, keep: !x.keep } : x)))} className="mt-2 h-4 w-4 accent-[var(--accent)]" aria-label="남기기" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -81,27 +81,27 @@ export const ConceptExtractModal = ({ source, sourceId, onClose, queue }: {
                           setRelations(rs => rs.map(r => ({ ...r, from: r.from === c.name ? name : r.from, to: r.to === c.name ? name : r.to })));
                           setConcepts(list => list!.map((x, j) => (j === i ? { ...x, name } : x)));
                         }}
-                        className="min-w-0 flex-1 rounded-md border border-white/[0.1] bg-black/20 px-2 py-1 text-white outline-none focus:border-white/30 disabled:border-transparent disabled:bg-transparent"
+                        className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-1 text-white outline-none focus:border-white/30 disabled:border-transparent disabled:bg-transparent"
                       />
-                      {c.existing && <span className="shrink-0 rounded bg-white/[0.08] px-2 py-0.5 text-xs text-white/65">이미 있는 개념</span>}
+                      {c.existing && <span className="shrink-0 rounded bg-white/[0.08] px-2 py-0.5 text-xs text-white/70">이미 있는 개념</span>}
                     </div>
-                    {c.description && <p className="mt-1 text-sm text-white/65">{c.description}</p>}
-                    {c.aliases.length > 0 && <p className="mt-0.5 text-xs text-white/45">다른 이름: {c.aliases.join(', ')}</p>}
+                    {c.description && <p className="mt-1 text-sm text-white/70">{c.description}</p>}
+                    {c.aliases.length > 0 && <p className="mt-0.5 text-xs text-white/50">다른 이름: {c.aliases.join(', ')}</p>}
                   </div>
                 </li>
               ))}
             </ul>
             {relations.length > 0 && (
               <>
-                <h3 className="mt-5 text-sm text-white/60">관계</h3>
+                <h3 className="mt-5 text-sm text-white/50">관계</h3>
                 <ul className="mt-2 flex flex-col gap-1.5">
                   {relations.map((r, i) => {
                     const off = dropped.has(r.from) || dropped.has(r.to);
                     return (
-                      <li key={i} className={`flex items-center gap-3 rounded-lg border border-white/[0.06] px-3 py-2 text-sm ${r.keep && !off ? '' : 'opacity-45'}`}>
+                      <li key={i} className={`flex items-center gap-3 rounded-lg border border-white/10 px-3 py-2 text-sm ${r.keep && !off ? '' : 'opacity-45'}`}>
                         <input type="checkbox" checked={r.keep && !off} disabled={off} onChange={() => setRelations(rs => rs.map((x, j) => (j === i ? { ...x, keep: !x.keep } : x)))} className="h-4 w-4 accent-[var(--accent)]" aria-label="남기기" />
                         <span className={keptNames.has(r.from) ? 'text-white' : 'text-white/70'}>{r.from}</span>
-                        <span className="rounded bg-white/[0.07] px-2 py-0.5 text-xs text-white/70">{kindText(r.kind)}</span>
+                        <span className="rounded bg-white/[0.08] px-2 py-0.5 text-xs text-white/70">{kindText(r.kind)}</span>
                         <span className={keptNames.has(r.to) ? 'text-white' : 'text-white/70'}>{r.to}</span>
                       </li>
                     );
@@ -113,7 +113,7 @@ export const ConceptExtractModal = ({ source, sourceId, onClose, queue }: {
         )}
         <div className="mt-6 flex justify-end gap-3">
           <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:text-white">{queue ? '그만하기' : '취소'}</button>
-          {queue && <button onClick={queue.next} className="rounded-lg border border-white/15 px-4 py-2 text-sm text-white/85 hover:bg-white/[0.06]">건너뛰기</button>}
+          {queue && <button onClick={queue.next} className="rounded-lg border border-white/15 px-4 py-2 text-sm text-white/90 hover:bg-white/[0.06]">건너뛰기</button>}
           <button onClick={() => void save()} disabled={saving || kept.length === 0} className="rounded-lg bg-hologram-cyan px-5 py-2 text-sm font-medium text-black hover:bg-white disabled:opacity-30">
             {saving ? '저장 중…' : `개념 ${kept.length}개 저장`}
           </button>

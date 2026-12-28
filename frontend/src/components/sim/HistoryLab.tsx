@@ -68,15 +68,15 @@ export function HistoryLab({ scope }: { scope: LabScope }) {
         <Scene w={W} h={H} cursor="cursor-crosshair" label={`땅. 마을 ${state.towns.length}곳, 나라 ${lands}곳`} draw={g => drawLand(g, world)}
           onDown={at => { setPressed(true); dispatch({ type: 'touch', tool, at }); }} onMove={at => { if (pressed && tool !== 'settle') dispatch({ type: 'touch', tool, at }); }} onUp={() => setPressed(false)} />
         {!state.begun && <Invite>사람들이 자리 잡을 곳을 눌러 보세요.</Invite>}
-        <p className="mt-2 flex gap-5 text-sm text-white/65"><span>집은 마을, 성은 도시, 색은 나라예요.</span><span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#ff5a48]" />굶주림</span></p>
+        <p className="mt-2 flex gap-5 text-sm text-white/70"><span>집은 마을, 성은 도시, 색은 나라예요.</span><span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#ff5a48]" />굶주림</span></p>
       </>}
       side={<>
         <div className="grid grid-cols-4 gap-2" role="group" aria-label="놓을 것">
           {TOOLS.map(([id, name]) => <button key={id} aria-pressed={tool === id} onClick={() => setTool(id)} className={`${toggle(tool === id)} !px-1 !text-center`}>{name}</button>)}
         </div>
         <div className="mt-6"><Knob label="비" value={setting.rain} text={setting.rain < 60 ? '가뭄' : setting.rain < 90 ? '적음' : setting.rain <= 110 ? '알맞음' : '많음'} range={{ min: 20, max: 130, step: 5 }} onChange={rain => dispatch({ type: 'rain', rain })} /></div>
-        <p className="mt-6 text-xl tabular-nums">{Math.floor(state.time * YEARS).toLocaleString()}년째 <span className="text-base text-white/60">나라 {lands}곳</span></p>
-        <p className="mt-1 text-sm text-white/65">{skills.length ? skills.map(k => SKILLS[k]).join(', ') : '아직 새로 찾아낸 기술이 없어요.'}</p>
+        <p className="mt-6 text-xl tabular-nums">{Math.floor(state.time * YEARS).toLocaleString()}년째 <span className="text-base text-white/50">나라 {lands}곳</span></p>
+        <p className="mt-1 text-sm text-white/70">{skills.length ? skills.map(k => SKILLS[k]).join(', ') : '아직 새로 찾아낸 기술이 없어요.'}</p>
         <div className="mt-4 space-y-2">
           <Strip name="사람" value={`${Math.round(count).toLocaleString()}명`} points={state.history.map(p => p.people)} color="#ffd166" room={160} />
           <Strip name="마을" value={`${state.towns.length}곳`} points={state.history.map(p => p.towns)} color="#cfd6e0" room={160} />

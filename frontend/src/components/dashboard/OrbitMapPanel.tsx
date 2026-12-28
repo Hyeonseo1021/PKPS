@@ -22,12 +22,12 @@ export const OrbitMapPanel = () => {
             <li key={sat.id}>
               <button
                 onClick={() => setSelectedMoonId(sat.id)}
-                className="flex w-full items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-left transition-colors hover:border-white/20 hover:bg-white/[0.06]"
+                className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left transition-colors hover:border-white/30 hover:bg-white/[0.06]"
               >
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} title={`난이도 ${difficultyLabel(sat.difficulty)}`} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-lg text-white/92">{sat.name}</span>
-                  <span className="mt-0.5 block text-sm text-white/55">
+                  <span className="block truncate text-lg text-white/90">{sat.name}</span>
+                  <span className="mt-0.5 block text-sm text-white/50">
                     {growth.label} · 기록 {growth.notes}
                   </span>
                 </span>

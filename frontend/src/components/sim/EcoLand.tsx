@@ -73,7 +73,7 @@ export function EcoLand({ state, step, onTouch }: { state: EcoState; step: numbe
   return (
     <canvas ref={canvas} width={W} height={H} tabIndex={0} role="button"
       aria-label={`땅. 토끼 ${count(state, 'rabbit')}마리, 여우 ${count(state, 'fox')}마리. 누르면 그 자리에 풀어 놓아요.`}
-      className="w-full cursor-crosshair rounded-2xl border border-white/12 outline-none focus-visible:border-white"
+      className="w-full cursor-crosshair rounded-2xl border border-white/10 outline-none focus-visible:border-white"
       onPointerDown={e => { const box = e.currentTarget.getBoundingClientRect(); onTouch(((e.clientX - box.left) / box.width) * LAND.w, ((e.clientY - box.top) / box.height) * LAND.h); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTouch(Math.random() * LAND.w, Math.random() * LAND.h); } }} />
   );

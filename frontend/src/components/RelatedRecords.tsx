@@ -27,11 +27,11 @@ export const RelatedRecords = ({ recordId }: { recordId: string }) => {
   if (failed) return null;
 
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-panel p-5 text-sm">
-      <h2 className="text-white/65">관련 기록</h2>
-      {!result && <p className="mt-3 text-white/55">찾는 중…</p>}
+    <section className="rounded-2xl border border-white/10 bg-panel p-5 text-sm">
+      <h2 className="text-white/70">관련 기록</h2>
+      {!result && <p className="mt-3 text-white/50">찾는 중…</p>}
       {result && result.items.length === 0 && (
-        <p className="mt-3 leading-6 text-white/55">아직 비슷한 기록이 없어요.</p>
+        <p className="mt-3 leading-6 text-white/50">아직 비슷한 기록이 없어요.</p>
       )}
       {result && result.items.length > 0 && (
         <ul className="mt-2 flex flex-col">
@@ -39,20 +39,20 @@ export const RelatedRecords = ({ recordId }: { recordId: string }) => {
             <li key={item.id}>
               <button
                 onClick={() => openRecord({ id: item.id, moonId: item.moonId, planetId: item.planetId })}
-                className="-mx-2 flex w-[calc(100%+1rem)] flex-col gap-0.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.05]"
+                className="-mx-2 flex w-[calc(100%+1rem)] flex-col gap-0.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.06]"
               >
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-white/92">{item.title}</span>
-                  {isMemo(item) && <span className="shrink-0 text-xs text-white/60">메모</span>}
+                  <span className="truncate text-white/90">{item.title}</span>
+                  {isMemo(item) && <span className="shrink-0 text-xs text-white/50">메모</span>}
                 </span>
-                <span className="truncate text-xs text-white/55">{item.planetName} › {item.moonName}</span>
+                <span className="truncate text-xs text-white/50">{item.planetName} › {item.moonName}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
       {result && (
-        <p className="mt-3 text-xs leading-5 text-white/45">
+        <p className="mt-3 text-xs leading-5 text-white/50">
           {result.mode === 'meaning' ? '뜻이 가까운 순서예요.' : '같은 단어가 많이 겹치는 순서예요.'}
         </p>
       )}

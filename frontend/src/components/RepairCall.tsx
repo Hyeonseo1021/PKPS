@@ -81,27 +81,27 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
 
   return (
     <div className="fixed inset-0 z-[720] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={() => !grading && onClose()}>
-      <div className="custom-scrollbar max-h-[90vh] w-[min(52rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="custom-scrollbar max-h-[90vh] w-[min(52rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-panel p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm tracking-wide text-hologram-cyan/80">실전 문제</p>
             <h2 className="mt-1 text-3xl">{call ? call.title : '문제를 준비하는 중'}</h2>
-            {call && <p className="mt-1 text-white/55">{call.moon}</p>}
+            {call && <p className="mt-1 text-white/50">{call.moon}</p>}
           </div>
           <button onClick={onClose} disabled={grading} className="shrink-0 rounded-xl px-4 py-2 text-white/70 hover:text-white disabled:opacity-40">닫기</button>
         </div>
 
-        {!call && !error && <p className="mt-10 animate-pulse text-white/65">기록에 맞는 실제 상황을 만들고 있어요…</p>}
+        {!call && !error && <p className="mt-10 animate-pulse text-white/70">기록에 맞는 실제 상황을 만들고 있어요…</p>}
         {error && !call && (
-          <div className="mt-8 rounded-2xl border border-rose-400/30 bg-rose-500/[0.06] p-6 text-rose-100">
+          <div className="mt-8 rounded-2xl border border-danger/30 bg-danger/[0.06] p-6 text-danger">
             {error}
-            <div className="mt-4"><button onClick={() => { setError(null); setRound(r => r + 1); }} className="rounded-xl bg-white/10 px-4 py-2 text-sm hover:bg-white/15">다시 시도</button></div>
+            <div className="mt-4"><button onClick={() => { setError(null); setRound(r => r + 1); }} className="rounded-xl bg-white/[0.08] px-4 py-2 text-sm hover:bg-white/15">다시 시도</button></div>
           </div>
         )}
 
         {call && (
           <>
-            <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+            <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
               <h3 className="mb-3 text-sm font-medium tracking-wide text-hologram-cyan">상황</h3>
               <p className="text-lg leading-8 text-white/90">{call.report}</p>
               <p className="mt-4 text-lg font-medium leading-8 text-white">{call.ask}</p>
@@ -117,43 +117,43 @@ function Repair({ scope, onClose }: { scope: { moonId: string; recordId?: string
                   rows={4}
                   disabled={grading}
                   autoFocus
-                  className="w-full resize-y rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 text-lg leading-8 text-white placeholder:text-white/35 focus:border-hologram-cyan/50 focus:outline-none"
+                  className="w-full resize-y rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 text-lg leading-8 text-white placeholder:text-white/40 focus:border-hologram-cyan/50 focus:outline-none"
                 />
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   {hinted
                     ? <p className="text-sm text-white/70">힌트: <span className="text-hologram-cyan">{object(call.concept || '기록의 핵심 개념')}</span> 떠올려 보세요</p>
-                    : <button onClick={() => setHinted(true)} disabled={grading} className="text-sm text-white/60 underline underline-offset-4 hover:text-white">힌트 보기 (쓰이는 개념)</button>}
+                    : <button onClick={() => setHinted(true)} disabled={grading} className="text-sm text-white/50 underline underline-offset-4 hover:text-white">힌트 보기 (쓰이는 개념)</button>}
                   <span className="flex-1" />
-                  <button onClick={() => void submit('')} disabled={grading} className="rounded-xl px-4 py-2.5 text-white/65 hover:text-white disabled:opacity-40">모르겠어요</button>
+                  <button onClick={() => void submit('')} disabled={grading} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white disabled:opacity-40">모르겠어요</button>
                   <button onClick={() => void submit(answer)} disabled={grading || !answer.trim()} className="rounded-xl bg-hologram-cyan px-5 py-2.5 font-medium text-black hover:bg-white disabled:opacity-30">
                     {grading ? '채점하는 중…' : '답 보내기'}
                   </button>
                 </div>
-                {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
+                {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
               </section>
             )}
 
             {result && verdict && (
               <section className="mt-5 space-y-4">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                   <p className={`text-2xl ${verdict.tone}`}>{verdict.title}</p>
-                  {result.reason && <p className="mt-2 text-white/80">{result.reason}</p>}
-                  {saveFailed && <p className="mt-1 text-sm text-rose-200">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>}
+                  {result.reason && <p className="mt-2 text-white/70">{result.reason}</p>}
+                  {saveFailed && <p className="mt-1 text-sm text-danger">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>}
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                     <h3 className="mb-2 text-sm font-medium tracking-wide text-hologram-cyan">모범 답</h3>
                     <p className="leading-7 text-white/90">{result.answer}</p>
-                    {result.why && <p className="mt-3 text-sm leading-6 text-white/55">기록과의 연결: {result.why}</p>}
+                    {result.why && <p className="mt-3 text-sm leading-6 text-white/50">기록과의 연결: {result.why}</p>}
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                     <h3 className="mb-2 text-sm font-medium tracking-wide text-hologram-cyan">내 답</h3>
-                    <p className="whitespace-pre-wrap leading-7 text-white/80">{given.trim() || '(모르겠어요)'}</p>
-                    {result.concept && <p className="mt-3 text-sm text-white/55">쓰인 개념: {result.concept}</p>}
+                    <p className="whitespace-pre-wrap leading-7 text-white/70">{given.trim() || '(모르겠어요)'}</p>
+                    {result.concept && <p className="mt-3 text-sm text-white/50">쓰인 개념: {result.concept}</p>}
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-3">
-                  {!scope.recordId && <button onClick={() => again(true)} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]">같은 기록으로 한 번 더</button>}
+                  {!scope.recordId && <button onClick={() => again(true)} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/90 hover:bg-white/[0.06]">같은 기록으로 한 번 더</button>}
                   <button onClick={() => again(false)} className="rounded-xl bg-hologram-cyan px-5 py-2.5 font-medium text-black hover:bg-white">새 문제 받기</button>
                 </div>
               </section>

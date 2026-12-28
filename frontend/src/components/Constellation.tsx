@@ -170,7 +170,7 @@ export const Constellation = () => {
 
   // On the page itself, above the HUD and every other layer.
   return createPortal(
-    <div className="fixed inset-0 z-[880] bg-black pointer-events-auto">
+    <div className="fixed inset-0 z-[880] bg-base pointer-events-auto">
       <canvas
         ref={canvasRef}
         className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
@@ -218,7 +218,7 @@ export const Constellation = () => {
           ) : null;
         })()}
       </div>
-      <div className="pointer-events-none absolute bottom-8 left-8 flex flex-col gap-1.5 text-xs text-white/65">
+      <div className="pointer-events-none absolute bottom-8 left-8 flex flex-col gap-1.5 text-xs text-white/70">
         <span><span className="mr-2 inline-block h-0.5 w-6 bg-[#9fe8ff] align-middle" />먼저 알아야 함 (화살표 방향으로 배워요)</span>
         <span><span className="mr-2 inline-block w-6 border-t border-dashed border-[#ff8c78] align-middle" />헷갈리기 쉬움</span>
         <span><span className="mr-2 inline-block h-0.5 w-6 bg-[#ffd678] align-middle" />과목을 넘는 연결</span>
@@ -228,8 +228,8 @@ export const Constellation = () => {
         <div className="pointer-events-none absolute right-8 top-14 w-72 rounded-xl border border-white/10 bg-panel/95 p-4 text-sm">
           <p className="text-lg text-white">{hover.name}</p>
           {hover.description && <p className="mt-1 text-white/70">{hover.description}</p>}
-          <p className="mt-2 text-white/60">{hover.mastery !== null ? `이해도 ${hover.mastery}% · ` : ''}기록 {hover.records} · 용어 {hover.terms}</p>
-          <ul className="mt-2 text-xs text-white/55">
+          <p className="mt-2 text-white/50">{hover.mastery !== null ? `이해도 ${hover.mastery}% · ` : ''}기록 {hover.records} · 용어 {hover.terms}</p>
+          <ul className="mt-2 text-xs text-white/50">
             {graph!.links.filter(l => l.source === hover.id || l.target === hover.id).slice(0, 6).map((l, i) => {
               const other = graph!.concepts.find(c => c.id === (l.source === hover.id ? l.target : l.source));
               return <li key={i}>{l.source === hover.id ? '→' : '←'} {other?.name} · {kindText(l.kind)}</li>;
@@ -254,7 +254,7 @@ export const Constellation = () => {
           }}
         />
       )}
-      <button onClick={() => setOpen(false)} className="absolute right-8 bottom-8 rounded-xl border border-white/15 bg-black/40 px-5 py-2.5 text-sm text-white/85 hover:bg-white/[0.06]">닫기 (Esc)</button>
+      <button onClick={() => setOpen(false)} className="absolute right-8 bottom-8 rounded-xl border border-white/15 bg-black/40 px-5 py-2.5 text-sm text-white/90 hover:bg-white/[0.06]">닫기 (Esc)</button>
     </div>,
     document.body,
   );

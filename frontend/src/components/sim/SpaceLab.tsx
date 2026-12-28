@@ -75,7 +75,7 @@ export function SpaceLab({ scope }: { scope: LabScope }) {
           onDown={p => { if (tool === 'remove') dispatch({ type: 'remove', at: spot(p) }); else setAim({ at: spot(p), v: { x: 0, y: 0 } }); }}
           onMove={p => { if (aim) { const to = spot(p); setAim({ ...aim, v: { x: (to.x - aim.at.x) * PULL, y: (to.y - aim.at.y) * PULL } }); } }}
           onUp={() => { if (aimed) dispatch({ type: 'throw', ...aimed }); setAim(null); }} />
-        {state.nextId === 2 && !aim && <p className="pointer-events-none absolute inset-x-0 bottom-8 mx-auto w-fit rounded-xl bg-black/65 px-5 py-3">별 옆을 누르고 끌었다 놓아 보세요.</p>}
+        {state.nextId === 2 && !aim && <p className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto w-fit rounded-xl bg-black/70 px-4 py-2">별 옆을 누르고 끌었다 놓아 보세요.</p>}
       </>}
       side={<>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="던질 것">

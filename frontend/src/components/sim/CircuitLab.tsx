@@ -78,11 +78,11 @@ export function CircuitLab({ mission, finished, onAnswer }: { mission: ExploreMi
 
   return (
     <div>
-      <div className="rounded-2xl border border-white/10 bg-[#05070f] p-5">
+      <div className="rounded-2xl border border-white/10 bg-base p-5">
         <Diagram circuit={circuit} shown={shown} />
         <dl className="mt-3 grid grid-cols-2 gap-3 text-center">
           {[['합성 저항', ohmText(totalOhms)], ['소비 전력', wattText(watts)]].map(([name, value]) => (
-            <div key={name} className="rounded-xl bg-white/[0.04] py-2"><dt className="text-xs text-white/60">{name}</dt><dd className="text-lg tabular-nums">{shown ? value : '?'}</dd></div>
+            <div key={name} className="rounded-xl bg-white/[0.04] py-2"><dt className="text-xs text-white/50">{name}</dt><dd className="text-lg tabular-nums">{shown ? value : '?'}</dd></div>
           ))}
         </dl>
       </div>
@@ -105,7 +105,7 @@ export function CircuitLab({ mission, finished, onAnswer }: { mission: ExploreMi
           {!finished && <button onClick={check} className="rounded-xl bg-hologram-cyan px-6 py-2.5 text-black hover:bg-white">측정하기</button>}
         </div>
       )}
-      {finished && <p className="mt-3 text-sm text-white/60">값을 바꿔 보며 더 살펴봐도 돼요. 점수에는 영향이 없어요.</p>}
+      {finished && <p className="mt-3 text-sm text-white/50">값을 바꿔 보며 더 살펴봐도 돼요. 점수에는 영향이 없어요.</p>}
     </div>
   );
 }

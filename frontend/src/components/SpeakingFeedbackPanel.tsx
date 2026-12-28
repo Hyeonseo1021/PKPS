@@ -16,7 +16,7 @@ export const SpeakingFeedbackPanel = ({ feedback }: { feedback: SpeakingFeedback
       <div className="grid grid-cols-3 gap-4">
         {items.map(item => (
           <div key={item.label} className="flex flex-col gap-1">
-            <span className="text-xs text-white/60">{item.label}</span>
+            <span className="text-xs text-white/50">{item.label}</span>
             <span className="text-xl text-white">{item.value}</span>
             <span className={`text-sm ${item.warn ? 'text-warning' : 'text-success'}`}>{item.note}</span>
           </div>

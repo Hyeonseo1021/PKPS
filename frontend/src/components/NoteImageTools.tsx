@@ -86,7 +86,7 @@ export const NoteImageTools = ({ editorRef, disabled, onRedraw }: {
               <button
                 key={s.size}
                 onMouseDown={e => { e.preventDefault(); resize(s.size); }}
-                className={`rounded-md px-2.5 py-1 ${current === s.size ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+                className={`rounded-md px-2.5 py-1 ${current === s.size ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/[0.1] hover:text-white'}`}
               >
                 {s.label}
               </button>
@@ -95,12 +95,12 @@ export const NoteImageTools = ({ editorRef, disabled, onRedraw }: {
             {onRedraw && (
               <button
                 onMouseDown={e => { e.preventDefault(); const img = pickedRef.current; pick(null); if (img) onRedraw(img); }}
-                className="rounded-md px-2.5 py-1 text-white/75 hover:bg-white/10 hover:text-white"
+                className="rounded-md px-2.5 py-1 text-white/70 hover:bg-white/[0.1] hover:text-white"
               >
                 고쳐 그리기
               </button>
             )}
-            <button onMouseDown={e => { e.preventDefault(); remove(); }} className="rounded-md px-2.5 py-1 text-red-300 hover:bg-red-500/15">삭제</button>
+            <button onMouseDown={e => { e.preventDefault(); remove(); }} className="rounded-md px-2.5 py-1 text-danger hover:bg-danger/15">삭제</button>
           </div>
         </>
       )}

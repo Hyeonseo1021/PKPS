@@ -39,7 +39,7 @@ export function RigCase({ rig, controls, state, onPick }: { rig: Rig; controls: 
   const small = { fill: 'rgba(255,255,255,0.65)', fontSize: 11 };
 
   return (
-    <svg viewBox="0 0 640 372" className="w-full rounded-2xl border border-white/12 bg-[#05070f]">
+    <svg viewBox="0 0 640 372" className="w-full rounded-2xl border border-white/10 bg-base">
       <rect width="640" height="372" fill={heat(state.caseTemp)} opacity={live ? 0.1 : 0.04} />
       <text x="16" y="24" {...small}>케이스 안 공기 {Math.round(state.caseTemp)}°C</text>
 

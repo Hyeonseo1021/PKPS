@@ -60,7 +60,7 @@ export function MarketLab({ scope }: { scope: LabScope }) {
       about="모두가 같은 사과를 팔고 값만 보고 고르는 단순한 모형이에요. 실제 시장에서는 품질, 거리, 단골, 소문도 값을 바꿔요."
       scene={<>
         <Scene w={W} h={H} label={`시장. 가게 ${state.stalls.length}곳, 평균 ${Math.round(meanPrice(state))}원`} draw={g => drawStreet(g, state)} onDown={p => dispatch({ type: 'touch', at: { x: p.x / UNIT, y: p.y / UNIT } })} />
-        <p className="mt-2 flex gap-5 text-sm text-white/65">{KEY.map(([color, name]) => <span key={name}><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />{name}</span>)}<span className="ml-auto text-white/50">가게를 누르면 문을 닫아요</span></p>
+        <p className="mt-2 flex gap-5 text-sm text-white/70">{KEY.map(([color, name]) => <span key={name}><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />{name}</span>)}<span className="ml-auto text-white/50">가게를 누르면 문을 닫아요</span></p>
       </>}
       side={<>
         <div className="flex gap-6">
