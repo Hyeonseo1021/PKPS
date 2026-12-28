@@ -9,19 +9,24 @@ import { simulationById, type Simulation } from '../../utils/simCatalog';
 import { simulationFromNote, type NoteSimulationReply } from '../../utils/simNote';
 import { RIG_SIM } from '../../utils/simRig';
 import { isMemo } from '../../utils/records';
+import { CHANCE_SIM } from '../../utils/simChance';
 import { ECO_SIM } from '../../utils/simEco';
 import { EPIDEMIC_SIM } from '../../utils/simEpidemic';
 import { GRID_SIM } from '../../utils/simGrid';
+import { HISTORY_SIM } from '../../utils/simHistory';
 import { MARKET_SIM } from '../../utils/simMarket';
 import { MATTER_SIM } from '../../utils/simMatter';
 import { MOTION_SIM } from '../../utils/simMotion';
 import { NET_SIM } from '../../utils/simNet';
 import { SPACE_SIM } from '../../utils/simSpace';
+import { TOWN_SIM } from '../../utils/simTown';
+import { ChanceLab } from './ChanceLab';
 import { CircuitLab } from './CircuitLab';
 import { EcoLab } from './EcoLab';
 import { EpidemicLab } from './EpidemicLab';
 import { FormulaLab } from './FormulaLab';
 import { GridLab } from './GridLab';
+import { HistoryLab } from './HistoryLab';
 import type { LabAnswer } from './lab';
 import type { LabScope } from './LabFrame';
 import { MarketLab } from './MarketLab';
@@ -32,6 +37,7 @@ import { PcBuildLab } from './PcBuildLab';
 import { PlaceLab } from './PlaceLab';
 import { RigLab } from './RigLab';
 import { SpaceLab } from './SpaceLab';
+import { TownLab } from './TownLab';
 
 const plain = 'rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]';
 const primary = 'rounded-xl bg-hologram-cyan px-5 py-2.5 text-black hover:bg-white disabled:opacity-50';
@@ -210,12 +216,15 @@ function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope
   );
 }
 
-/** The labs with nothing to answer, a few to each big area. */
+/** The labs with nothing to answer, a few to each big field. */
 const AREAS = [
+  { title: '과학', line: '던지고, 잇고, 데워 보는 일', labs: [{ name: '힘과 운동', sim: MOTION_SIM, Lab: MotionLab }, { name: '전기', sim: GRID_SIM, Lab: GridLab }, { name: '물질', sim: MATTER_SIM, Lab: MatterLab }] },
+  { title: '자연', line: '살아 있는 것들과 하늘의 움직임', labs: [{ name: '생태계', sim: ECO_SIM, Lab: EcoLab }, { name: '감염병', sim: EPIDEMIC_SIM, Lab: EpidemicLab }, { name: '우주', sim: SPACE_SIM, Lab: SpaceLab }] },
   { title: '컴퓨터', line: 'PC 안과 PC 사이에서 일어나는 일', labs: [{ name: 'PC', sim: RIG_SIM, Lab: RigLab }, { name: '네트워크', sim: NET_SIM, Lab: NetLab }] },
-  { title: '물리', line: '던지고, 잇고, 데우고, 돌려 보는 일', labs: [{ name: '힘과 운동', sim: MOTION_SIM, Lab: MotionLab }, { name: '전기', sim: GRID_SIM, Lab: GridLab }, { name: '물질', sim: MATTER_SIM, Lab: MatterLab }, { name: '우주', sim: SPACE_SIM, Lab: SpaceLab }] },
-  { title: '생물', line: '여럿이 모여 살며 늘고 줄고 옮는 일', labs: [{ name: '생태계', sim: ECO_SIM, Lab: EcoLab }, { name: '감염병', sim: EPIDEMIC_SIM, Lab: EpidemicLab }] },
-  { title: '경제', line: '사고팔며 값이 정해지는 일', labs: [{ name: '시장', sim: MARKET_SIM, Lab: MarketLab }] },
+  { title: '사회', line: '사람들이 모여 생기는 질서', labs: [{ name: '시장', sim: MARKET_SIM, Lab: MarketLab }] },
+  { title: '역사', line: '땅과 기후가 바꾸는 사람들의 길', labs: [{ name: '문명', sim: HISTORY_SIM, Lab: HistoryLab }] },
+  { title: '수학', line: '우연을 모으면 드러나는 규칙', labs: [{ name: '확률', sim: CHANCE_SIM, Lab: ChanceLab }] },
+  { title: '영어', line: '영어로 말해야 일이 풀리는 곳', labs: [{ name: '영어 마을', sim: TOWN_SIM, Lab: TownLab }] },
 ];
 
 /** The labs of one area. One that is left stands still and is found as it was. */
@@ -271,7 +280,7 @@ function Lab({ scope, onClose }: { scope: { moonId?: string; recordId?: string; 
           </nav>
         )}
         <div className="flex gap-2">
-        {area && <button onClick={list} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">다른 영역 고르기</button>}
+        {area && <button onClick={list} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">다른 분야 고르기</button>}
         <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">닫기</button>
         </div>
       </header>
@@ -280,12 +289,12 @@ function Lab({ scope, onClose }: { scope: { moonId?: string; recordId?: string; 
       {noteId && noteMoon && <NoteRun key={noteId} recordId={noteId} scope={{ moonId: noteMoon }} onList={list} onTitle={setNoteTitle} />}
       {area && <Area key={area.title} area={area} simId={labId} scope={scope} />}
       {!area && !sim && !noteId && (
-        <main className="custom-scrollbar mx-auto mt-8 w-full max-w-4xl overflow-y-auto px-10 pb-10">
+        <main className="custom-scrollbar mx-auto mt-8 w-full max-w-5xl overflow-y-auto px-10 pb-10">
           {/* The mission rounds (PC 조립, 전기 회로) live on in these labs; they still open from the notes they left. */}
-          <ul className="grid grid-cols-2 gap-5">
+          <ul className="grid grid-cols-3 gap-5">
             {AREAS.map(a => (
               <li key={a.title}>
-                <button onClick={() => setChoice({ simId: a.labs[0].sim.id })} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-7 text-left transition-colors hover:border-hologram-cyan/70 hover:bg-hologram-cyan/[0.05]">
+                <button onClick={() => setChoice({ simId: a.labs[0].sim.id })} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-6 text-left transition-colors hover:border-hologram-cyan/70 hover:bg-hologram-cyan/[0.05]">
                   <span className="block text-2xl">{a.title}</span>
                   <span className="mt-2 block text-white/65">{a.line}</span>
                   <span className="mt-4 block text-sm text-hologram-cyan/80">{a.labs.map(l => l.name).join(' · ')}</span>

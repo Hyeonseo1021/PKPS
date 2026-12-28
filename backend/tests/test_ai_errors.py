@@ -169,6 +169,17 @@ class AIFormatRetryTests(unittest.TestCase):
         self.assertEqual(first['response_format']['type'], 'json_schema')
         self.assertNotIn('response_format', second)
 
+    def test_effort_is_sent_and_dropped_first_when_refused(self):
+        with patch('app.services.ai_service.requests.post') as post:
+            refused, accepted = unittest.mock.MagicMock(status_code=400), unittest.mock.MagicMock(status_code=200)
+            accepted.json.return_value = {'choices': [{'message': {'content': '{"a": 1}'}}]}
+            post.side_effect = [refused, accepted]
+            _call_lm_studio([], 0.1, {'type': 'object'}, 'none')
+        first, second = (c.kwargs['json'] for c in post.call_args_list)
+        self.assertEqual(first['reasoning_effort'], 'none')
+        self.assertNotIn('reasoning_effort', second)
+        self.assertIn('response_format', second)
+
 
 class ClaudeProviderTests(unittest.TestCase):
     def setUp(self):
