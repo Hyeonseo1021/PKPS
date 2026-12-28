@@ -107,7 +107,7 @@ export function NetLab({ scope }: { scope: LabScope }) {
       about="패킷 하나하나가 보이도록 아주 느리게, 적은 수로 보여 주는 모형이에요. 네모는 데이터, 작은 점은 확인 응답이고, 흰 테두리는 다시 보낸 패킷이에요. 실제 TCP에는 더 많은 규칙이 있어요."
       scene={<>
         <Scene w={W} h={H} cursor="cursor-default" label={`네트워크. 오가는 패킷 ${state.packets.length}개, 공유기의 줄 ${state.queue.length}개`} draw={g => drawNet(g, world)} />
-        {idle && <p className="pointer-events-none absolute inset-x-0 bottom-8 mx-auto w-fit rounded-xl bg-black/65 px-5 py-3">오른쪽에서 웹 페이지를 열어 보세요.</p>}
+        {idle && <p className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto w-fit rounded-xl bg-black/70 px-4 py-2">오른쪽에서 웹 페이지를 열어 보세요.</p>}
       </>}
       side={<>
         <div className="grid grid-cols-3 gap-2">

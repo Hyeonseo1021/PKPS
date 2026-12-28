@@ -56,7 +56,7 @@ export function PcBuildLab({ mission, finished, onAnswer }: { mission: AssembleM
     onDrop: (e: DragEvent) => { e.preventDefault(); drop(held, slot); },
     'aria-label': `${SLOT_NAMES[slot]}${build.slots[slot] ? `, ${PARTS[build.slots[slot]].name} 끼움` : ', 비어 있음'}${slot === 'cpu' && build.pasted ? ', 그리스 바름' : ''}`,
   });
-  const frame = (slot: SlotId) => `rounded-md border transition-colors ${refused === slot ? 'defense-miss border-danger' : over === slot ? 'border-hologram-cyan bg-hologram-cyan/25' : held ? 'border-dashed border-hologram-cyan/70 hover:bg-hologram-cyan/15' : 'border-dashed border-white/35'}`;
+  const frame = (slot: SlotId) => `rounded-md border transition-colors ${refused === slot ? 'defense-miss border-danger' : over === slot ? 'border-hologram-cyan bg-hologram-cyan/25' : held ? 'border-dashed border-hologram-cyan/70 hover:bg-hologram-cyan/15' : 'border-dashed border-white/40'}`;
 
   const tray = mission.tray.filter(id => !hasParts(build, [id]));
   const psu = build.slots.power;
@@ -64,9 +64,9 @@ export function PcBuildLab({ mission, finished, onAnswer }: { mission: AssembleM
 
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-4 rounded-2xl border border-white/10 bg-[#05070f] p-5">
+      <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-4 rounded-2xl border border-white/10 bg-base p-5">
         <div className="relative aspect-[10/8] max-h-[56vh] w-full rounded-xl border border-[#2f5f56] bg-[#0c2723]">
-          <span className="absolute bottom-2 right-3 text-xs text-white/60">메인보드 · AM5 · DDR5</span>
+          <span className="absolute bottom-2 right-3 text-xs text-white/50">메인보드 · AM5 · DDR5</span>
           {(Object.keys(SPOTS) as (keyof typeof SPOTS)[]).map(slot => {
             const { label, ...box } = SPOTS[slot];
             const part = build.slots[slot];
@@ -86,7 +86,7 @@ export function PcBuildLab({ mission, finished, onAnswer }: { mission: AssembleM
         </button>
       </div>
 
-      <p className="mt-4 text-sm text-white/60">{finished ? '이 미션의 부품을 모두 끼웠어요.' : held ? '이제 끼울 자리를 고르세요.' : '부품을 끌어다 놓거나, 부품을 고른 뒤 자리를 고르세요.'}</p>
+      <p className="mt-4 text-sm text-white/50">{finished ? '이 미션의 부품을 모두 끼웠어요.' : held ? '이제 끼울 자리를 고르세요.' : '부품을 끌어다 놓거나, 부품을 고른 뒤 자리를 고르세요.'}</p>
       <ul className="mt-2 flex min-h-20 flex-wrap gap-3">
         {!finished && tray.map(id => (
           <li key={id}>
@@ -95,7 +95,7 @@ export function PcBuildLab({ mission, finished, onAnswer }: { mission: AssembleM
               onDragEnd={() => { setHeld(null); setOver(null); }}
               className={`cursor-grab rounded-xl border px-4 py-3 text-left transition-colors ${held === id ? 'border-hologram-cyan bg-hologram-cyan/15' : 'border-white/15 bg-white/[0.04] hover:border-hologram-cyan/60'}`}>
               <span className="block">{PARTS[id].name}</span>
-              <span className="block text-sm text-white/60">{PARTS[id].spec}</span>
+              <span className="block text-sm text-white/50">{PARTS[id].spec}</span>
             </button>
           </li>
         ))}

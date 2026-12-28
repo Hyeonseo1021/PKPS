@@ -160,7 +160,7 @@ function Player({ onClose }: { onClose: () => void }) {
   const controls = (
     <div className="flex items-center gap-2">
       {playing
-        ? <button onClick={pause} className="rounded-xl bg-white/10 px-4 py-2 text-white hover:bg-white/15">일시정지</button>
+        ? <button onClick={pause} className="rounded-xl bg-white/[0.08] px-4 py-2 text-white hover:bg-white/15">일시정지</button>
         : <button onClick={() => { if (item >= items.length) { setItem(-1); setLine(0); } setPlaying(true); }} className="rounded-xl bg-hologram-cyan px-4 py-2 font-medium text-black hover:bg-white">재생</button>}
       <button onClick={next} disabled={item >= items.length} className="rounded-xl px-3 py-2 text-white/70 hover:text-white disabled:opacity-30">다음</button>
     </div>
@@ -169,10 +169,10 @@ function Player({ onClose }: { onClose: () => void }) {
   if (items.length === 0) {
     return (
       <div className="fixed inset-0 z-[715] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={onClose}>
-        <div className="w-[min(30rem,94vw)] rounded-3xl border border-white/10 bg-[#070b16]/95 p-7 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="w-[min(30rem,94vw)] rounded-3xl border border-white/10 bg-panel p-7 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
           <p className="text-sm tracking-wide text-hologram-cyan/80">우주 라디오</p>
           <p className="mt-2 text-xl">방송할 기록이 아직 없어요.</p>
-          <p className="mt-2 text-white/60">기록을 남기면 복습할 차례가 된 내용으로 방송을 꾸며 드려요.</p>
+          <p className="mt-2 text-white/50">기록을 남기면 복습할 차례가 된 내용으로 방송을 꾸며 드려요.</p>
           <div className="mt-6 flex justify-end"><button onClick={onClose} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">닫기</button></div>
         </div>
       </div>
@@ -181,7 +181,7 @@ function Player({ onClose }: { onClose: () => void }) {
 
   if (minimized) {
     return (
-      <div className="fixed bottom-6 left-6 z-[715] flex w-[min(26rem,90vw)] items-center gap-3 rounded-2xl border border-white/10 bg-[#070b16]/95 px-4 py-3 text-white shadow-2xl pointer-events-auto">
+      <div className="fixed bottom-6 left-6 z-[715] flex w-[min(26rem,90vw)] items-center gap-3 rounded-2xl border border-white/10 bg-panel px-4 py-3 text-white shadow-2xl pointer-events-auto">
         <Waves on={playing} />
         <button onClick={() => setMinimized(false)} className="min-w-0 flex-1 text-left">
           <p className="text-xs text-hologram-cyan/80">우주 라디오 · {position}</p>
@@ -195,12 +195,12 @@ function Player({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[715] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={() => setMinimized(true)}>
-      <div className="custom-scrollbar max-h-[90vh] w-[min(46rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="custom-scrollbar max-h-[90vh] w-[min(46rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-panel p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="flex items-center gap-3 text-sm tracking-wide text-hologram-cyan/80"><Waves on={playing} />우주 라디오 · 오늘의 복습 방송</p>
             <h2 className="mt-2 text-3xl">{title}</h2>
-            <p className="mt-1 text-white/55">{position}{current && current.planet ? ` · ${current.planet}` : ''}</p>
+            <p className="mt-1 text-white/50">{position}{current && current.planet ? ` · ${current.planet}` : ''}</p>
           </div>
           <div className="flex shrink-0 gap-1">
             <button onClick={() => setMinimized(true)} className="rounded-xl px-3 py-2 text-white/70 hover:text-white">작게 보기</button>
@@ -208,16 +208,16 @@ function Player({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <section className="mt-6 min-h-[12rem] rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-          {!lines && !failed && <p className="animate-pulse text-white/60">방송 원고를 준비하는 중이에요…</p>}
-          {failed && <p className="text-rose-200">{failed} 이 꼭지는 건너뛸게요.</p>}
+        <section className="mt-6 min-h-[12rem] rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+          {!lines && !failed && <p className="animate-pulse text-white/50">방송 원고를 준비하는 중이에요…</p>}
+          {failed && <p className="text-danger">{failed} 이 꼭지는 건너뛸게요.</p>}
           {lines && (
             <ul className="space-y-3">
               {lines.map((l, i) => (
-                <li key={i} className={`leading-7 transition-colors ${i === line ? 'text-white' : i < line ? 'text-white/45' : 'text-white/25'} ${l.kind === 'question' ? 'font-medium' : ''} ${l.kind === 'host' ? 'text-sm' : 'text-lg'}`}>
+                <li key={i} className={`leading-7 transition-colors ${i === line ? 'text-white' : i < line ? 'text-white/50' : 'text-white/25'} ${l.kind === 'question' ? 'font-medium' : ''} ${l.kind === 'host' ? 'text-sm' : 'text-lg'}`}>
                   {l.kind === 'question' && <span className="mr-2 text-sm text-hologram-cyan">질문</span>}
-                  {l.kind === 'answer' && <span className="mr-2 text-sm text-emerald-300">답</span>}
-                  {l.kind === 'term' && <span className="mr-2 text-sm text-emerald-300">용어</span>}
+                  {l.kind === 'answer' && <span className="mr-2 text-sm text-success">답</span>}
+                  {l.kind === 'term' && <span className="mr-2 text-sm text-success">용어</span>}
                   {/* The answer stays hidden until it is read. */}
                   {(l.kind === 'answer' || l.kind === 'term') && i > line ? '…' : l.text}
                 </li>
@@ -231,7 +231,7 @@ function Player({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-1 text-sm">
             <span className="mr-1 text-white/50">빠르기</span>
             {RATES.map(r => (
-              <button key={r} onClick={() => setRate(r)} className={`rounded-lg px-2.5 py-1 ${rate === r ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white'}`}>{r}×</button>
+              <button key={r} onClick={() => setRate(r)} className={`rounded-lg px-2.5 py-1 ${rate === r ? 'bg-white/[0.08] text-white' : 'text-white/50 hover:text-white'}`}>{r}×</button>
             ))}
           </div>
         </div>

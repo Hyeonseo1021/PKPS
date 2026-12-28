@@ -376,12 +376,12 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       <header className="flex items-center justify-between px-10 pt-8 pb-4">
         <div>
           <h1 className="text-2xl text-white">{title}</h1>
-          {phase === 'running' && <p className="mt-1 text-sm text-white/65">{index + 1} / {items.length}</p>}
+          {phase === 'running' && <p className="mt-1 text-sm text-white/70">{index + 1} / {items.length}</p>}
         </div>
-        <button onClick={closePractice} className="rounded-lg px-4 py-2 text-sm text-white/72 transition-colors hover:bg-white/[0.06] hover:text-white">닫기</button>
+        <button onClick={closePractice} className="rounded-lg px-4 py-2 text-sm text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white">닫기</button>
       </header>
       {phase === 'running' && (
-        <div className="mx-10 h-1 rounded-full bg-white/[0.06]">
+        <div className="mx-10 h-1 rounded-full bg-white/[0.08]">
           <div className="h-full rounded-full bg-hologram-cyan transition-all" style={{ width: `${(index / items.length) * 100}%` }} />
         </div>
       )}
@@ -390,22 +390,22 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
       <main className="custom-scrollbar flex-1 overflow-y-auto">
         {phase === 'setup' && event && event.kind !== 'eclipse' && (
           <div className="mx-auto w-full max-w-[44rem] px-10 pt-24 pb-20 text-center">
-            <p className="text-sm text-white/65">{EVENT_LABEL[event.kind]}</p>
-            <p className="note-serif mt-4 text-4xl leading-tight text-white">{event.title}</p>
-            <p className="mt-6 text-lg leading-8 text-white/85">{event.description}</p>
-            <p className="mt-3 text-sm text-white/65">기록 {scopeRecords.length}개{scopeTerms.length > 0 ? `, 용어 ${scopeTerms.length}개` : ''} · AI 없이 바로 시작해요</p>
-            {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/88">{error}</p>}
+            <p className="text-sm text-white/70">{EVENT_LABEL[event.kind]}</p>
+            <p className="mt-4 text-4xl leading-tight text-white">{event.title}</p>
+            <p className="mt-6 text-lg leading-8 text-white/90">{event.description}</p>
+            <p className="mt-3 text-sm text-white/70">기록 {scopeRecords.length}개{scopeTerms.length > 0 ? `, 용어 ${scopeTerms.length}개` : ''} · AI 없이 바로 시작해요</p>
+            {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/90">{error}</p>}
             <button autoFocus onClick={() => void start('quick')} className="mt-12 rounded-xl bg-hologram-cyan px-12 py-4 font-medium text-black transition-colors hover:bg-white">{EVENT_ACTION[event.kind]}</button>
           </div>
         )}
 
         {phase === 'setup' && (!event || event.kind === 'eclipse') && (
           <div className="mx-auto w-full max-w-[64rem] px-10 pt-10 pb-20">
-            {event && <p className="mb-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/88">{event.description}</p>}
-            <p className="text-lg text-white/78">
+            {event && <p className="mb-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/90">{event.description}</p>}
+            <p className="text-lg text-white/70">
               기록 <span className="text-white">{scopeRecords.length}</span> · 용어 카드 <span className="text-white">{dueTerms}</span>
             </p>
-            {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/88">{error}</p>}
+            {error && <p role="alert" className="mt-6 rounded-xl border border-white/10 bg-panel p-5 leading-7 text-white/90">{error}</p>}
 
             <div className="mt-10">
               <ModeButton featured title="섞어서 풀기" description="용어 카드, 빈칸, 퀴즈를 번갈아 내요. 매일 하기 좋아요." onClick={() => void start('mixed')} />
@@ -425,7 +425,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
                 <ModeButton title="따라 말하기" description="문장을 듣고 따라 말하면 빠진 단어를 보여 줘요." onClick={() => void start('shadow')} />
               </ModeGroup>
             )}
-            <label className="mt-8 flex cursor-pointer items-center gap-3 text-white/80">
+            <label className="mt-8 flex cursor-pointer items-center gap-3 text-white/70">
               <input
                 type="checkbox" checked={gaugeOn} className="h-4 w-4 accent-[rgb(var(--accent-rgb))]"
                 onChange={e => { setGaugeOn(e.target.checked); try { localStorage.setItem(ENABLED_KEY, e.target.checked ? 'on' : 'off'); } catch { /* not kept */ } }}
@@ -436,7 +436,7 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
         )}
 
         {phase === 'loading' && (
-          <div className="flex h-full items-center justify-center px-10 text-center text-white/78">{loadingText}</div>
+          <div className="flex h-full items-center justify-center px-10 text-center text-white/70">{loadingText}</div>
         )}
 
         {phase === 'running' && flare > 0 && (
@@ -460,11 +460,11 @@ const PracticeContent = ({ scope }: { scope: PracticeScope }) => {
         {phase === 'done' && (
           <div className="mx-auto w-full max-w-[48rem] px-10 pt-20 pb-20 text-center">
             <p className="text-white/70">끝났어요</p>
-            <p className="note-serif mt-3 text-6xl text-white">{results.filter(r => r.correct).length} / {results.length}</p>
+            <p className="mt-3 text-6xl text-white">{results.filter(r => r.correct).length} / {results.length}</p>
             {event && <p className="mt-4 text-lg text-white/90">{eventOutcome(event, results.filter(r => r.correct).length, results.length)}</p>}
             {bestStreak >= 3 && <p className="mt-2 text-sm text-warning">최고 {bestStreak}연속 정답</p>}
             {raceLine && <p className="mt-4 text-lg text-hologram-cyan">{raceLine}</p>}
-            <p className="mt-4 text-white/78">결과에 맞춰 기록의 이해도와 다음 복습 날짜를 바꾸고, 오늘 학습 기록에 더했어요.</p>
+            <p className="mt-4 text-white/70">결과에 맞춰 기록의 이해도와 다음 복습 날짜를 바꾸고, 오늘 학습 기록에 더했어요.</p>
             {gaugeOn && (
               <ConfidenceReport
                 session={tally(results)} overall={overall}
@@ -528,13 +528,13 @@ const ShadowCard = ({ sentence, speechTag, language, onAnswer }: { sentence: str
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <p className="text-sm text-white/65">따라 말하기</p>
-        <button onClick={() => setHidden(h => !h)} className="text-sm text-white/60 hover:text-white">{hidden ? '글자 보기' : '글자 숨기고 듣기'}</button>
+        <p className="text-sm text-white/70">따라 말하기</p>
+        <button onClick={() => setHidden(h => !h)} className="text-sm text-white/50 hover:text-white">{hidden ? '글자 보기' : '글자 숨기고 듣기'}</button>
       </div>
       <p className="note-serif mt-4 text-3xl leading-snug text-white">
         {result
           ? result.check.words.map((w, i) => <span key={i} className={w.said ? 'text-success' : 'text-danger underline decoration-2 underline-offset-4'}>{w.word}{' '}</span>)
-          : hidden ? <span className="text-white/45">들리는 대로 따라 말해 보세요</span> : sentence}
+          : hidden ? <span className="text-white/50">들리는 대로 따라 말해 보세요</span> : sentence}
       </p>
       <ListenButton text={sentence} speechTag={speechTag} className="mt-5" />
 
@@ -550,12 +550,12 @@ const ShadowCard = ({ sentence, speechTag, language, onAnswer }: { sentence: str
           {recorder.error && <p role="alert" className="mt-3 text-sm text-danger">{recorder.error}</p>}
         </div>
       ) : (
-        <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
+        <div className="mt-8 rounded-2xl border border-white/10 bg-panel p-6">
           <p className={passed ? 'text-success' : 'text-white/90'}>
             {passed ? `잘했어요. ${result.check.score}% 맞았어요.` : `${result.check.score}% 들렸어요. 빨간 단어를 다시 들어 보세요.`}
           </p>
-          <p className="mt-2 text-white/72">들린 말: {result.heard}</p>
-          {result.check.extra.length > 0 && <p className="mt-1 text-sm text-white/60">문장에 없는 말: {result.check.extra.join(', ')}</p>}
+          <p className="mt-2 text-white/70">들린 말: {result.heard}</p>
+          {result.check.extra.length > 0 && <p className="mt-1 text-sm text-white/50">문장에 없는 말: {result.check.extra.join(', ')}</p>}
           <KoreanMeaning text={sentence} className="mt-4" />
           <div className="mt-6 flex gap-2">
             <button onClick={() => setResult(null)} className={secondary}>다시 말하기</button>
@@ -569,7 +569,7 @@ const ShadowCard = ({ sentence, speechTag, language, onAnswer }: { sentence: str
 
 const ModeGroup = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <section className="mt-8">
-    <h3 className="mb-3 text-sm text-white/55">{label}</h3>
+    <h3 className="mb-3 text-sm text-white/50">{label}</h3>
     <div className="grid gap-3 md:grid-cols-3">{children}</div>
   </section>
 );
@@ -580,7 +580,7 @@ const ModeButton = ({ title, onClick, featured = false, disabled = false }: { ti
     disabled={disabled}
     className={`w-full rounded-2xl border text-left transition-colors disabled:opacity-35 ${featured
       ? 'flex items-center justify-between gap-6 border-hologram-cyan/30 bg-hologram-cyan/[0.06] p-6 hover:bg-hologram-cyan/[0.1]'
-      : 'border-white/[0.08] bg-panel p-5 hover:border-white/20'}`}
+      : 'border-white/10 bg-panel p-5 hover:border-white/30'}`}
   >
     <span className="min-w-0">
       {featured && <span className="mb-1.5 inline-block rounded-full bg-hologram-cyan/15 px-2.5 py-0.5 text-xs text-hologram-cyan">오늘 추천</span>}
@@ -593,7 +593,7 @@ const ModeButton = ({ title, onClick, featured = false, disabled = false }: { ti
 
 const Prompt = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <>
-    <p className="text-sm text-white/65">{label}</p>
+    <p className="text-sm text-white/70">{label}</p>
     <div className="note-serif mt-4 text-3xl leading-snug text-white">{children}</div>
   </>
 );
@@ -611,12 +611,12 @@ const TermCard = ({ term, speech, onGrade }: { term: Term; speech: string | null
         <button autoFocus onClick={() => setFlipped(true)} className={`${primary} mt-12`}>뜻 보기</button>
       ) : (
         <>
-          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
-            <p className="text-xl leading-9 text-white/95">{term.definition}</p>
-            {term.example && <p className="mt-3 leading-7 text-white/72">{term.example}</p>}
+          <div className="mt-8 rounded-2xl border border-white/10 bg-panel p-6">
+            <p className="text-xl leading-9 text-white/90">{term.definition}</p>
+            {term.example && <p className="mt-3 leading-7 text-white/70">{term.example}</p>}
             {speech && term.example && needsKoreanMeaning(term.example) && <ListenButton text={term.example} speechTag={speech} className="mt-3" />}
           </div>
-          <p className="mt-8 text-sm text-white/65">얼마나 잘 떠올렸나요?</p>
+          <p className="mt-8 text-sm text-white/70">얼마나 잘 떠올렸나요?</p>
           <div className="mt-3 grid grid-cols-4 gap-2">
             <button onClick={() => onGrade('again')} className={secondary}>몰랐음</button>
             <button onClick={() => onGrade('hard')} className={secondary}>겨우</button>
@@ -638,7 +638,7 @@ const RecallCard = ({ record, onAnswer }: { record: KnowledgeRecord; onAnswer: (
         <button autoFocus onClick={() => setFlipped(true)} className={`${primary} mt-12`}>요약 보기</button>
       ) : (
         <>
-          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6 text-xl leading-9 text-white/95">
+          <div className="mt-8 rounded-2xl border border-white/10 bg-panel p-6 text-xl leading-9 text-white/90">
             {record.summary.trim() || `${htmlToText(record.content).slice(0, 400)}${htmlToText(record.content).length > 400 ? '…' : ''}`}
           </div>
           <div className="mt-8 flex gap-2">
@@ -657,11 +657,11 @@ const ClozeCard = ({ cloze, title, speech, onAnswer }: { cloze: ClozeItem; title
   const check = () => { if (input.trim()) setChecked(isClozeCorrect(input, cloze.answer)); };
   return (
     <div>
-      <p className="text-sm text-white/65">빈칸 채우기 · {title}</p>
+      <p className="text-sm text-white/70">빈칸 채우기 · {title}</p>
       <p className="note-serif mt-4 text-3xl leading-[1.7] text-white">
         {cloze.parts.map((part, i) => typeof part === 'string'
           ? <span key={i}>{part}</span>
-          : <span key={i} className={`mx-1 inline-block min-w-24 border-b-2 px-1 text-center ${checked === null ? 'border-white/40 text-white/45' : checked ? 'border-success text-success' : 'border-danger text-danger'}`}>{checked === null ? ' ' : cloze.answer}</span>)}
+          : <span key={i} className={`mx-1 inline-block min-w-24 border-b-2 px-1 text-center ${checked === null ? 'border-white/40 text-white/50' : checked ? 'border-success text-success' : 'border-danger text-danger'}`}>{checked === null ? ' ' : cloze.answer}</span>)}
       </p>
       {checked === null ? (
         <div className="mt-10 flex gap-2">
@@ -671,14 +671,14 @@ const ClozeCard = ({ cloze, title, speech, onAnswer }: { cloze: ClozeItem; title
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') check(); }}
             placeholder="빈칸에 들어갈 말"
-            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/45 focus:border-white/35"
+            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/40 focus:border-white/40"
           />
           <button onClick={check} className={primary}>확인</button>
           <button onClick={() => setChecked(false)} className={secondary}>모르겠어요</button>
         </div>
       ) : (
         <div className="mt-10">
-          <p className={checked ? 'text-success' : 'text-white/85'}>{checked ? '맞았어요.' : input.trim() ? `"${input.trim()}"이 아니라 "${cloze.answer}"예요.` : `정답은 "${cloze.answer}"예요.`}</p>
+          <p className={checked ? 'text-success' : 'text-white/90'}>{checked ? '맞았어요.' : input.trim() ? `"${input.trim()}"이 아니라 "${cloze.answer}"예요.` : `정답은 "${cloze.answer}"예요.`}</p>
           {speech && <ListenButton text={cloze.parts.map(part => (typeof part === 'string' ? part : cloze.answer)).join('')} speechTag={speech} className="mt-4" />}
           <KoreanMeaning text={cloze.parts.map(part => (typeof part === 'string' ? part : cloze.answer)).join('')} className="mt-4" />
           <button autoFocus onClick={() => onAnswer(checked)} className={`${primary} mt-6`}>다음</button>
@@ -722,7 +722,7 @@ const QuizCard = ({ question, title, speech, onAnswer }: { question: QuizQuestio
 
   return (
     <div>
-      <p className="text-sm text-white/65">{isChoice ? '객관식' : '단답형'} · {title}</p>
+      <p className="text-sm text-white/70">{isChoice ? '객관식' : '단답형'} · {title}</p>
       <p className="note-serif mt-4 text-3xl leading-snug text-white">{question.question}</p>
       {speech && <ListenButton text={question.question} speechTag={speech} className="mt-4" />}
       {isChoice ? (
@@ -730,7 +730,7 @@ const QuizCard = ({ question, title, speech, onAnswer }: { question: QuizQuestio
           {question.choices.map(choice => {
             const state = picked === null ? '' : choice === question.answer ? 'border-success/60 bg-success/10 text-white' : choice === picked ? 'border-danger/60 bg-danger/10 text-white' : 'opacity-50';
             return (
-              <button key={choice} disabled={picked !== null} onClick={() => setPicked(choice)} className={`rounded-xl border border-white/[0.1] px-5 py-4 text-left text-lg text-white/92 transition-colors enabled:hover:bg-white/[0.05] ${state}`}>
+              <button key={choice} disabled={picked !== null} onClick={() => setPicked(choice)} className={`rounded-xl border border-white/10 px-5 py-4 text-left text-lg text-white/90 transition-colors enabled:hover:bg-white/[0.06] ${state}`}>
                 {choice}
               </button>
             );
@@ -746,25 +746,25 @@ const QuizCard = ({ question, title, speech, onAnswer }: { question: QuizQuestio
             rows={3}
             disabled={checking}
             placeholder="답을 적고 Enter (비워 두면 정답만 볼게요)"
-            className="w-full resize-none rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/45 focus:border-white/35"
+            className="w-full resize-none rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-lg text-white outline-none placeholder:text-white/40 focus:border-white/40"
           />
           <button onClick={() => void checkShort()} disabled={checking} className={`${primary} mt-3`}>{checking ? '채점 중…' : draft.trim() ? '확인' : '정답 보기'}</button>
         </div>
       ) : null}
 
       {(picked !== null || verdict) && (
-        <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-6">
+        <div className="mt-8 rounded-2xl border border-white/10 bg-panel p-6">
           {isChoice
             ? <p className={correct ? 'text-success' : 'text-danger'}>{correct ? '맞았어요.' : `정답은 "${question.answer}"예요.`}</p>
             : (
               <>
-                {verdict?.correct === true && <p className="text-success">맞았어요.{verdict.reason && <span className="ml-1 text-white/78">{verdict.reason}</span>}</p>}
-                {verdict?.correct === false && <p className="text-danger">아쉬워요.{verdict.reason && <span className="ml-1 text-white/78">{verdict.reason}</span>}</p>}
-                {verdict?.correct === null && verdict.reason && <p className="text-white/78">{verdict.reason}</p>}
+                {verdict?.correct === true && <p className="text-success">맞았어요.{verdict.reason && <span className="ml-1 text-white/70">{verdict.reason}</span>}</p>}
+                {verdict?.correct === false && <p className="text-danger">아쉬워요.{verdict.reason && <span className="ml-1 text-white/70">{verdict.reason}</span>}</p>}
+                {verdict?.correct === null && verdict.reason && <p className="text-white/70">{verdict.reason}</p>}
                 <p className="mt-2 text-lg text-white">모범 답: {question.answer}</p>
               </>
             )}
-          {question.explanation && <p className="mt-2 leading-7 text-white/78">{question.explanation}</p>}
+          {question.explanation && <p className="mt-2 leading-7 text-white/70">{question.explanation}</p>}
           {speech && <ListenButton text={question.answer} speechTag={speech} className="mt-4" />}
           <KoreanMeaning text={question.answer} className="mt-4" />
         </div>
@@ -774,7 +774,7 @@ const QuizCard = ({ question, title, speech, onAnswer }: { question: QuizQuestio
         <div className="mt-6 flex items-center gap-4">
           <button autoFocus onClick={() => onAnswer(verdict.correct === true)} className={primary}>다음</button>
           {verdict.by === 'ai' && (
-            <button onClick={() => onAnswer(verdict.correct !== true)} className="text-sm text-white/65 underline-offset-4 hover:text-white/88 hover:underline">
+            <button onClick={() => onAnswer(verdict.correct !== true)} className="text-sm text-white/70 underline-offset-4 hover:text-white/90 hover:underline">
               {verdict.correct ? '사실 틀렸어요' : '사실 맞았어요'}
             </button>
           )}

@@ -12,7 +12,7 @@ import { weakRootsOf } from '../../utils/concepts';
 import { dDay, nextExam } from '../../utils/exam';
 import { StatsModal } from '../StatsModal';
 
-const HEAT = ['bg-white/[0.05]', 'bg-hologram-cyan/25', 'bg-hologram-cyan/45', 'bg-hologram-cyan/70', 'bg-hologram-cyan'];
+const HEAT = ['bg-white/[0.04]', 'bg-hologram-cyan/25', 'bg-hologram-cyan/45', 'bg-hologram-cyan/70', 'bg-hologram-cyan'];
 
 /** Sidebar: today's review at a glance. Practising itself happens in the practice screen. */
 export const DailyTaskPanel = () => {
@@ -59,9 +59,9 @@ export const DailyTaskPanel = () => {
 
   return (
     <div
-      className={`absolute left-0 top-10 bottom-10 z-40 flex w-[500px] flex-col border-r border-white/[0.08] bg-panel/95 backdrop-blur-3xl pointer-events-auto transition-transform duration-500 ease-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+      className={`absolute inset-y-0 left-0 z-40 flex w-[500px] flex-col border-r border-white/10 bg-panel/95 backdrop-blur-3xl pointer-events-auto transition-transform duration-500 ease-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
     >
-      <div className="custom-scrollbar flex flex-1 flex-col gap-8 overflow-y-auto p-8 pt-20">
+      <div className="custom-scrollbar flex flex-1 flex-col gap-8 overflow-y-auto p-8 pt-36">
         <section>
           <h1 className="text-2xl text-white">오늘의 복습</h1>
           {exam && (
@@ -77,7 +77,7 @@ export const DailyTaskPanel = () => {
             <p className="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">복습 목록을 불러오지 못했습니다.</p>
           ) : (
             <>
-              <p className="mt-2 text-white/78">
+              <p className="mt-2 text-white/70">
                 {nothingDue ? '오늘 복습할 것이 없어요.' : `기록 ${dueRecords.length} · 용어 카드 ${dueTerms}`}
               </p>
               <button
@@ -94,9 +94,9 @@ export const DailyTaskPanel = () => {
           <div className="flex items-baseline justify-between">
             <h2 className="text-sm text-white/70">학습 기록</h2>
             {studyStats && (
-              <p className="text-sm text-white/78">
+              <p className="text-sm text-white/70">
                 {studyStats.streak > 0 ? `${studyStats.streak}일 연속 · ` : ''}오늘 {studyStats.todayItems}문제
-                <button onClick={() => setShowStats(true)} className="ml-3 text-white/65 underline-offset-2 hover:text-white hover:underline">통계</button>
+                <button onClick={() => setShowStats(true)} className="ml-3 text-white/70 underline-offset-2 hover:text-white hover:underline">통계</button>
               </p>
             )}
           </div>
@@ -115,7 +115,7 @@ export const DailyTaskPanel = () => {
               ))}
             </div>
           ) : (
-            <p className="mt-3 text-sm text-white/60">학습 기록을 불러오는 중…</p>
+            <p className="mt-3 text-sm text-white/50">학습 기록을 불러오는 중…</p>
           )}
         </section>
 
@@ -123,7 +123,7 @@ export const DailyTaskPanel = () => {
           <section>
             <div className="flex items-baseline justify-between">
               <h2 className="text-sm text-white/70">앞으로 7일</h2>
-              <p className="flex items-center gap-3 text-xs text-white/65">
+              <p className="flex items-center gap-3 text-xs text-white/70">
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-hologram-cyan" />기록</span>
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-hologram-blue/60" />용어 카드</span>
               </p>
@@ -133,12 +133,12 @@ export const DailyTaskPanel = () => {
                 const total = day.records + day.terms;
                 return (
                   <div key={day.date} className="flex flex-col items-center gap-1.5" title={`${day.date} · 기록 ${day.records}개, 용어 ${day.terms}장`}>
-                    <span className="text-xs text-white/78">{total}</span>
+                    <span className="text-xs text-white/70">{total}</span>
                     <div className="flex h-16 w-full flex-col justify-end overflow-hidden rounded-md bg-white/[0.04]">
                       <div className="bg-hologram-blue/60" style={{ height: `${(day.terms / forecastMax) * 100}%` }} />
                       <div className="bg-hologram-cyan" style={{ height: `${(day.records / forecastMax) * 100}%` }} />
                     </div>
-                    <span className={`text-xs ${day.weekday === '오늘' ? 'text-white' : 'text-white/65'}`}>{day.weekday}</span>
+                    <span className={`text-xs ${day.weekday === '오늘' ? 'text-white' : 'text-white/70'}`}>{day.weekday}</span>
                   </div>
                 );
               })}
@@ -158,11 +158,11 @@ export const DailyTaskPanel = () => {
                     onClick={() => openPractice(spot.kind === 'record'
                       ? { kind: 'record', recordId: spot.id }
                       : { kind: 'weak', recordIds: [], termIds: [spot.id] })}
-                    className="w-full rounded-xl border border-white/[0.06] px-4 py-3 text-left transition-colors hover:border-white/20 hover:bg-white/[0.03]"
+                    className="w-full rounded-xl border border-white/10 px-4 py-3 text-left transition-colors hover:border-white/30 hover:bg-white/[0.06]"
                   >
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="truncate text-white">{spot.title}</span>
-                      <span className="shrink-0 text-xs text-white/60">{spot.kind === 'term' ? '용어' : '기록'}</span>
+                      <span className="shrink-0 text-xs text-white/50">{spot.kind === 'term' ? '용어' : '기록'}</span>
                     </span>
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
                       {spot.reasons.map(reason => (
@@ -172,7 +172,7 @@ export const DailyTaskPanel = () => {
                     {(() => {
                       const roots = weakRootsOf(conceptGraph, spot.kind, spot.id).slice(0, 2);
                       return roots.length > 0 && (
-                        <span className="mt-1.5 block text-xs text-white/60">먼저 다질 개념: {roots.map(r => `${r.name} ${r.mastery}%`).join(', ')}</span>
+                        <span className="mt-1.5 block text-xs text-white/50">먼저 다질 개념: {roots.map(r => `${r.name} ${r.mastery}%`).join(', ')}</span>
                       );
                     })()}
                   </button>
@@ -190,10 +190,10 @@ export const DailyTaskPanel = () => {
 
         <section>
           <h2 className="text-sm text-white/70">학습 진도</h2>
-          <div className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08]">
-            <div className="bg-panel p-4"><p className="text-sm text-white/65">기록</p><p className="mt-1 text-2xl text-white">{notes.length}</p></div>
-            <div className="bg-panel p-4"><p className="text-sm text-white/65">평균 이해도</p><p className="mt-1 text-2xl text-white">{average}%</p></div>
-            <div className="bg-panel p-4"><p className="text-sm text-white/65">완전히 익힘</p><p className="mt-1 text-2xl text-white">{mastered}</p></div>
+          <div className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/[0.08]">
+            <div className="bg-panel p-4"><p className="text-sm text-white/70">기록</p><p className="mt-1 text-2xl text-white">{notes.length}</p></div>
+            <div className="bg-panel p-4"><p className="text-sm text-white/70">평균 이해도</p><p className="mt-1 text-2xl text-white">{average}%</p></div>
+            <div className="bg-panel p-4"><p className="text-sm text-white/70">완전히 익힘</p><p className="mt-1 text-2xl text-white">{mastered}</p></div>
           </div>
         </section>
 
@@ -205,11 +205,11 @@ export const DailyTaskPanel = () => {
                 <li key={record.id}>
                   <button
                     onClick={() => openPractice({ kind: 'record', recordId: record.id })}
-                    className="w-full rounded-xl border border-white/[0.06] px-4 py-3 text-left transition-colors hover:border-white/20 hover:bg-white/[0.03]"
+                    className="w-full rounded-xl border border-white/10 px-4 py-3 text-left transition-colors hover:border-white/30 hover:bg-white/[0.06]"
                   >
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="truncate text-white">{record.title}</span>
-                      <span className="shrink-0 text-xs text-white/60">{planetName(record.moonId)}</span>
+                      <span className="shrink-0 text-xs text-white/50">{planetName(record.moonId)}</span>
                     </span>
                     {record.summary && <span className="mt-0.5 block truncate text-sm text-white/70">{record.summary}</span>}
                   </button>

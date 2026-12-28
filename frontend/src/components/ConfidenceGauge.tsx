@@ -18,7 +18,7 @@ export function ConfidenceBar({ value, onChange }: { value: Confidence | null; o
   }, [onChange]);
   return (
     <div className="mb-8 flex flex-wrap items-center gap-3">
-      <span className="text-sm text-white/60">얼마나 자신 있어요?</span>
+      <span className="text-sm text-white/50">얼마나 자신 있어요?</span>
       {LEVELS.map(l => (
         <button
           key={l.level}
@@ -26,9 +26,9 @@ export function ConfidenceBar({ value, onChange }: { value: Confidence | null; o
           aria-pressed={value === l.level}
           className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${value === l.level
             ? 'border-hologram-cyan/80 bg-hologram-cyan/20 text-white'
-            : 'border-white/15 text-white/70 hover:border-white/35 hover:text-white'}`}
+            : 'border-white/15 text-white/70 hover:border-white/40 hover:text-white'}`}
         >
-          {l.label} <span className="ml-1 text-xs text-white/40">{l.key}</span>
+          {l.label} <span className="ml-1 text-xs text-white/50">{l.key}</span>
         </button>
       ))}
     </div>
@@ -68,36 +68,36 @@ export function ConfidenceReport({ session, overall, risky, lucky }: {
   const all = calibrate(overall);
   const shown = now ?? all;
   if (!shown && risky.length === 0 && lucky.length === 0) {
-    return <p className="mt-8 text-sm text-white/55">확신도를 3개 이상 고르면 계기판이 움직여요.</p>;
+    return <p className="mt-8 text-sm text-white/50">확신도를 3개 이상 고르면 계기판이 움직여요.</p>;
   }
   return (
-    <section className="mx-auto mt-10 max-w-[40rem] rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-left">
+    <section className="mx-auto mt-10 max-w-[40rem] rounded-2xl border border-white/10 bg-white/[0.04] p-6 text-left">
       <h2 className="text-sm tracking-wide text-hologram-cyan/80">확신도 계기판</h2>
       {shown && (
         <div className="mt-3 flex flex-wrap items-center gap-6">
           <Dial bias={shown.bias} />
           <div className="min-w-[14rem] flex-1">
             <p className="leading-7 text-white/90">{shown.verdict}</p>
-            <ul className="mt-3 space-y-1 text-sm text-white/65">
+            <ul className="mt-3 space-y-1 text-sm text-white/70">
               {shown.levels.filter(l => l.n > 0).map(l => (
                 <li key={l.level}>'{toward(l.label).slice(0, l.label.length)}'{toward(l.label).slice(l.label.length)} 고른 {l.n}개 중 {Math.round((l.rate ?? 0) * 100)}% 정답</li>
               ))}
             </ul>
-            {!now && all && <p className="mt-2 text-xs text-white/45">이번엔 고른 게 적어서 지금까지 전체({all.rated}개)로 보여 줘요.</p>}
-            {now && all && all.rated > now.rated && <p className="mt-2 text-xs text-white/45">지금까지 전체 {all.rated}개: {all.verdict.split('.')[0]}.</p>}
+            {!now && all && <p className="mt-2 text-xs text-white/50">이번엔 고른 게 적어서 지금까지 전체({all.rated}개)로 보여 줘요.</p>}
+            {now && all && all.rated > now.rated && <p className="mt-2 text-xs text-white/50">지금까지 전체 {all.rated}개: {all.verdict.split('.')[0]}.</p>}
           </div>
         </div>
       )}
       {risky.length > 0 && (
         <div className="mt-5">
-          <p className="text-rose-200">자신 있게 틀린 것 {risky.length}개 — 가장 위험한 약점이라 두 번 틀린 것으로 쳐서 약점 목록 앞쪽에 올렸어요.</p>
-          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-white/75">{risky.slice(0, 6).map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <p className="text-danger">자신 있게 틀린 것 {risky.length}개 — 가장 위험한 약점이라 두 번 틀린 것으로 쳐서 약점 목록 앞쪽에 올렸어요.</p>
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-white/70">{risky.slice(0, 6).map((t, i) => <li key={i}>{t}</li>)}</ul>
         </div>
       )}
       {lucky.length > 0 && (
         <div className="mt-4">
-          <p className="text-amber-100">모르는데 맞힌 것 {lucky.length}개 — 운이 좋았던 거라 아직 익힌 걸로 치지 않았어요.</p>
-          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-white/75">{lucky.slice(0, 6).map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <p className="text-warning">모르는데 맞힌 것 {lucky.length}개 — 운이 좋았던 거라 아직 익힌 걸로 치지 않았어요.</p>
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-white/70">{lucky.slice(0, 6).map((t, i) => <li key={i}>{t}</li>)}</ul>
         </div>
       )}
     </section>

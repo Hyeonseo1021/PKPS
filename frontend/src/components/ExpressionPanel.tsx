@@ -50,7 +50,7 @@ export const ExpressionPanel = ({ planetId, language }: { planetId: string; lang
     }
   };
 
-  if (items === null) return <p className="px-1 py-6 text-sm text-white/60">표현 노트를 불러오는 중…</p>;
+  if (items === null) return <p className="px-1 py-6 text-sm text-white/50">표현 노트를 불러오는 중…</p>;
   const notAdded = items.filter(item => !inGlossary(item, terms));
 
   return (
@@ -60,20 +60,20 @@ export const ExpressionPanel = ({ planetId, language }: { planetId: string; lang
         {items.length > 0 && (
           <button
             onClick={() => { setHide(h => !h); setShown(new Set()); }}
-            className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${hide ? 'border-hologram-cyan/50 text-hologram-cyan' : 'border-white/15 text-white/85 hover:bg-white/[0.06]'}`}
+            className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${hide ? 'border-hologram-cyan/50 text-hologram-cyan' : 'border-white/15 text-white/90 hover:bg-white/[0.06]'}`}
           >
             {hide ? '모두 보기' : '고친 표현 가리기'}
           </button>
         )}
         {notAdded.length > 1 && (
-          <button onClick={() => void add(notAdded)} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/85 hover:bg-white/[0.06]">
+          <button onClick={() => void add(notAdded)} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/90 hover:bg-white/[0.06]">
             모두 용어장에 넣기
           </button>
         )}
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {items.length === 0 && !error && (
-        <p className="rounded-xl border border-dashed border-white/[0.12] px-4 py-6 text-sm leading-6 text-white/70">
+        <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-sm leading-6 text-white/70">
           아직 고친 표현이 없어요. 외계인 전화나 발표 연습에서 이 언어로 답하면, AI가 고쳐 준 표현이 여기 모여요.
         </p>
       )}
@@ -82,28 +82,28 @@ export const ExpressionPanel = ({ planetId, language }: { planetId: string; lang
           const covered = hide && !shown.has(item.id);
           const added = inGlossary(item, terms);
           return (
-            <li key={item.id} className="rounded-xl border border-white/[0.06] px-4 py-3">
-              <p className="text-sm text-white/60 line-through decoration-white/30">{item.wrong}</p>
+            <li key={item.id} className="rounded-xl border border-white/10 px-4 py-3">
+              <p className="text-sm text-white/50 line-through decoration-white/30">{item.wrong}</p>
               {covered ? (
                 <button
                   onClick={() => setShown(s => new Set(s).add(item.id))}
-                  className="mt-1 w-full rounded-lg border border-dashed border-white/20 py-2 text-sm text-white/70 hover:border-white/40 hover:text-white"
+                  className="mt-1 w-full rounded-lg border border-dashed border-white/15 py-2 text-sm text-white/70 hover:border-white/40 hover:text-white"
                 >
                   자연스럽게 말하면? 떠올린 뒤 눌러서 확인
                 </button>
               ) : (
                 <>
                   <p className="mt-1 text-white">{item.right}</p>
-                  {item.note && <p className="mt-0.5 text-sm text-white/65">{item.note}</p>}
+                  {item.note && <p className="mt-0.5 text-sm text-white/70">{item.note}</p>}
                 </>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="mr-auto text-xs text-white/50">{[SOURCE[item.source], item.topic, day(item.date)].filter(Boolean).join(' · ')}</span>
                 {!covered && <ListenButton text={item.right} speechTag={speechTag} />}
                 {added ? (
-                  <span className="text-sm text-white/55">용어장에 있음</span>
+                  <span className="text-sm text-white/50">용어장에 있음</span>
                 ) : (
-                  <button onClick={() => void add([item])} className="rounded-full border border-white/15 px-3.5 py-1.5 text-sm text-white/85 hover:border-hologram-cyan/50 hover:text-hologram-cyan">
+                  <button onClick={() => void add([item])} className="rounded-full border border-white/15 px-3.5 py-1.5 text-sm text-white/90 hover:border-hologram-cyan/50 hover:text-hologram-cyan">
                     용어장에 넣기
                   </button>
                 )}

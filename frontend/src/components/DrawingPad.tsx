@@ -167,13 +167,13 @@ export const DrawingPad = ({ initial, onInsert, onCancel }: { initial?: string; 
   };
 
   const chip = (active: boolean) =>
-    `rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`;
+    `rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/[0.1] hover:text-white'}`;
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md">
-      <div className="relative flex max-w-[97vw] flex-col rounded-3xl border border-white/10 bg-[#070b16]/95 p-5 shadow-2xl">
+      <div className="relative flex max-w-[97vw] flex-col rounded-3xl border border-white/10 bg-panel p-5 shadow-2xl">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h3 className="note-serif mr-3 text-xl text-white">{initial ? '손그림 고치기' : '손그림'}</h3>
+          <h3 className="mr-3 text-xl text-white">{initial ? '손그림 고치기' : '손그림'}</h3>
           <button onClick={() => setTool('pen')} className={chip(tool === 'pen')}>펜</button>
           <button onClick={() => setTool('eraser')} className={chip(tool === 'eraser')} title="E 키로도 바꿀 수 있어요">지우개</button>
           <span className="mx-1 h-5 w-px bg-white/15" />
@@ -206,7 +206,7 @@ export const DrawingPad = ({ initial, onInsert, onCancel }: { initial?: string; 
             style={{ aspectRatio: `${WIDTH} / ${HEIGHT}`, width: `min(94vw, calc((100vh - 190px) * ${WIDTH / HEIGHT}))` }}
           />
           {(loading || loadError) && (
-            <p className={`absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-sm ${loadError ? 'text-danger' : 'text-white/60'}`}>
+            <p className={`absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-sm ${loadError ? 'text-danger' : 'text-white/50'}`}>
               {loadError || '그림을 불러오는 중…'}
             </p>
           )}
@@ -214,8 +214,8 @@ export const DrawingPad = ({ initial, onInsert, onCancel }: { initial?: string; 
         <div className="mt-4 flex w-full items-center justify-end gap-4">
           {confirmLeave ? (
             <div role="alertdialog" aria-label="그린 것 버리기" className="flex items-center gap-3">
-              <span className="text-sm text-white/85">그린 것을 버릴까요?</span>
-              <button autoFocus onClick={() => setConfirmLeave(false)} className="rounded-lg px-4 py-2 text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white">계속 그리기</button>
+              <span className="text-sm text-white/90">그린 것을 버릴까요?</span>
+              <button autoFocus onClick={() => setConfirmLeave(false)} className="rounded-lg px-4 py-2 text-sm text-white/70 transition-colors hover:bg-white/[0.1] hover:text-white">계속 그리기</button>
               <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-danger transition-colors hover:bg-danger/10">버리기</button>
             </div>
           ) : (

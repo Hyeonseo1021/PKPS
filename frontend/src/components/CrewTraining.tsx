@@ -7,10 +7,10 @@ import { CREW_NAME, rankOf, reviewScore, type CrewLesson, type CrewResult } from
 
 
 const VERDICT: Record<string, { text: string; tone: string }> = {
-  good: { text: '정확히 고침', tone: 'text-emerald-300' },
-  partly: { text: '거의 맞음', tone: 'text-amber-200' },
-  no: { text: '고친 내용이 달라요', tone: 'text-rose-300' },
-  unknown: { text: '판정하지 못함', tone: 'text-white/55' },
+  good: { text: '정확히 고침', tone: 'text-success' },
+  partly: { text: '거의 맞음', tone: 'text-warning' },
+  no: { text: '고친 내용이 달라요', tone: 'text-danger' },
+  unknown: { text: '판정하지 못함', tone: 'text-white/50' },
 };
 
 /** The training robot: a small hologram ring with a visor face. */
@@ -114,13 +114,13 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
 
   return (
     <div className="fixed inset-0 z-[720] flex items-center justify-center bg-black/75 backdrop-blur-sm p-6" onClick={() => !grading && onClose()}>
-      <div className="custom-scrollbar max-h-[90vh] w-[min(52rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="custom-scrollbar max-h-[90vh] w-[min(52rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-panel p-8 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-4">
           <Rookie mood={mood} />
           <div className="min-w-0">
             <p className="text-sm tracking-wide text-hologram-cyan/80">훈련 로봇 교정</p>
             <h2 className="mt-0.5 text-2xl text-white">{CREW_NAME} · {rank.name}</h2>
-            <p className="text-sm text-white/55">{rank.next ? `${rank.next.name} 업데이트까지 ${rank.next.left}점` : '최신 버전이에요'} · 교정 점수 {points}점</p>
+            <p className="text-sm text-white/50">{rank.next ? `${rank.next.name} 업데이트까지 ${rank.next.left}점` : '최신 버전이에요'} · 교정 점수 {points}점</p>
           </div>
         </div>
 
@@ -128,10 +128,10 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
           <p className="mt-8 animate-pulse text-white/70">{CREW_NAME}가 기록을 학습하고 있어요…</p>
         )}
         {error && !result && (
-          <div className="mt-8 rounded-2xl border border-rose-400/30 bg-rose-500/[0.06] p-5 text-rose-100">
+          <div className="mt-8 rounded-2xl border border-danger/30 bg-danger/[0.06] p-5 text-danger">
             {error}
             <div className="mt-4 flex gap-3">
-              <button onClick={() => again(true)} className="rounded-lg bg-white/10 px-4 py-2 text-sm hover:bg-white/15">다시 시도</button>
+              <button onClick={() => again(true)} className="rounded-lg bg-white/[0.08] px-4 py-2 text-sm hover:bg-white/15">다시 시도</button>
               <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:text-white">닫기</button>
             </div>
           </div>
@@ -139,12 +139,12 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
 
         {lesson && (
           <>
-            <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-              <p className="text-white/85">
+            <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+              <p className="text-white/90">
                 "학습 데이터 <span className="text-white">{lesson.title}</span> 입력 완료. 학습한 내용을 출력합니다. 오작동이 있으면 교정해 주세요."
               </p>
               {!result && (
-                <p className="mt-2 text-sm text-white/55">
+                <p className="mt-2 text-sm text-white/50">
                   오작동 문장이 {lesson.errors}개 숨어 있어요. 오작동 문장을 눌러 표시하고, 바르게 고쳐 적어 주세요. 맞는 문장을 오작동이라고 하면 감점이에요.
                 </p>
               )}
@@ -155,13 +155,13 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                 const on = i in marks;
                 const r = result?.sentences[i];
                 const border = r
-                  ? r.wrong ? (r.marked ? 'border-emerald-400/50 bg-emerald-400/[0.05]' : 'border-rose-400/50 bg-rose-400/[0.05]')
-                    : r.marked ? 'border-amber-300/40 bg-amber-300/[0.04]' : 'border-white/[0.07]'
-                  : on ? 'border-rose-300/60 bg-rose-300/[0.06]' : 'border-white/[0.08] hover:border-white/25';
+                  ? r.wrong ? (r.marked ? 'border-success/50 bg-success/[0.05]' : 'border-danger/50 bg-danger/[0.05]')
+                    : r.marked ? 'border-warning/40 bg-warning/[0.04]' : 'border-white/10'
+                  : on ? 'border-danger/60 bg-danger/[0.06]' : 'border-white/10 hover:border-white/30';
                 return (
                   <li key={i} className={`rounded-2xl border p-4 transition-colors ${border}`}>
                     <button onClick={() => toggle(i)} disabled={!!result || grading} className="flex w-full items-start gap-3 text-left">
-                      <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs ${on ? 'border-rose-300 bg-rose-300/20 text-white' : 'border-white/25 text-white/55'}`}>{i + 1}</span>
+                      <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs ${on ? 'border-danger bg-danger/20 text-white' : 'border-white/30 text-white/50'}`}>{i + 1}</span>
                       <span className={`text-lg leading-8 ${on && !r ? 'text-white line-through decoration-rose-300/70' : 'text-white/90'}`}>{text}</span>
                     </button>
                     {on && !result && (
@@ -169,22 +169,22 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                         autoFocus value={marks[i]} maxLength={400} disabled={grading}
                         onChange={e => setMarks(m => ({ ...m, [i]: e.target.value }))}
                         placeholder="바르게 고친 문장"
-                        className="mt-3 w-full rounded-xl border border-white/12 bg-black/30 px-4 py-2.5 text-white placeholder:text-white/30 focus:border-hologram-cyan/60 focus:outline-none"
+                        className="mt-3 w-full rounded-xl border border-white/10 bg-black/30 px-4 py-2.5 text-white placeholder:text-white/40 focus:border-hologram-cyan/60 focus:outline-none"
                       />
                     )}
                     {r && (r.wrong || r.marked) && (
                       <div className="mt-3 space-y-1.5 pl-9 text-sm leading-6">
-                        {r.wrong && !r.marked && <p className="text-rose-200">놓친 오작동이에요.</p>}
-                        {!r.wrong && r.marked && <p className="text-amber-100">이 문장은 맞는 설명이었어요.</p>}
-                        {r.wrong && <p className="text-white/85"><span className="text-white/50">바른 문장 </span>{r.fix}</p>}
-                        {r.wrong && r.why && <p className="text-white/65"><span className="text-white/45">왜 </span>{r.why}</p>}
+                        {r.wrong && !r.marked && <p className="text-danger">놓친 오작동이에요.</p>}
+                        {!r.wrong && r.marked && <p className="text-warning">이 문장은 맞는 설명이었어요.</p>}
+                        {r.wrong && <p className="text-white/90"><span className="text-white/50">바른 문장 </span>{r.fix}</p>}
+                        {r.wrong && r.why && <p className="text-white/70"><span className="text-white/50">왜 </span>{r.why}</p>}
                         {r.wrong && r.marked && (
                           <p>
-                            <span className="text-white/50">내가 고친 것 </span><span className="text-white/80">{r.given || '(비어 있음)'}</span>
+                            <span className="text-white/50">내가 고친 것 </span><span className="text-white/70">{r.given || '(비어 있음)'}</span>
                             {r.verdict && <span className={`ml-2 ${VERDICT[r.verdict]?.tone ?? ''}`}>{VERDICT[r.verdict]?.text}</span>}
                           </p>
                         )}
-                        {r.wrong && r.marked && r.comment && <p className="text-white/60">{r.comment}</p>}
+                        {r.wrong && r.marked && r.comment && <p className="text-white/50">{r.comment}</p>}
                       </div>
                     )}
                   </li>
@@ -194,16 +194,16 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
 
             {!result ? (
               <div className="mt-6 flex items-center justify-between gap-4">
-                <span className="text-sm text-white/55">표시한 문장 {marked}개</span>
+                <span className="text-sm text-white/50">표시한 문장 {marked}개</span>
                 <div className="flex gap-3">
                   <button onClick={onClose} disabled={grading} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">그만하기</button>
-                  <button onClick={() => void submit()} disabled={grading} className="rounded-xl bg-hologram-cyan/20 px-6 py-2.5 text-white hover:bg-hologram-cyan/30 disabled:opacity-50">
+                  <button onClick={() => void submit()} disabled={grading} className="rounded-xl bg-hologram-cyan px-6 py-2.5 text-black hover:bg-white disabled:opacity-50">
                     {grading ? '교정 결과 확인 중…' : '교정 끝내기'}
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+              <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                 <p className="text-lg text-white">
                   {result.passed ? `"교정 완료. 오작동 없이 다시 학습했어요. 고마워요!"` : `"경고: 아직 오작동이 남아 있어요… 다시 점검이 필요해요."`}
                 </p>
@@ -212,13 +212,13 @@ function Training({ scope, onClose }: { scope: { moonId: string; recordId?: stri
                 </p>
                 {rank.index > before.index && <p className="mt-2 text-hologram-cyan">{CREW_NAME}가 {rank.name} 버전으로 업데이트됐어요!</p>}
                 {saveFailed
-                  ? <p className="mt-2 text-sm text-rose-200">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>
+                  ? <p className="mt-2 text-sm text-danger">결과 일부를 저장하지 못했어요. 백엔드 연결을 확인해 주세요.</p>
                   : null}
-                {error && <p className="mt-2 text-sm text-rose-200">{error}</p>}
+                {error && <p className="mt-2 text-sm text-danger">{error}</p>}
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                   <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-white/70 hover:text-white">닫기</button>
-                  <button onClick={() => again(true)} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]">같은 기록 한 번 더</button>
-                  <button onClick={() => again(false)} className="rounded-xl bg-hologram-cyan/20 px-5 py-2.5 hover:bg-hologram-cyan/30">이 위성의 다른 기록으로</button>
+                  <button onClick={() => again(true)} className="rounded-xl border border-white/15 px-4 py-2.5 text-white/90 hover:bg-white/[0.06]">같은 기록 한 번 더</button>
+                  <button onClick={() => again(false)} className="rounded-xl bg-hologram-cyan px-5 py-2.5 text-black hover:bg-white">이 위성의 다른 기록으로</button>
                 </div>
               </div>
             )}

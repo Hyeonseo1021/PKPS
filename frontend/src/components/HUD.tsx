@@ -7,22 +7,28 @@ import { SearchPalette } from './SearchPalette';
 import { SpaceEventLayer } from './SpaceEventLayer';
 import { FeatureGuide } from './FeatureGuide';
 
-const barButton = 'flex h-9 items-center rounded-xl px-3.5 text-sm text-white/80 transition-colors hover:bg-white/[0.07] hover:text-white';
+const barButton = 'flex h-9 items-center rounded-xl px-3.5 text-sm text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white';
 
 /** A few things under one name on the bar. */
 function BarMenu({ name, items }: { name: string; items: [string, () => void][] }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
   return (
     <div className="relative">
       <button onClick={() => setOpen(o => !o)} aria-expanded={open} className={`${barButton} ${open ? 'bg-white/[0.08] text-white' : ''}`}>
-        {name} <span className="ml-1 text-white/45" aria-hidden="true">▾</span>
+        {name} <span className="ml-1 text-white/50" aria-hidden="true">▾</span>
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="absolute right-0 top-12 z-20 w-44 rounded-2xl border border-white/10 bg-[#070b16]/95 p-1.5 shadow-2xl">
+          <div className="absolute right-0 top-12 z-20 w-44 rounded-2xl border border-white/10 bg-panel p-1.5 shadow-2xl">
             {items.map(([item, act]) => (
-              <button key={item} onClick={() => { setOpen(false); act(); }} className="block w-full rounded-xl px-3.5 py-2.5 text-left text-sm text-white/92 hover:bg-white/[0.07]">{item}</button>
+              <button key={item} onClick={() => { setOpen(false); act(); }} className="block w-full rounded-xl px-3.5 py-2.5 text-left text-sm text-white/90 hover:bg-white/[0.06]">{item}</button>
             ))}
           </div>
         </>
@@ -89,17 +95,17 @@ export const HUD = ({ children }: { children: ReactNode }) => {
       <div inert={isOverlayOpen} className={`absolute inset-0 z-50 pointer-events-none transition-all duration-700 ${hudOpacity}`}>
 
         {/* 1. TOP LEFT: 사이드바 & 상태창 (깔끔한 라운드 박스) */}
-        <div className={`absolute top-6 left-6 flex items-center gap-4 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+        <div className={`absolute top-14 left-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`}>
           <button
             onClick={toggleSidebar}
-            className="w-12 h-12 flex flex-col justify-center items-center gap-1.5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 hover:border-hologram-cyan/50 transition-all duration-300 group"
+            className="w-12 h-12 flex flex-col justify-center items-center gap-1.5 rounded-2xl bg-white/[0.04] backdrop-blur-md border border-white/10 hover:border-hologram-cyan/50 transition-all duration-300 group"
           >
             <span className={`w-5 h-[2px] bg-white/80 group-hover:bg-hologram-cyan transition-all duration-300 ${isSidebarOpen ? 'rotate-45 translate-y-[8px]' : ''}`}></span>
             <span className={`w-5 h-[2px] bg-white/80 group-hover:bg-hologram-cyan transition-all duration-300 ${isSidebarOpen ? 'opacity-0' : ''}`}></span>
             <span className={`w-5 h-[2px] bg-white/80 group-hover:bg-hologram-cyan transition-all duration-300 ${isSidebarOpen ? '-rotate-45 -translate-y-[8px]' : ''}`}></span>
           </button>
 
-          <div className="h-12 px-5 flex items-center gap-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-sm">
+          <div className="h-12 px-5 flex items-center gap-4 rounded-2xl bg-white/[0.04] backdrop-blur-md border border-white/10 text-sm">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-hologram-cyan animate-pulse"></span>
               <span className="text-white/90">{username ? `${username}의 우주` : '나의 우주'} <span className="text-white/50">· 행성 {planetCount}개</span></span>
@@ -119,11 +125,11 @@ export const HUD = ({ children }: { children: ReactNode }) => {
         {/* 2. TOP RIGHT: 설정 (창 최소화·닫기는 맨 위 오른쪽의 기본 창 버튼) */}
         <div className={`absolute top-14 right-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`} style={{ WebkitAppRegion: 'no-drag' } as any}>
           {/* One bar in groups: find · learn and look around · help and settings. */}
-          <div className="flex h-12 items-center gap-0.5 rounded-2xl border border-white/10 bg-white/5 px-1.5 backdrop-blur-md">
+          <div className="flex h-12 items-center gap-0.5 rounded-2xl border border-white/10 bg-white/[0.04] px-1.5 backdrop-blur-md">
             <button onClick={() => setSearchOpen(true)} className={barButton}>
-              검색 <kbd className="ml-1.5 rounded-md border border-white/10 px-1.5 text-xs text-white/50">Ctrl K</kbd>
+              검색 <kbd className="ml-1.5 rounded-md border border-white/10 px-1.5 font-sans text-xs text-white/50">Ctrl K</kbd>
             </button>
-            <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
+            <span className="mx-1 h-5 w-px bg-white/[0.08]" aria-hidden="true" />
             <button onClick={() => openSim({})} className={barButton}>시뮬레이션 실험실</button>
             <BarMenu name="둘러보기" items={[
               ['집중 항해', () => setFocusOpen(true)],
@@ -134,7 +140,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
               ['훈장', () => setBadgeCaseOpen(true)],
               ['주간 보고서', () => setWeeklyOpen(true)],
             ]} />
-            <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
+            <span className="mx-1 h-5 w-px bg-white/[0.08]" aria-hidden="true" />
             <button onClick={() => setShowGuide(true)} title="기능 안내" aria-label="기능 안내" className={`${barButton} w-9 justify-center px-0`}>?</button>
             <button onClick={() => setShowSettings(true)} className={barButton}>설정</button>
           </div>
@@ -144,12 +150,10 @@ export const HUD = ({ children }: { children: ReactNode }) => {
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-3 h-14 px-8 rounded-full bg-hologram-cyan/10 backdrop-blur-md border border-hologram-cyan/30 hover:bg-hologram-cyan/20 hover:border-hologram-cyan/80 transition-all duration-300 shadow-[0_0_15px_rgba(var(--accent-rgb),0.1)] hover:shadow-[0_0_25px_rgba(var(--accent-rgb),0.2)] group"
+            className="flex h-12 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-6 text-white/90 backdrop-blur-md transition-colors hover:border-hologram-cyan/60 hover:text-white"
           >
-            <span className="text-hologram-cyan text-xl font-normal mb-0.5 group-hover:scale-110 transition-transform">+</span>
-            <span className="text-hologram-cyan text-md font-medium pt-0.5 group-hover:text-white transition-colors">
-              새로운 행성 추가
-            </span>
+            <span className="text-lg text-hologram-cyan" aria-hidden="true">+</span>
+            새로운 행성 추가
           </button>
         </div>
 

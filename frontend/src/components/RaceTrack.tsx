@@ -14,7 +14,7 @@ export function RaceTrack({ ghost, share, seconds }: { ghost: Run; share: number
   return (
     <div className="mx-10 mt-3">
       <div className="relative h-9">
-        <div className="absolute left-0 right-0 top-1/2 h-px bg-white/10" />
+        <div className="absolute left-0 right-0 top-1/2 h-px bg-white/[0.08]" />
         <div className="absolute top-0 -translate-x-1/2 transition-[left] duration-500" style={{ left: `${ghostAt * 100}%` }}><Ship ghost /></div>
         <div className="absolute bottom-0 -translate-x-1/2 transition-[left] duration-300" style={{ left: `${share * 100}%` }}><Ship /></div>
       </div>

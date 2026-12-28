@@ -24,7 +24,7 @@ export function OsView({ rig, controls, state, onChange }: { rig: Rig; controls:
   const load = os.loads[0];
 
   return (
-    <div className="flex aspect-[640/372] flex-col justify-between gap-5 rounded-2xl border border-white/12 bg-[#05070f] px-7 py-6">
+    <div className="flex aspect-[640/372] flex-col justify-between gap-5 rounded-2xl border border-white/10 bg-base px-7 py-6">
       <div>
         <div className="flex h-9 items-center justify-between"><h2>CPU 코어</h2>
           {controls.apps.includes('game') && controls.apps.includes('render') && <Pick label="먼저 줄 곳" value={controls.gameFirst} options={[[false, '차례대로'], [true, '게임']]} onPick={gameFirst => onChange({ gameFirst })} />}
@@ -34,14 +34,14 @@ export function OsView({ rig, controls, state, onChange }: { rig: Rig; controls:
             const t = os.threads.find(c => c.core === i);
             const stuck = t && paging(t.owner);
             return (
-              <li key={i} title={stuck ? '페이지를 기다리느라 멈춰 있어요' : undefined} className={`relative h-10 overflow-hidden whitespace-nowrap rounded-md border text-center text-sm leading-9 ${t ? '' : 'border-white/12'}`} style={t ? tint(t.owner, stuck ? 0.08 : 0.45) : undefined}>
-                {t && <span className={stuck ? 'text-white/45' : ''}>{LOOK[t.owner].short}</span>}
+              <li key={i} title={stuck ? '페이지를 기다리느라 멈춰 있어요' : undefined} className={`relative h-10 overflow-hidden whitespace-nowrap rounded-md border text-center text-sm leading-9 ${t ? '' : 'border-white/10'}`} style={t ? tint(t.owner, stuck ? 0.08 : 0.45) : undefined}>
+                {t && <span className={stuck ? 'text-white/50' : ''}>{LOOK[t.owner].short}</span>}
                 {t && !stuck && <span className="absolute bottom-0 left-0 h-0.5 bg-white/80" style={{ width: `${(100 * Math.max(0, os.sliceLeft)) / SLICE}%` }} />}
               </li>
             );
           })}
         </ul>
-        <div className="mt-3 flex h-6 items-center gap-1.5 overflow-hidden text-sm text-white/60">
+        <div className="mt-3 flex h-6 items-center gap-1.5 overflow-hidden text-sm text-white/50">
           {ready.length > 0 && <><span className="mr-1 shrink-0">기다리는 줄</span>{ready.slice(0, 7).map(t => <Chip key={`${t.owner}${t.n}`} owner={t.owner} text={LOOK[t.owner].short} />)}{ready.length > 7 && <span>+{ready.length - 7}</span>}</>}
         </div>
       </div>
@@ -56,7 +56,7 @@ export function OsView({ rig, controls, state, onChange }: { rig: Rig; controls:
               style={f ? tint(f.owner, 0.12 + 0.5 * Math.exp(-(os.time - f.usedAt) / 6)) : undefined}>{f && LOOK[f.owner].short}</li>
           ))}
         </ul>
-        <p className="mt-3 h-6 truncate text-sm text-white/60">{load
+        <p className="mt-3 h-6 truncate text-sm text-white/50">{load
           ? <><span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-warning" />{LOOK[load.owner].name}의 페이지를 {DISKS[rig.disk].name}에서 읽는 중</>
           : full ? '테두리가 있는 칸이 다음에 밀려나요.' : ''}{os.evictions > 0 && <span className="ml-3">페이지 폴트 {os.faults}번</span>}</p>
       </div>

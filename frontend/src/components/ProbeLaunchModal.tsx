@@ -33,12 +33,12 @@ export const ProbeLaunchModal = ({ planetId, moonId, onClose }: { planetId: stri
   };
   const toggle = (kind: SupplyKind) => setKinds(list => (list.includes(kind) ? list.filter(k => k !== kind) : [...list, kind]));
   const card = (active: boolean) =>
-    `flex-1 rounded-xl border p-4 text-left transition-colors ${active ? 'border-hologram-cyan/60 bg-white/[0.06]' : 'border-white/[0.1] hover:border-white/25'}`;
+    `flex-1 rounded-xl border p-4 text-left transition-colors ${active ? 'border-hologram-cyan/60 bg-white/[0.08]' : 'border-white/10 hover:border-white/30'}`;
 
   return (
     <div className="fixed inset-0 z-[920] flex items-center justify-center bg-black/70 backdrop-blur-sm pointer-events-auto" onClick={onClose}>
-      <div role="dialog" aria-label="탐사선 보내기" className="w-[min(94vw,52rem)] rounded-3xl border border-white/10 bg-[#070b16]/95 p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
-        <p className="text-sm text-white/60">{planet.name} 관제소</p>
+      <div role="dialog" aria-label="탐사선 보내기" className="w-[min(94vw,52rem)] rounded-3xl border border-white/10 bg-panel p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <p className="text-sm text-white/50">{planet.name} 관제소</p>
         <h2 className="mt-1 text-2xl text-white">탐사선 보내기</h2>
 
         <div className="mt-5 flex gap-3">
@@ -60,15 +60,15 @@ export const ProbeLaunchModal = ({ planetId, moonId, onClose }: { planetId: stri
                 <p className="text-sm text-white/70">이번에 살펴볼 약점 {weak.length}곳</p>
                 <ul className="mt-2 flex flex-col gap-1.5">
                   {weak.map(w => (
-                    <li key={`${w.kind}:${w.id}`} className="flex items-baseline justify-between gap-3 rounded-lg border border-white/[0.08] px-3 py-2 text-sm">
+                    <li key={`${w.kind}:${w.id}`} className="flex items-baseline justify-between gap-3 rounded-lg border border-white/10 px-3 py-2 text-sm">
                       <span className="truncate text-white">{w.title}<span className="ml-2 text-white/50">{w.kind === 'term' ? '용어' : '기록'}</span></span>
-                      <span className="shrink-0 text-white/60">{w.reasons.join(' · ')}</span>
+                      <span className="shrink-0 text-white/50">{w.reasons.join(' · ')}</span>
                     </li>
                   ))}
                 </ul>
               </>
             ) : (
-              <p className="rounded-lg border border-dashed border-white/[0.12] px-4 py-4 text-sm text-white/70">이 행성에는 지금 약점이 없어요. 연습하다 틀리거나 복습이 밀리면 여기서 보강할 수 있어요.</p>
+              <p className="rounded-lg border border-dashed border-white/10 px-4 py-4 text-sm text-white/70">이 행성에는 지금 약점이 없어요. 연습하다 틀리거나 복습이 밀리면 여기서 보강할 수 있어요.</p>
             )}
           </div>
         )}
@@ -77,7 +77,7 @@ export const ProbeLaunchModal = ({ planetId, moonId, onClose }: { planetId: stri
           <div className="mt-5 flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm text-white/70">
               어느 위성으로?
-              <select value={target} onChange={e => setTarget(e.target.value)} className="rounded-lg border border-white/[0.12] bg-black/30 px-3 py-2 text-white outline-none focus:border-white/30">
+              <select value={target} onChange={e => setTarget(e.target.value)} className="rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-white outline-none focus:border-white/30">
                 {planet.moons.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </label>
@@ -89,7 +89,7 @@ export const ProbeLaunchModal = ({ planetId, moonId, onClose }: { planetId: stri
                     key={k.kind}
                     onClick={() => toggle(k.kind)}
                     aria-pressed={kinds.includes(k.kind)}
-                    className={`rounded-full border px-3.5 py-1.5 text-sm transition-colors ${kinds.includes(k.kind) ? 'border-hologram-cyan/60 bg-hologram-cyan/10 text-white' : 'border-white/15 text-white/60 hover:text-white'}`}
+                    className={`rounded-full border px-3.5 py-1.5 text-sm transition-colors ${kinds.includes(k.kind) ? 'border-hologram-cyan/60 bg-hologram-cyan/10 text-white' : 'border-white/15 text-white/50 hover:text-white'}`}
                   >
                     {k.label}
                   </button>

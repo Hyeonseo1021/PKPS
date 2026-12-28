@@ -50,7 +50,7 @@ export function TablePicker({ onPick, onClose }: { onPick: (rows: number, cols: 
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="absolute left-0 top-full z-30 mt-2 rounded-xl border border-white/12 bg-[#0b0f1c] p-3 shadow-2xl" onMouseDown={e => e.preventDefault()}>
+    <div className="absolute left-0 top-full z-30 mt-2 rounded-xl border border-white/10 bg-panel p-3 shadow-2xl" onMouseDown={e => e.preventDefault()}>
       <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${MAX_PICK.cols}, 1.25rem)` }}>
         {Array.from({ length: MAX_PICK.rows * MAX_PICK.cols }, (_, i) => {
           const r = Math.floor(i / MAX_PICK.cols) + 1, c = (i % MAX_PICK.cols) + 1;
@@ -60,12 +60,12 @@ export function TablePicker({ onPick, onClose }: { onPick: (rows: number, cols: 
               key={i} aria-label={`${r}행 ${c}열`}
               onMouseEnter={() => setHover({ rows: r, cols: c })}
               onClick={() => onPick(r, c)}
-              className={`h-5 w-5 rounded-sm border ${on ? 'border-hologram-cyan/80 bg-hologram-cyan/25' : 'border-white/15 bg-white/[0.03]'}`}
+              className={`h-5 w-5 rounded-sm border ${on ? 'border-hologram-cyan/80 bg-hologram-cyan/25' : 'border-white/15 bg-white/[0.04]'}`}
             />
           );
         })}
       </div>
-      <p className="mt-2 text-center text-xs text-white/60">{hover.rows}행 × {hover.cols}열 · 첫 줄은 머리글</p>
+      <p className="mt-2 text-center text-xs text-white/50">{hover.rows}행 × {hover.cols}열 · 첫 줄은 머리글</p>
     </div>
   );
 }
@@ -239,26 +239,26 @@ export const NoteTableTools = ({ editorRef, disabled }: { editorRef: RefObject<H
     return () => editor.removeEventListener('keydown', onKey);
   }, [editorRef, disabled, addRow]);
 
-  const button = 'rounded-md px-2 py-1 text-xs text-white/80 hover:bg-white/[0.08] hover:text-white';
+  const button = 'rounded-md px-2 py-1 text-xs text-white/70 hover:bg-white/[0.1] hover:text-white';
   return (
     <div ref={layer} className="pointer-events-none absolute inset-0">
       {box && !disabled && (
         <div
-          className="pointer-events-auto absolute z-20 flex items-center gap-0.5 whitespace-nowrap rounded-lg border border-white/12 bg-[#0b0f1c]/95 p-1 shadow-xl"
+          className="pointer-events-auto absolute z-20 flex items-center gap-0.5 whitespace-nowrap rounded-lg border border-white/10 bg-panel p-1 shadow-xl"
           style={{ top: box.top - 42, left: box.left }}
           onMouseDown={e => e.preventDefault()}
         >
-          <span className="px-1.5 text-xs text-white/45">행</span>
+          <span className="px-1.5 text-xs text-white/50">행</span>
           <button className={button} title="위에 행 추가" onClick={() => addRow(false)}>위에</button>
           <button className={button} title="아래에 행 추가 (마지막 칸에서 Tab)" onClick={() => addRow(true)}>아래에</button>
           <button className={button} title="이 행 지우기" onClick={removeRow}>빼기</button>
           <span className="mx-1 h-4 w-px bg-white/15" />
-          <span className="px-1.5 text-xs text-white/45">열</span>
+          <span className="px-1.5 text-xs text-white/50">열</span>
           <button className={button} title="왼쪽에 열 추가" onClick={() => addColumn(false)}>왼쪽</button>
           <button className={button} title="오른쪽에 열 추가" onClick={() => addColumn(true)}>오른쪽</button>
           <button className={button} title="이 열 지우기" onClick={removeColumn}>빼기</button>
           <span className="mx-1 h-4 w-px bg-white/15" />
-          <button className={`${button} hover:text-rose-200`} title="표 전체 지우기" onClick={() => press('table', removeTable)}>{armed ? '한 번 더 누르면 지워요' : '표 지우기'}</button>
+          <button className={`${button} hover:text-danger`} title="표 전체 지우기" onClick={() => press('table', removeTable)}>{armed ? '한 번 더 누르면 지워요' : '표 지우기'}</button>
         </div>
       )}
     </div>

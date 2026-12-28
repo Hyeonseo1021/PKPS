@@ -77,7 +77,7 @@ export const MainPlanetDashboard = () => {
   return (
     <>
       {/* 우측 플로팅 패널 (여백을 주고 라운드 처리) */}
-      <div className="absolute right-8 top-8 bottom-8 w-[540px] p-8 pointer-events-auto flex flex-col bg-[#05080d]/90 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] z-40 font-sans transition-all duration-500">
+      <div className="absolute right-8 top-8 bottom-8 w-[540px] p-8 pointer-events-auto flex flex-col bg-panel backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] z-40 font-sans transition-all duration-500">
 
         {/* 헤더 영역 */}
         <div className="flex justify-between items-start mb-8 pb-5 border-b border-white/10">
@@ -86,10 +86,10 @@ export const MainPlanetDashboard = () => {
               {planet.name}
             </h1>
           </div>
-          <div className="flex gap-2 mt-1">
+          <div className="mt-1 flex">
             <button
               onClick={() => setShowEditPlanet(true)}
-              className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/78 hover:bg-white/10 hover:text-white transition-all text-sm"
+              className="rounded-xl px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
               수정
             </button>
@@ -102,7 +102,7 @@ export const MainPlanetDashboard = () => {
                 }
               }}
               disabled={isDeleting}
-              className="px-4 py-2.5 rounded-xl bg-danger/10 border border-danger/20 text-danger hover:bg-danger/20 hover:text-danger hover:border-danger/40 transition-all text-sm"
+              className="rounded-xl px-3 py-2 text-sm text-white/70 transition-colors hover:bg-danger/10 hover:text-danger"
             >
               삭제
             </button>
@@ -114,19 +114,19 @@ export const MainPlanetDashboard = () => {
         {/* 스크롤 가능한 콘텐츠 영역 */}
         <div className="flex flex-col gap-4 flex-1 overflow-y-auto custom-scrollbar pr-1">
           <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl border border-white/[0.06] bg-black/20 p-4">
-              <p className="text-base text-white/65">위성</p>
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <p className="text-base text-white/70">위성</p>
               <p className="mt-1 text-4xl text-white">{planet.moons.length}</p>
             </div>
             <button
               onClick={() => openPractice({ kind: 'planet', planetId: planet.id })}
-              className="rounded-2xl border border-white/[0.06] bg-black/20 p-4 text-left transition-colors hover:border-white/25"
+              className="rounded-2xl border border-white/10 bg-black/20 p-4 text-left transition-colors hover:border-white/30"
             >
-              <p className="text-base text-white/65">복습 대기</p>
+              <p className="text-base text-white/70">복습 대기</p>
               <p className="mt-1 text-4xl text-white">{recordsLoadError ? '—' : dueCount + dueTermCount}</p>
             </button>
-            <div className="rounded-2xl border border-white/[0.06] bg-black/20 p-4">
-              <p className="text-base text-white/65">이해도</p>
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <p className="text-base text-white/70">이해도</p>
               <p className="mt-1 text-4xl text-white">{recordsLoadError || averageUnderstanding === null ? '—' : `${averageUnderstanding}%`}</p>
             </div>
           </div>
@@ -151,12 +151,12 @@ export const MainPlanetDashboard = () => {
           </ActionGroup>
 
           <section>
-            <h3 className="mb-2 text-base text-white/55">위성 {planet.moons.length}</h3>
-            <div className="rounded-2xl border border-white/5 bg-black/20">
+            <h3 className="mb-2 text-base text-white/50">위성 {planet.moons.length}</h3>
+            <div className="rounded-2xl border border-white/10 bg-black/20">
               <OrbitMapPanel />
               <button
                 onClick={() => setShowAddMoon(true)}
-                className="mx-5 mb-5 w-[calc(100%-2.5rem)] rounded-2xl border border-dashed border-white/20 py-3 text-base text-white/80 transition-colors hover:border-white/35 hover:bg-white/[0.05] hover:text-white"
+                className="mx-5 mb-5 w-[calc(100%-2.5rem)] rounded-2xl border border-dashed border-white/15 py-3 text-base text-white/70 transition-colors hover:border-white/40 hover:bg-white/[0.06] hover:text-white"
               >
                 + 새로운 위성 띄우기
               </button>
@@ -168,11 +168,11 @@ export const MainPlanetDashboard = () => {
       {/* 모달 컴포넌트들 */}
       {wordsOpen && createPortal(
         <div className="fixed inset-0 z-[880] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm pointer-events-auto" onClick={() => setWordsOpen(null)}>
-          <div className="flex max-h-[88vh] w-[min(52rem,94vw)] flex-col rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="flex max-h-[88vh] w-[min(52rem,94vw)] flex-col rounded-3xl border border-white/10 bg-panel p-8 text-white shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="mb-5 flex items-center justify-between gap-4">
               <div className="flex items-center gap-1 rounded-xl bg-black/30 p-1">
                 {(foreign ? ['glossary', 'expressions'] as const : ['glossary'] as const).map(id => (
-                  <button key={id} onClick={() => setWordsOpen(id)} className={`rounded-lg px-4 py-2 text-base transition-colors ${wordsOpen === id ? 'bg-white/[0.1] text-white' : 'text-white/65 hover:text-white'}`}>
+                  <button key={id} onClick={() => setWordsOpen(id)} className={`rounded-lg px-4 py-2 text-base transition-colors ${wordsOpen === id ? 'bg-white/[0.08] text-white' : 'text-white/70 hover:text-white'}`}>
                     {id === 'glossary' ? `${planet.name} 용어장 ${planetTermCount}` : '표현 노트'}
                   </button>
                 ))}

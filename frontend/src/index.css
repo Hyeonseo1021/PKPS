@@ -4,6 +4,8 @@
 /*
  * Starlight palette. Every colour in the app comes from these variables
  * (Tailwind: hologram-cyan = accent, hologram-blue = accent-2, base, panel, success, warning, danger).
+ * White over the dark is used in few steps: text 90 / 70 / 50, lines 10 / 15, fills 0.04 / 0.08 (hover 0.06 / 0.1).
+ * Windows and cards on the page are bg-panel, full-screen pages bg-base.
  * The *-rgb triples are for rgba(var(--x-rgb), alpha) in glows and gradients.
  * Difficulty colours live in getDifficultyColor (appStore.ts), the 3D background in CosmicScene.tsx.
  */
@@ -35,6 +37,9 @@ body {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  /* Korean lines break between words. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .slider-thumb-cyan::-webkit-slider-thumb {
@@ -43,8 +48,8 @@ body {
   width: 15px;
   height: 15px;
   background: var(--accent);
+  border-radius: 50%;
   cursor: pointer;
-  box-shadow: 0 0 10px rgba(var(--accent-rgb),0.5);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -304,13 +309,10 @@ body {
   from { opacity: 0; transform: translateY(6px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
-[class*="bg-[#070b16]/95"].rounded-3xl { animation: pop-in 0.18s ease-out; }
-
-/* Main buttons glow a little on hover. */
-button.bg-hologram-cyan:not(:disabled):hover { box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35); }
+.bg-panel.rounded-3xl { animation: pop-in 0.18s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
-  [class*="bg-[#070b16]/95"].rounded-3xl { animation: none; }
+  .bg-panel.rounded-3xl { animation: none; }
 }
 
 /* Simulation lab: current running along the circuit's wires. */

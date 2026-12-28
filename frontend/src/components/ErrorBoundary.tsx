@@ -26,7 +26,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="fixed inset-0 bg-red-900/90 text-white flex flex-col items-center justify-center p-10 z-[9999]">
+        <div className="fixed inset-0 bg-danger/90 text-white flex flex-col items-center justify-center p-10 z-[9999]">
           <h1 className="text-3xl font-bold mb-4">화면에 문제가 생겼어요</h1>
           <p className="text-xl mb-4">리액트 컴포넌트 렌더링 중 오류가 발생했습니다.</p>
           <pre className="bg-black/50 p-4 rounded text-left overflow-auto max-w-full">

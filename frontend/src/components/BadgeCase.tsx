@@ -76,30 +76,30 @@ function Case({ ctx, earnedAt, onClose }: { ctx: BadgeContext; earnedAt: Record<
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[740] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={onClose}>
-      <div className="custom-scrollbar max-h-[90vh] w-[min(60rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-[#070b16]/95 p-8 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="custom-scrollbar max-h-[90vh] w-[min(60rem,96vw)] overflow-y-auto rounded-3xl border border-white/10 bg-panel p-8 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-baseline justify-between">
           <div>
             <p className="text-sm tracking-wide text-hologram-cyan/80">항해 훈장</p>
             <h2 className="mt-1 text-3xl text-white">{states.filter(s => s.earned).length} / {states.length}</h2>
           </div>
-          <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-white/65 hover:text-white">닫기</button>
+          <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-white/70 hover:text-white">닫기</button>
         </div>
         {groups.map(group => (
           <section key={group} className="mt-7">
-            <h3 className="text-sm text-white/55">{group}</h3>
+            <h3 className="text-sm text-white/50">{group}</h3>
             <ul className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
               {states.filter(s => s.badge.group === group).map(s => (
-                <li key={s.badge.id} className={`flex items-center gap-3 rounded-2xl border p-3 ${s.earned ? 'border-white/15 bg-white/[0.04]' : 'border-white/[0.06]'}`}>
+                <li key={s.badge.id} className={`flex items-center gap-3 rounded-2xl border p-3 ${s.earned ? 'border-white/15 bg-white/[0.04]' : 'border-white/10'}`}>
                   <Medal group={group} earned={s.earned} />
                   <div className="min-w-0 flex-1">
-                    <p className={s.earned ? 'text-white' : 'text-white/55'}>{s.badge.name}</p>
+                    <p className={s.earned ? 'text-white' : 'text-white/50'}>{s.badge.name}</p>
                     <p className="text-xs leading-5 text-white/50">{s.badge.desc}</p>
                     {s.earned
                       ? earnedAt[s.badge.id] && <p className="text-xs text-white/35">{localDate(earnedAt[s.badge.id])}</p>
                       : (
                         <div className="mt-1.5 flex items-center gap-2">
                           <span className="h-1 flex-1 rounded-full bg-white/[0.08]"><span className="block h-full rounded-full" style={{ width: `${s.progress * 100}%`, background: GROUP_HUE[group] }} /></span>
-                          <span className="text-xs tabular-nums text-white/45">{Math.min(s.value, s.badge.goal)}/{s.badge.goal}</span>
+                          <span className="text-xs tabular-nums text-white/50">{Math.min(s.value, s.badge.goal)}/{s.badge.goal}</span>
                         </div>
                       )}
                   </div>
@@ -168,10 +168,10 @@ export const BadgeLayer = () => {
       {toast && (
         <button
           onClick={() => { setToast(null); setOpen(true); }}
-          className="fixed bottom-28 right-8 z-[750] flex items-center gap-3 rounded-2xl border border-amber-200/30 bg-[#0b0f1c]/95 px-5 py-4 text-left shadow-2xl backdrop-blur"
+          className="fixed bottom-28 right-8 z-[750] flex items-center gap-3 rounded-2xl border border-warning/30 bg-panel px-5 py-4 text-left shadow-2xl backdrop-blur"
         >
           <Medal group="항해" earned size={40} />
-          <span><span className="block text-sm text-amber-200">{toast.title}</span><span className="block text-white">{toast.text}</span></span>
+          <span><span className="block text-sm text-warning">{toast.title}</span><span className="block text-white">{toast.text}</span></span>
         </button>
       )}
       {open && ctx && <Case ctx={ctx} earnedAt={saved ?? {}} onClose={() => setOpen(false)} />}

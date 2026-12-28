@@ -234,13 +234,13 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
         {/* 2. 상단 UI (클린 글래스모피즘 알림창) */}
         <div className="relative z-20 flex justify-between items-start p-10 w-full pointer-events-none">
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-4 bg-white/5 backdrop-blur-xl px-6 py-3 rounded-full border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
+            <div className="flex items-center gap-4 bg-white/[0.04] backdrop-blur-xl px-6 py-3 rounded-full border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
               <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444] animate-pulse shadow-[0_0_12px_rgba(var(--danger-rgb),0.9)]" />
-              <span className="text-white/95 text-sm font-medium pt-px">통화 중</span>
+              <span className="text-white/90 text-sm font-medium pt-px">통화 중</span>
             </div>
             {persona && (
-              <div className="self-start rounded-full border border-white/10 bg-white/5 px-5 py-2 backdrop-blur-md">
-                <p className="text-sm text-white/90">{persona.name} <span className="text-white/55">· {persona.title}</span></p>
+              <div className="self-start rounded-full border border-white/10 bg-white/[0.04] px-5 py-2 backdrop-blur-md">
+                <p className="text-sm text-white/90">{persona.name} <span className="text-white/50">· {persona.title}</span></p>
               </div>
             )}
             <div className="bg-hologram-cyan/10 backdrop-blur-md px-5 py-2 rounded-full border border-hologram-cyan/20 self-start">
@@ -265,10 +265,10 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
 
           {/* Alien Dialogue Box (둥근 유리 패널) */}
           <div className="w-full max-w-4xl flex flex-col gap-4 pointer-events-auto">
-            <div className="p-10 bg-white/5 border border-white/10 rounded-[40px] backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] flex flex-col transition-all duration-500">
+            <div className="p-10 bg-white/[0.04] border border-white/10 rounded-[40px] backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] flex flex-col transition-all duration-500">
               <div className="flex items-center gap-3 mb-5">
                 <div className="w-2 h-2 rounded-full bg-hologram-cyan shadow-[0_0_8px_var(--accent)] animate-pulse" />
-                <p className="text-white/60 text-xs font-medium">연결됨</p>
+                <p className="text-white/50 text-xs font-medium">연결됨</p>
                 {inFollowUp && (status === 'questioning' || status === 'answering') && (
                   <span className="ml-auto rounded-full border border-hologram-blue/30 bg-hologram-blue/10 px-4 py-1 text-xs font-medium text-hologram-blue">
                     꼬리 질문 {followUps.length + 1} / {MAX_FOLLOW_UPS}
@@ -281,7 +281,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                   {subject(persona?.name ?? '외계인')} 기억하는 지난 통화 · {memoryDate(memory.date)} · {memory.score}점
                 </p>
               )}
-              <p role={status === 'error' ? 'alert' : undefined} className="text-white/95 text-2xl font-normal tracking-wide leading-relaxed">
+              <p role={status === 'error' ? 'alert' : undefined} className="text-white/90 text-2xl font-normal tracking-wide leading-relaxed">
                 {status === 'connecting' && "AI가 학습 기록을 읽고 질문을 만들고 있습니다..."}
                 {(status === 'questioning' || status === 'answering') && question}
                 {status === 'evaluating' && "답변을 듣고 생각하는 중입니다..."}
@@ -307,7 +307,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                 <div className="mt-8 flex items-center">
                   <div className="bg-hologram-cyan/10 px-6 py-3 border border-hologram-cyan/30 text-hologram-cyan text-sm font-bold rounded-full flex items-center gap-3">
                     <span>이해도 점수</span>
-                    <span className="text-white/45">|</span>
+                    <span className="text-white/50">|</span>
                     <span className="text-lg text-white">{score} <span className="text-hologram-cyan/50 text-sm">/ 5</span></span>
                   </div>
                 </div>
@@ -331,7 +331,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                   : recorder.state === 'transcribing'
                     ? '말한 내용을 받아쓰는 중입니다...'
                     : `마이크 버튼을 눌러 ${studyLanguage.label}로 말하거나, 직접 답변을 입력하세요. 받아쓴 내용은 고칠 수 있습니다.`}
-                className="w-full h-32 bg-transparent text-white/95 p-6 outline-none resize-none font-normal leading-relaxed placeholder:text-white/35 text-lg custom-scrollbar"
+                className="w-full h-32 bg-transparent text-white/90 p-6 outline-none resize-none font-normal leading-relaxed placeholder:text-white/40 text-lg custom-scrollbar"
               />
               {recorder.error && <p role="alert" className="px-6 pb-2 text-sm text-danger">{recorder.error}</p>}
               <div className="flex items-center justify-between gap-3 p-2 shrink-0">
@@ -342,7 +342,7 @@ const AlienEncounterContent = ({ activeMoonId, requestedRecordId, planet }: { ac
                   aria-pressed={recorder.state === 'recording'}
                   className={`flex items-center gap-3 px-8 py-4 rounded-full border font-bold text-sm transition-all disabled:cursor-wait disabled:opacity-50 ${recorder.state === 'recording'
                     ? 'border-danger/60 bg-danger/20 text-danger shadow-[0_0_20px_rgba(var(--danger-rgb),0.3)]'
-                    : 'border-white/15 bg-white/5 text-white/85 hover:border-hologram-cyan/50 hover:text-white'}`}
+                    : 'border-white/15 bg-white/[0.04] text-white/90 hover:border-hologram-cyan/50 hover:text-white'}`}
                 >
                   {recorder.state === 'recording' ? (
                     <>

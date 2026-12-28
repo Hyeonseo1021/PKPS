@@ -39,7 +39,7 @@ import { RigLab } from './RigLab';
 import { SpaceLab } from './SpaceLab';
 import { TownLab } from './TownLab';
 
-const plain = 'rounded-xl border border-white/15 px-4 py-2.5 text-white/85 hover:bg-white/[0.06]';
+const plain = 'rounded-xl border border-white/15 px-4 py-2.5 text-white/90 hover:bg-white/[0.06]';
 const primary = 'rounded-xl bg-hologram-cyan px-5 py-2.5 text-black hover:bg-white disabled:opacity-50';
 
 function Result({ sim, scope, missed, seconds, onAgain, onList, onRemake }: {
@@ -101,12 +101,12 @@ function Result({ sim, scope, missed, seconds, onAgain, onList, onRemake }: {
   return (
     <main className="mx-auto mt-12 w-full max-w-3xl overflow-y-auto px-10 pb-10">
       <p className="text-3xl">{weak.length === 0 ? '모든 미션을 한 번에 해냈어요' : `${result.total}개 중 ${result.correct}개를 한 번에 맞혔어요`}</p>
-      <p className="mt-2 text-white/65">{timeText(seconds)} 걸렸어요.</p>
+      <p className="mt-2 text-white/70">{timeText(seconds)} 걸렸어요.</p>
       {weak.length > 0 && (
         <section className="mt-7">
           <h2 className="text-white/70">다시 볼 개념</h2>
           <ul className="mt-3 space-y-3">
-            {weak.map(m => <li key={m.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-4"><span className="block text-sm text-white/60">{m.title}</span>{m.concept}</li>)}
+            {weak.map(m => <li key={m.id} className="rounded-xl border border-white/10 bg-white/[0.04] px-5 py-4"><span className="block text-sm text-white/50">{m.title}</span>{m.concept}</li>)}
           </ul>
         </section>
       )}
@@ -114,7 +114,7 @@ function Result({ sim, scope, missed, seconds, onAgain, onList, onRemake }: {
         {keep !== 'saved' ? '기록으로 남기면 이해도와 복습 일정에 반영돼요.'
           : error || (sim.recordId && !note) ? '' : result.passed ? '이 실험의 기록에 결과를 반영했어요.' : '이 실험의 기록에 결과를 반영하고 약점 목록에 올렸어요.'}
       </p>
-      {error && <p className="mt-2 text-rose-200" role="alert">{error}</p>}
+      {error && <p className="mt-2 text-danger" role="alert">{error}</p>}
       <div className="mt-5 flex flex-wrap gap-3">
         {keep !== 'saved' && <button onClick={() => void keepNote()} disabled={keep === 'saving'} className={primary}>{keep === 'saving' ? '저장하는 중…' : '기록으로 남기기'}</button>}
         <button onClick={onAgain} className={plain}>다시 하기</button>
@@ -157,17 +157,17 @@ function Run({ sim, scope, onAgain, onList, onRemake }: { sim: Simulation; scope
         {sim.kind === 'place' && <PlaceLab sim={sim} mission={sim.missions[index]} finished={finished} onAnswer={onAnswer} />}
       </section>
       <section>
-        <p className="text-sm text-white/60">미션 {index + 1} / {sim.missions.length}</p>
+        <p className="text-sm text-white/50">미션 {index + 1} / {sim.missions.length}</p>
         <div className="mt-2 flex gap-1.5" aria-hidden="true">
           {sim.missions.map((m, i) => <span key={m.id} className={`h-1 flex-1 rounded-full ${i < index || (i === index && finished) ? (missed.includes(m.id) ? 'bg-warning' : 'bg-hologram-cyan') : 'bg-white/15'}`} />)}
         </div>
         <h2 className="mt-6 text-2xl">{mission.title}</h2>
-        <p className="mt-3 text-lg leading-8 text-white/85">{mission.task}</p>
+        <p className="mt-3 text-lg leading-8 text-white/90">{mission.task}</p>
         <div aria-live="polite">
           {answer && <p className={`mt-6 rounded-xl border px-5 py-4 leading-7 ${answer.ok ? 'border-success/40 bg-success/[0.07]' : 'border-warning/45 bg-warning/[0.07]'}`}>{answer.message}</p>}
         </div>
         {finished && <button ref={nextButton} onClick={next} className={`mt-6 ${primary}`}>{index === sim.missions.length - 1 ? '결과 보기' : '다음 미션'}</button>}
-        {sim.kind === 'place' && <p className="mt-8 text-sm leading-6 text-white/50">AI가 ‘{sim.subject}’ 기록을 읽고 만들었어요. 기록과 다른 내용이 있으면 새로 만들어 주세요. {onRemake && <button onClick={onRemake} className="text-white/75 underline underline-offset-4 hover:text-white">새로 만들기</button>}</p>}
+        {sim.kind === 'place' && <p className="mt-8 text-sm leading-6 text-white/50">AI가 ‘{sim.subject}’ 기록을 읽고 만들었어요. 기록과 다른 내용이 있으면 새로 만들어 주세요. {onRemake && <button onClick={onRemake} className="text-white/70 underline underline-offset-4 hover:text-white">새로 만들기</button>}</p>}
       </section>
     </main>
   );
@@ -202,12 +202,12 @@ function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope
     setRound(r => r + 1);
   };
 
-  if (state.kind === 'loading') return <p className="m-auto animate-pulse text-white/65" role="status">기록을 읽고 실험을 만들고 있어요… 내 컴퓨터의 AI를 쓰면 1분쯤 걸려요.</p>;
+  if (state.kind === 'loading') return <p className="m-auto animate-pulse text-white/70" role="status">기록을 읽고 실험을 만들고 있어요… 내 컴퓨터의 AI를 쓰면 1분쯤 걸려요.</p>;
   if (state.kind === 'ready') return <Run key={`${request.round}-${round}`} sim={state.sim} scope={scope} onAgain={again} onList={onList} onRemake={state.sim.kind === 'place' ? () => make(true) : undefined} />;
   return (
     <div className="m-auto max-w-lg text-center" role="alert">
       <p className="text-xl">{state.kind === 'error' ? state.message : '이 기록으로는 알맞은 실험을 만들지 못했어요.'}</p>
-      {state.kind === 'none' && <p className="mt-3 leading-7 text-white/65">구성 요소가 네 가지 이상 설명돼 있거나 공식을 다루는 기록이면 실험을 만들 수 있어요.</p>}
+      {state.kind === 'none' && <p className="mt-3 leading-7 text-white/70">구성 요소가 네 가지 이상 설명돼 있거나 공식을 다루는 기록이면 실험을 만들 수 있어요.</p>}
       <div className="mt-6 flex justify-center gap-3">
         <button onClick={() => make(state.kind === 'none')} className={primary}>다시 시도</button>
         <button onClick={onList} className={plain}>다른 실험 고르기</button>
@@ -220,7 +220,7 @@ function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope
 const AREAS = [
   { title: '과학', line: '던지고, 잇고, 데워 보는 일', labs: [{ name: '힘과 운동', sim: MOTION_SIM, Lab: MotionLab }, { name: '전기', sim: GRID_SIM, Lab: GridLab }, { name: '물질', sim: MATTER_SIM, Lab: MatterLab }] },
   { title: '자연', line: '살아 있는 것들과 하늘의 움직임', labs: [{ name: '생태계', sim: ECO_SIM, Lab: EcoLab }, { name: '감염병', sim: EPIDEMIC_SIM, Lab: EpidemicLab }, { name: '우주', sim: SPACE_SIM, Lab: SpaceLab }] },
-  { title: '컴퓨터', line: 'PC 안과 PC 사이에서 일어나는 일', labs: [{ name: 'PC', sim: RIG_SIM, Lab: RigLab }, { name: '네트워크', sim: NET_SIM, Lab: NetLab }] },
+  { title: '컴퓨터', line: 'PC 안팎에서 일어나는 일', labs: [{ name: 'PC', sim: RIG_SIM, Lab: RigLab }, { name: '네트워크', sim: NET_SIM, Lab: NetLab }] },
   { title: '사회', line: '사람들이 모여 생기는 질서', labs: [{ name: '시장', sim: MARKET_SIM, Lab: MarketLab }] },
   { title: '역사', line: '땅과 기후가 바꾸는 사람들의 길', labs: [{ name: '문명', sim: HISTORY_SIM, Lab: HistoryLab }] },
   { title: '수학', line: '우연을 모으면 드러나는 규칙', labs: [{ name: '확률', sim: CHANCE_SIM, Lab: ChanceLab }] },
@@ -236,7 +236,17 @@ function Area({ area, simId, scope }: { area: (typeof AREAS)[number]; simId: str
   ));
 }
 
-type Choice = { simId: string } | { noteId: string } | null;
+type Choice = { simId: string } | { noteId: string } | 'notes' | null;
+
+const FROM_NOTES = '내 기록으로 만들기';
+
+const FieldCard = ({ title, line, below, onPick }: { title: string; line: string; below: string; onPick: () => void }) => (
+  <button onClick={onPick} className="flex h-full min-h-44 w-full flex-col rounded-2xl border border-white/10 bg-panel p-6 text-left transition-colors hover:border-hologram-cyan/60">
+    <span className="text-2xl">{title}</span>
+    <span className="mt-2 leading-6 text-white/70">{line}</span>
+    <span className="mt-auto pt-4 text-sm text-white/50">{below}</span>
+  </button>
+);
 
 /** How many notes are listed at first when they come from every moon. */
 const FEW = 8;
@@ -252,10 +262,10 @@ function Lab({ scope, onClose }: { scope: { moonId?: string; recordId?: string; 
   // From the main screen the notes of every moon: the latest first, and where each one is.
   const listed = scope.moonId ? notes : [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, allNotes ? undefined : FEW);
   const moonName = (id: string) => planets.flatMap(p => p.moons).find(m => m.id === id)?.name;
-  const sim = choice && 'simId' in choice ? simulationById(choice.simId) : null;
-  const labId = choice && 'simId' in choice ? choice.simId : '';
+  const sim = choice && choice !== 'notes' && 'simId' in choice ? simulationById(choice.simId) : null;
+  const labId = choice && choice !== 'notes' && 'simId' in choice ? choice.simId : '';
   const area = AREAS.find(a => a.labs.some(l => l.sim.id === labId));
-  const noteId = choice && 'noteId' in choice ? choice.noteId : null;
+  const noteId = choice && choice !== 'notes' && 'noteId' in choice ? choice.noteId : null;
   const noteMoon = scope.moonId ?? records.find(r => r.id === noteId)?.moonId;
   const list = () => { setChoice(null); setNoteTitle(''); };
 
@@ -267,49 +277,45 @@ function Lab({ scope, onClose }: { scope: { moonId?: string; recordId?: string; 
 
   return (
     <div role="dialog" aria-modal="true" aria-label="시뮬레이션 실험실" className="space-backdrop fixed inset-0 z-[720] flex flex-col bg-base text-white">
-      <header className="flex items-center justify-between px-10 pt-7">
-        <div>
-          <p className="text-sm text-hologram-cyan/80">시뮬레이션 실험실</p>
-          <h1 className="mt-1 text-2xl">{area ? area.title : sim ? sim.title : noteId ? noteTitle || '내 기록으로 실험 만들기' : '어떤 실험을 해 볼까요?'}</h1>
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 px-10 pb-1 pt-6">
+        <div className="flex min-w-0 items-center gap-2">
+          {choice && <button onClick={list} aria-label="다른 분야 고르기" title="다른 분야 고르기" className="-ml-3 rounded-xl px-3 py-1.5 text-xl text-white/70 hover:bg-white/[0.06] hover:text-white">←</button>}
+          <h1 className="truncate text-xl">{area ? area.title : sim ? sim.title : noteId ? noteTitle || FROM_NOTES : choice ? FROM_NOTES : '시뮬레이션 실험실'}</h1>
         </div>
-        {area && area.labs.length > 1 && (
-          <nav aria-label={`${area.title} 실험실`} className="flex rounded-xl border border-white/15 p-1">
+        {area && area.labs.length > 1 ? (
+          <nav aria-label={`${area.title} 실험실`} className="flex rounded-xl border border-white/10 p-1">
             {area.labs.map(({ name, sim: s }) => (
-              <button key={s.id} aria-pressed={s.id === labId} title={s.goal} onClick={() => setChoice({ simId: s.id })} className={`rounded-lg px-5 py-2 transition-colors ${s.id === labId ? 'bg-white/15 text-white' : 'text-white/60 hover:text-white'}`}>{name}</button>
+              <button key={s.id} aria-pressed={s.id === labId} title={s.goal} onClick={() => setChoice({ simId: s.id })} className={`rounded-lg px-5 py-1.5 transition-colors ${s.id === labId ? 'bg-white/[0.1] text-white' : 'text-white/70 hover:text-white'}`}>{name}</button>
             ))}
           </nav>
-        )}
-        <div className="flex gap-2">
-        {area && <button onClick={list} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">다른 분야 고르기</button>}
-        <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">닫기</button>
-        </div>
+        ) : <span />}
+        <button onClick={onClose} className="-mr-3 justify-self-end rounded-xl px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">닫기</button>
       </header>
       {/* Mission rounds are opened from the note they left, so there is always a moon. */}
       {sim && scope.moonId && <Run key={`${sim.id}-${round}`} sim={sim} scope={{ ...scope, moonId: scope.moonId }} onAgain={() => setRound(r => r + 1)} onList={list} />}
       {noteId && noteMoon && <NoteRun key={noteId} recordId={noteId} scope={{ moonId: noteMoon }} onList={list} onTitle={setNoteTitle} />}
       {area && <Area key={area.title} area={area} simId={labId} scope={scope} />}
-      {!area && !sim && !noteId && (
-        <main className="custom-scrollbar mx-auto mt-8 w-full max-w-5xl overflow-y-auto px-10 pb-10">
-          {/* The mission rounds (PC 조립, 전기 회로) live on in these labs; they still open from the notes they left. */}
-          <ul className="grid grid-cols-3 gap-5">
-            {AREAS.map(a => (
-              <li key={a.title}>
-                <button onClick={() => setChoice({ simId: a.labs[0].sim.id })} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-6 text-left transition-colors hover:border-hologram-cyan/70 hover:bg-hologram-cyan/[0.05]">
-                  <span className="block text-2xl">{a.title}</span>
-                  <span className="mt-2 block text-white/65">{a.line}</span>
-                  <span className="mt-4 block text-sm text-hologram-cyan/80">{a.labs.map(l => l.name).join(' · ')}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <h2 className="mt-10 text-lg">내 기록으로 만들기</h2>
-          <p className="mt-1 text-sm text-white/60">{notes.length > 0 ? 'AI가 기록을 읽고 알맞은 실험을 골라 줘요.' : '기록을 남기면 그 내용으로 실험을 만들 수 있어요.'}</p>
-          <ul className="mt-4 grid grid-cols-2 gap-3">
+      {!choice && (
+        <main className="custom-scrollbar flex w-full flex-1 overflow-y-auto px-10 py-6">
+          <div className="m-auto w-full max-w-6xl">
+            <h2 className="text-3xl">무엇을 해 볼까요?</h2>
+            {/* The mission rounds (PC 조립, 전기 회로) live on in these labs; they still open from the notes they left. */}
+            <ul className="mt-8 grid grid-cols-4 gap-4">
+              {AREAS.map(a => <li key={a.title}><FieldCard title={a.title} line={a.line} below={a.labs.map(l => l.name).join(', ')} onPick={() => setChoice({ simId: a.labs[0].sim.id })} /></li>)}
+              <li><FieldCard title="내 기록" line="내가 쓴 기록을 AI가 실험으로" below={`기록 ${notes.length}개`} onPick={() => setChoice('notes')} /></li>
+            </ul>
+          </div>
+        </main>
+      )}
+      {choice === 'notes' && (
+        <main className="custom-scrollbar mx-auto w-full max-w-4xl flex-1 overflow-y-auto px-10 py-10">
+          <p className="text-white/70">{notes.length > 0 ? '기록을 고르면 AI가 읽고 알맞은 실험을 만들어 줘요.' : '기록을 남기면 그 내용으로 실험을 만들 수 있어요.'}</p>
+          <ul className="mt-6 divide-y divide-white/10 border-y border-white/10">
             {listed.map(n => (
-              <li key={n.id}><button onClick={() => setChoice({ noteId: n.id })} className="w-full truncate rounded-xl border border-white/12 bg-white/[0.03] px-5 py-3.5 text-left transition-colors hover:border-hologram-cyan/60">{n.title}{!scope.moonId && <span className="ml-2 text-sm text-white/45">{moonName(n.moonId)}</span>}</button></li>
+              <li key={n.id}><button onClick={() => setChoice({ noteId: n.id })} className="flex w-full items-baseline justify-between gap-6 px-3 py-4 text-left transition-colors hover:bg-white/[0.06]"><span className="truncate">{n.title}</span>{!scope.moonId && <span className="shrink-0 text-sm text-white/50">{moonName(n.moonId)}</span>}</button></li>
             ))}
           </ul>
-          {listed.length < notes.length && <button onClick={() => setAllNotes(true)} className={`mt-3 ${plain}`}>기록 {notes.length - listed.length}개 더 보기</button>}
+          {listed.length < notes.length && <button onClick={() => setAllNotes(true)} className={`mt-5 ${plain}`}>기록 {notes.length - listed.length}개 더 보기</button>}
         </main>
       )}
     </div>
