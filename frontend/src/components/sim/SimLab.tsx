@@ -9,7 +9,9 @@ import { SIMULATIONS, simulationById, type Simulation } from '../../utils/simCat
 import { simulationFromNote, type NoteSimulationReply } from '../../utils/simNote';
 import { RIG_SIM } from '../../utils/simRig';
 import { isMemo } from '../../utils/records';
+import { ECO_SIM } from '../../utils/simEco';
 import { CircuitLab } from './CircuitLab';
+import { EcoLab } from './EcoLab';
 import { FormulaLab } from './FormulaLab';
 import type { LabAnswer } from './lab';
 import { PcBuildLab } from './PcBuildLab';
@@ -193,6 +195,9 @@ function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope
   );
 }
 
+/** Labs with nothing to answer, one for each big area. */
+const WORLDS = [{ sim: RIG_SIM, Lab: RigLab }, { sim: ECO_SIM, Lab: EcoLab }];
+
 type Choice = { simId: string } | { noteId: string } | null;
 
 function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; simId?: string }; onClose: () => void }) {
@@ -202,7 +207,7 @@ function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; s
   const records = useAppStore(s => s.knowledgeRecords);
   const notes = records.filter(r => r.moonId === scope.moonId && !isMemo(r) && !simIdOf(r));
   const sim = choice && 'simId' in choice ? simulationById(choice.simId) : null;
-  const rig = choice !== null && 'simId' in choice && choice.simId === RIG_SIM.id;
+  const world = choice && 'simId' in choice ? WORLDS.find(w => w.sim.id === choice.simId) : undefined;
   const noteId = choice && 'noteId' in choice ? choice.noteId : null;
   const list = () => { setChoice(null); setNoteTitle(''); };
 
@@ -217,24 +222,28 @@ function Lab({ scope, onClose }: { scope: { moonId: string; recordId?: string; s
       <header className="flex items-center justify-between px-10 pt-7">
         <div>
           <p className="text-sm text-hologram-cyan/80">시뮬레이션 실험실</p>
-          <h1 className="mt-1 text-2xl">{rig ? RIG_SIM.title : sim ? sim.title : noteId ? noteTitle || '내 기록으로 실험 만들기' : '어떤 실험을 해 볼까요?'}</h1>
+          <h1 className="mt-1 text-2xl">{world ? world.sim.title : sim ? sim.title : noteId ? noteTitle || '내 기록으로 실험 만들기' : '어떤 실험을 해 볼까요?'}</h1>
         </div>
         <div className="flex gap-2">
-        {rig && <button onClick={list} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">다른 실험 고르기</button>}
+        {world && <button onClick={list} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">다른 실험 고르기</button>}
         <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">닫기</button>
         </div>
       </header>
       {sim && <Run key={`${sim.id}-${round}`} sim={sim} scope={scope} onAgain={() => setRound(r => r + 1)} onList={list} />}
       {noteId && <NoteRun key={noteId} recordId={noteId} scope={scope} onList={list} onTitle={setNoteTitle} />}
-      {rig && <RigLab scope={scope} />}
-      {!rig && !sim && !noteId && (
+      {world && <world.Lab scope={scope} />}
+      {!world && !sim && !noteId && (
         <main className="custom-scrollbar mx-auto mt-10 w-full max-w-4xl overflow-y-auto px-10 pb-10">
-          <button onClick={() => setChoice({ simId: RIG_SIM.id })} className="mb-6 w-full rounded-2xl border border-hologram-cyan/40 bg-hologram-cyan/[0.05] p-7 text-left transition-colors hover:border-hologram-cyan">
-            <span className="text-sm text-white/60">{RIG_SIM.subject}</span>
-            <span className="mt-2 block text-2xl">{RIG_SIM.title}</span>
-            <span className="mt-3 block leading-7 text-white/80">{RIG_SIM.goal}</span>
-          </button>
           <ul className="grid grid-cols-2 gap-6">
+            {WORLDS.map(({ sim: s }) => (
+              <li key={s.id}>
+                <button onClick={() => setChoice({ simId: s.id })} className="h-full w-full rounded-2xl border border-hologram-cyan/40 bg-hologram-cyan/[0.05] p-7 text-left transition-colors hover:border-hologram-cyan">
+                  <span className="text-sm text-white/60">{s.subject}</span>
+                  <span className="mt-2 block text-2xl">{s.title}</span>
+                  <span className="mt-3 block leading-7 text-white/80">{s.goal}</span>
+                </button>
+              </li>
+            ))}
             {/* Putting a PC together is part of the computer now; its old missions open only from their note. */}
             {SIMULATIONS.filter(s => s.id !== 'pc-build').map(s => (
               <li key={s.id}>
