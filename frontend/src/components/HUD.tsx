@@ -29,6 +29,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const setWeeklyOpen = useAppStore(s => s.setWeeklyOpen);
   const setFocusOpen = useAppStore(s => s.setFocusOpen);
   const setRadioOpen = useAppStore(s => s.setRadioOpen);
+  const openSim = useAppStore(s => s.openSim);
   const username = useAppStore(s => s.username);
   const planetCount = useAppStore(s => s.planets.length);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -105,6 +106,7 @@ export const HUD = ({ children }: { children: ReactNode }) => {
             <button onClick={() => setFocusOpen(true)} className={barButton}>집중 항해</button>
             <button onClick={() => setRadioOpen(true)} className={barButton}>우주 라디오</button>
             <button onClick={() => setConstellationOpen(true)} className={barButton}>지식 별자리</button>
+            <button onClick={() => openSim({})} title="시뮬레이션 실험실" aria-label="시뮬레이션 실험실" className={barButton}>실험실</button>
             <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
             <div className="relative">
               <button onClick={() => setArchiveOpen(open => !open)} aria-expanded={archiveOpen} className={`${barButton} ${archiveOpen ? 'bg-white/[0.08] text-white' : ''}`}>

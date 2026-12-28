@@ -3,7 +3,7 @@ import { useAppStore, type KnowledgeRecord } from '../../store/appStore';
 import { API_BASE, profileHeaders } from '../../utils/api';
 import { readApiResponse, requestErrorMessage } from '../../utils/apiError';
 import { scoreFromResults } from '../../utils/practice';
-import { labNote, noteForSim, type LabReport } from '../../utils/sim';
+import { labNote, noteForSim, simIdOf, type LabReport } from '../../utils/sim';
 import { quiet } from './lab';
 
 interface Goal { id: string; title: string; hint: string }
@@ -39,17 +39,21 @@ export function EventList({ log }: { log: { at: number; id: string; text: string
       <h2 className="mb-2 mt-7 text-white/70">있었던 일</h2>
       <ol className="custom-scrollbar max-h-44 space-y-1.5 overflow-y-auto text-sm leading-6 text-white/70">
         {log.length === 0 && <li>아직 없어요.</li>}
-        {log.map(line => <li key={`${line.at}-${line.id}`}>{line.text}</li>)}
+        {log.map((line, i) => <li key={log.length - i}>{line.text}</li>)}
       </ol>
     </>
   );
 }
 
-/** Keeps what was brought about as a note, or adds the result to the note this moon already has. */
-export function KeepNote({ scope, report }: { scope: { moonId: string; recordId?: string }; report: LabReport }) {
+/** Keeps what was brought about as a note, or adds the result to the note the moon already has. Asks for the moon if the lab was opened without one. */
+export function KeepNote({ scope, report }: { scope: { moonId?: string; recordId?: string }; report: LabReport }) {
   const profileId = useAppStore(s => s.profileId);
   const fetchRecords = useAppStore(s => s.fetchRecords);
   const fetchStudyStats = useAppStore(s => s.fetchStudyStats);
+  const planets = useAppStore(s => s.planets);
+  const earlier = useAppStore(s => s.knowledgeRecords.find(r => simIdOf(r) === report.sim.id)?.moonId);
+  const [picked, setPicked] = useState('');
+  const moonId = scope.moonId ?? (picked || earlier || '');
   const [saved, setSaved] = useState<{ goals: number; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -60,13 +64,13 @@ export function KeepNote({ scope, report }: { scope: { moonId: string; recordId?
   const keep = async () => {
     setBusy(true); setError('');
     try {
-      const old = noteForSim(useAppStore.getState().knowledgeRecords, report.sim, scope.moonId, scope.recordId);
-      const id = old?.id ?? (await readApiResponse<KnowledgeRecord>(await post('records/', labNote(report, scope.moonId)), '기록을 저장하지 못했어요. 다시 시도해 주세요.')).id;
+      const old = noteForSim(useAppStore.getState().knowledgeRecords, report.sim, moonId, scope.recordId);
+      const id = old?.id ?? (await readApiResponse<KnowledgeRecord>(await post('records/', labNote(report, moonId)), '기록을 저장하지 못했어요. 다시 시도해 주세요.')).id;
       // Listed at once, so that pressing again after a failure below adds to this note.
       await fetchRecords();
       const reviewed = await post('practice/record-result', { recordId: id, score: scoreFromResults(reached, report.goals.length) });
       if (!reviewed.ok) throw new Error('review');
-      setSaved({ goals: reached, text: old ? '이 위성에 있던 같은 실험의 기록에 결과를 더했어요.' : '기록으로 남겼어요.' });
+      setSaved({ goals: reached, text: old ? '위성에 있던 같은 실험의 기록에 결과를 더했어요.' : '기록으로 남겼어요.' });
     } catch (cause) {
       setError(requestErrorMessage(cause, '기록으로 남기지 못했어요. 백엔드 연결을 확인한 뒤 다시 눌러 주세요.'));
     }
@@ -74,10 +78,18 @@ export function KeepNote({ scope, report }: { scope: { moonId: string; recordId?
     void fetchRecords(); void fetchStudyStats();
   };
 
+  const done = saved?.goals === reached;
+  if (!scope.moonId && !planets.some(p => p.moons.length > 0)) return <p className="text-sm leading-6 text-white/55">행성에 위성을 만들면 알게 된 것을 기록으로 남길 수 있어요.</p>;
   return (
     <div>
-      {saved?.goals === reached ? <p className="text-sm text-white/70" role="status">{saved.text}</p>
-        : <button onClick={() => void keep()} disabled={busy} className="w-full rounded-xl border border-hologram-cyan/50 px-4 py-2 text-sm hover:bg-hologram-cyan/10 disabled:opacity-50">{busy ? '저장하는 중…' : `알게 된 것 ${reached}가지 기록하기`}</button>}
+      {!scope.moonId && !done && (
+        <select aria-label="기록을 남길 위성" value={moonId} onChange={e => setPicked(e.target.value)} className="mb-3 w-full rounded-xl border border-white/15 bg-[#101d24] px-4 py-2 text-sm text-white outline-none focus:border-hologram-cyan">
+          <option value="" disabled>어느 위성에 남길까요?</option>
+          {planets.map(p => p.moons.map(m => <option key={m.id} value={m.id}>{p.name} · {m.name}</option>))}
+        </select>
+      )}
+      {done ? <p className="text-sm text-white/70" role="status">{saved?.text}</p>
+        : <button onClick={() => void keep()} disabled={busy || !moonId} className="w-full rounded-xl border border-hologram-cyan/50 px-4 py-2 text-sm hover:bg-hologram-cyan/10 disabled:opacity-50">{busy ? '저장하는 중…' : `알게 된 것 ${reached}가지 기록하기`}</button>}
       {error && <p className="mt-2 text-sm text-rose-200" role="alert">{error}</p>}
     </div>
   );
