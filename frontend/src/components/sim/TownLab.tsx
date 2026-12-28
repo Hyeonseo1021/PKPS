@@ -109,7 +109,7 @@ export function TownLab({ scope }: { scope: LabScope }) {
       scene={<>
         <Scene w={W} h={H} label={`거리. ${clockText(state.clock)}${near ? `, ${PEOPLE[near].name} 앞` : ''}`} draw={g => drawStreet(g, state, near)}
           onDown={p => { if (busy) return; const id = [...PERSON_IDS].sort((a, b) => Math.abs(xOf(state, a) - p.x) - Math.abs(xOf(state, b) - p.x))[0]; if (Math.abs(xOf(state, id) - p.x) < 95) { setNear(id); setError(''); } }} />
-        {!near && <Invite>말을 걸 사람을 눌러 보세요.</Invite>}
+        {!near && <Invite high>말을 걸 사람을 눌러 보세요.</Invite>}
         <p className="mt-2 text-sm text-white/70">가진 돈 <span className="text-base text-white">${state.money}</span><span className="ml-5">가방 <span className="text-white">{state.bag.length ? state.bag.map(b => itemOf(b.from, b.id)?.ko).join(', ') : '비어 있음'}</span></span></p>
       </>}
       side={near ? <>

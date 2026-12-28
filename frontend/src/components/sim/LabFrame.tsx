@@ -53,5 +53,5 @@ export function LabFrame({ scope, sim, summary, goals, state, held, scene, side,
   );
 }
 
-/** A note low over a scene nothing has been done in yet. */
-export const Invite = ({ children }: { children: ReactNode }) => <p className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto w-fit rounded-xl bg-black/70 px-4 py-2">{children}</p>;
+/** A note low (or high) over a scene nothing has been done in yet. */
+export const Invite = ({ children, high = false }: { children: ReactNode; high?: boolean }) => <p className={`pointer-events-none absolute inset-x-0 mx-auto w-fit rounded-xl bg-black/70 px-4 py-2 ${high ? 'top-4' : 'bottom-14'}`}>{children}</p>;
