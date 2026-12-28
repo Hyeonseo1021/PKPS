@@ -47,8 +47,6 @@ test('the AI is told prices as they are, and a better sentence is kept', () => {
   assert.equal(corrected(s, 'mia', 1, { better: '', why: '' }), s);
   assert.equal(corrected(s, 'mia', 99, { better: 'x', why: '' }), s);
 });
-  assert.ok(s.log.some(l => l.text.includes('Hello there!')) && s.talks.mia.length === 3);
-});
 
 test('what is sent keeps to what the backend takes', () => {
   let s = newTownState();
