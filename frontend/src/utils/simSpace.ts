@@ -18,7 +18,7 @@ export const SPACE_GOALS: LabGoal[] = [
   { id: 'escape', title: '별에서 완전히 벗어나게 하기', hint: '얼마나 빨라야 되돌아오지 않을까요?', learned: '어떤 속도보다 빠르면 끌어당기는 힘이 끝내 되돌리지 못한다(탈출 속도). 원 궤도 속도의 약 1.4배다.' },
   { id: 'binary', title: '별 두 개가 서로 두 바퀴 돌게 하기', hint: '가운데 별도 가만히 있지 않아요. 새 별을 옆으로 던져 보세요.', learned: '한쪽만 도는 것이 아니라 둘 다 함께 무게 중심을 돈다. 질량이 비슷하면 그 움직임이 뚜렷하게 보인다.' },
 ];
-export const SPACE_SIM: LabInfo = { id: 'space', title: '우주', subject: '천문', goal: '별 둘레에 행성과 혜성을 던져 보세요. 던지는 속도에 따라 떨어지고, 돌고, 영영 떠나요. 별을 하나 더 놓을 수도 있어요.' };
+export const SPACE_SIM: LabInfo = { id: 'space', title: '우주', goal: '별 둘레에 행성과 혜성을 던져 보세요. 던지는 속도에 따라 떨어지고, 돌고, 영영 떠나요. 별을 하나 더 놓을 수도 있어요.' };
 
 const STEP = 1 / 480, GONE = 70, MOST = 16;
 

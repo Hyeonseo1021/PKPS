@@ -26,7 +26,7 @@ export const EPIDEMIC_GOALS: LabGoal[] = [
   { id: 'again', title: '너무 일찍 풀어서 다시 유행하게 하기', hint: '줄어들 때 마음을 놓으면 어떻게 될까요?', learned: '환자가 줄어도 아직 걸리지 않은 사람이 많으면, 만남이 늘 때 다시 번진다.' },
   { id: 'shield', title: '백신으로 병이 퍼지지 못하게 하기', hint: '병이 들어오기 전에 백신을 놓고 나서 마을을 눌러 보세요. 만남과 마스크는 그대로 두고요.', learned: '면역이 있는 사람이 많으면 병이 옮겨 갈 길이 끊겨, 백신을 맞지 않은 사람까지 보호받는다(집단 면역).' },
 ];
-export const EPIDEMIC_SIM: LabInfo = { id: 'epidemic', title: '감염병', subject: '보건', goal: '마을에 병을 들여보내 보세요. 만남을 줄이고, 마스크를 쓰고, 백신을 놓으며 병이 번지거나 사그라드는 모습을 지켜보세요.' };
+export const EPIDEMIC_SIM: LabInfo = { id: 'epidemic', title: '감염병', goal: '마을에 병을 들여보내 보세요. 만남을 줄이고, 마스크를 쓰고, 백신을 놓으며 병이 번지거나 사그라드는 모습을 지켜보세요.' };
 
 const NEAR = 1.15, CATCH = 0.27, ILL_DAYS = 9, SEVERE = 0.14;
 

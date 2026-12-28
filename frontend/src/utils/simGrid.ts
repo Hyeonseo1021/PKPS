@@ -34,7 +34,7 @@ export const GRID_GOALS: LabGoal[] = [
   { id: 'burn', title: '전구를 태워 끊어지게 하기', hint: '전지를 같은 방향으로 더 이으면 어떻게 될까요?', learned: '전압이 두 배면 전류도 두 배, 전력은 네 배가 된다. 견딜 수 있는 전력을 넘으면 필라멘트가 끊어진다.' },
   { id: 'short', title: '전지를 합선시키기', hint: '전구나 저항 없이 전지의 양 끝을 바로 이어 보세요. 실제로 하면 위험해요.', learned: '저항이 거의 없는 길이 생기면 아주 큰 전류가 흐른다(합선). 전지와 전선이 뜨거워져 불이 날 수 있다.' },
 ];
-export const GRID_SIM: LabInfo = { id: 'electric', title: '전기', subject: '물리', goal: '판 위에 전지, 전선, 전구를 마음대로 이어 보세요. 전류가 실제로 흐르는 대로 불이 켜지고, 전지가 닳고, 무리하면 타 버려요.' };
+export const GRID_SIM: LabInfo = { id: 'electric', title: '전기', goal: '판 위에 전지, 전선, 전구를 마음대로 이어 보세요. 전류가 실제로 흐르는 대로 불이 켜지고, 전지가 닳고, 무리하면 타 버려요.' };
 
 export const place = (kind: PartKind): GridPart => ({ kind, flipped: false, shut: true, strain: 0, broken: false, charge: 1, amps: 0, moved: 0 });
 const ends = (gap: string): [number, number] => {

@@ -43,7 +43,7 @@ export const NET_GOALS: LabGoal[] = [
   { id: 'stall', title: '파일을 받느라 영상이 멈추게 하기', hint: '좁은 회선을 둘이 나눠 쓰면 어떻게 될까요?', learned: '같은 회선을 쓰면 대역폭을 나눠 갖는다. 영상이 쓰는 만큼을 받지 못하면 모아 둔 것이 떨어져 멈춘다(버퍼링).' },
   { id: 'crowd', title: '접속자를 몰리게 해 서버를 마비시키기', hint: '서버가 한 번에 맞을 수 있는 손님에는 끝이 있어요.', learned: '요청이 처리할 수 있는 양을 넘으면 줄이 끝없이 길어지고, 회선이 멀쩡해도 오류가 난다. 그래서 서버를 여러 대로 나눈다.' },
 ];
-export const NET_SIM: LabInfo = { id: 'network', title: '네트워크', subject: '컴퓨터', goal: '웹 페이지를 열고, 파일을 받고, 영상을 보면서 오가는 패킷을 지켜보세요. 길이 멀거나 좁거나 패킷이 사라지면 무엇이 달라질까요?' };
+export const NET_SIM: LabInfo = { id: 'network', title: '네트워크', goal: '웹 페이지를 열고, 파일을 받고, 영상을 보면서 오가는 패킷을 지켜보세요. 길이 멀거나 좁거나 패킷이 사라지면 무엇이 달라질까요?' };
 export const FLOWS: Record<FlowKind, string> = { page: '웹 페이지', file: '큰 파일', video: '영상' };
 
 export const newNetState = (): NetState => ({ time: 0, log: [], reached: [], seed: 3, nextId: 1, flows: {}, packets: [], queue: [], serve: 0, backlog: 0, waiting: [], dropped: [], page: null, got: 0, history: [], historyAt: 0 });

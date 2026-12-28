@@ -34,7 +34,7 @@ export const MARKET_GOALS: LabGoal[] = [
   { id: 'mono', title: '가게를 하나만 남겨 값이 껑충 뛰게 하기', hint: '가게를 누르면 문을 닫아요.', learned: '경쟁하는 가게가 없으면 비싸도 살 사람은 그 가게에서 살 수밖에 없다. 값은 오르고 살 수 있는 사람은 줄어든다(독점).' },
   { id: 'tax', title: '세금을 매기고 누가 내는지 보기', hint: `사과 하나에 ${TAX}원을 매기고 값이 얼마나 오르는지 열흘 지켜보세요.`, learned: '가게에 매긴 세금도 값에 옮겨 가 손님이 함께 낸다. 하지만 값이 오르면 손님이 줄기 때문에 처음에는 전부 떠넘기지 못한다.' },
 ];
-export const MARKET_SIM: LabInfo = { id: 'market', title: '시장', subject: '경제', goal: '사과를 파는 거리예요. 손님의 주머니, 재료값, 정부의 규칙을 바꾸면 값이 오르내리고, 가게가 생기고 문을 닫아요.' };
+export const MARKET_SIM: LabInfo = { id: 'market', title: '시장', goal: '사과를 파는 거리예요. 손님의 주머니, 재료값, 정부의 규칙을 바꾸면 값이 오르내리고, 가게가 생기고 문을 닫아요.' };
 
 export const spotAt = (spot: number) => ({ x: 4 + (spot % 7) * 5.3, y: spot < 7 ? 4.5 : 19.5 });
 export const meanPrice = (s: MarketState) => (s.stalls.length ? s.stalls.reduce((a, b) => a + b.price, 0) / s.stalls.length : 0);

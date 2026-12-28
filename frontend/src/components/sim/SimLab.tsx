@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppStore, type KnowledgeRecord } from '../../store/appStore';
 import { API_BASE, profileHeaders } from '../../utils/api';
@@ -23,6 +23,7 @@ import { EpidemicLab } from './EpidemicLab';
 import { FormulaLab } from './FormulaLab';
 import { GridLab } from './GridLab';
 import type { LabAnswer } from './lab';
+import type { LabScope } from './LabFrame';
 import { MarketLab } from './MarketLab';
 import { MatterLab } from './MatterLab';
 import { MotionLab } from './MotionLab';
@@ -209,11 +210,22 @@ function NoteRun({ recordId, scope, onList, onTitle }: { recordId: string; scope
   );
 }
 
-/** Labs with nothing to answer, one for each big area. */
-const WORLDS = [
-  { sim: RIG_SIM, Lab: RigLab }, { sim: NET_SIM, Lab: NetLab }, { sim: MOTION_SIM, Lab: MotionLab }, { sim: GRID_SIM, Lab: GridLab }, { sim: MATTER_SIM, Lab: MatterLab },
-  { sim: SPACE_SIM, Lab: SpaceLab }, { sim: ECO_SIM, Lab: EcoLab }, { sim: EPIDEMIC_SIM, Lab: EpidemicLab }, { sim: MARKET_SIM, Lab: MarketLab },
+/** The labs with nothing to answer, a few to each big area. */
+const AREAS = [
+  { title: '컴퓨터', line: 'PC 안과 PC 사이에서 일어나는 일', labs: [{ name: 'PC', sim: RIG_SIM, Lab: RigLab }, { name: '네트워크', sim: NET_SIM, Lab: NetLab }] },
+  { title: '물리', line: '던지고, 잇고, 데우고, 돌려 보는 일', labs: [{ name: '힘과 운동', sim: MOTION_SIM, Lab: MotionLab }, { name: '전기', sim: GRID_SIM, Lab: GridLab }, { name: '물질', sim: MATTER_SIM, Lab: MatterLab }, { name: '우주', sim: SPACE_SIM, Lab: SpaceLab }] },
+  { title: '생물', line: '여럿이 모여 살며 늘고 줄고 옮는 일', labs: [{ name: '생태계', sim: ECO_SIM, Lab: EcoLab }, { name: '감염병', sim: EPIDEMIC_SIM, Lab: EpidemicLab }] },
+  { title: '경제', line: '사고팔며 값이 정해지는 일', labs: [{ name: '시장', sim: MARKET_SIM, Lab: MarketLab }] },
 ];
+
+/** The labs of one area. One that is left stands still and is found as it was. */
+function Area({ area, simId, scope }: { area: (typeof AREAS)[number]; simId: string; scope: LabScope }) {
+  const [visited, setVisited] = useState([simId]);
+  if (!visited.includes(simId)) setVisited([...visited, simId]);
+  return area.labs.filter(({ sim }) => visited.includes(sim.id)).map(({ sim, Lab }) => (
+    <Activity key={sim.id} mode={sim.id === simId ? 'visible' : 'hidden'}><Lab scope={scope} /></Activity>
+  ));
+}
 
 type Choice = { simId: string } | { noteId: string } | null;
 
@@ -232,7 +244,8 @@ function Lab({ scope, onClose }: { scope: { moonId?: string; recordId?: string; 
   const listed = scope.moonId ? notes : [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, allNotes ? undefined : FEW);
   const moonName = (id: string) => planets.flatMap(p => p.moons).find(m => m.id === id)?.name;
   const sim = choice && 'simId' in choice ? simulationById(choice.simId) : null;
-  const world = choice && 'simId' in choice ? WORLDS.find(w => w.sim.id === choice.simId) : undefined;
+  const labId = choice && 'simId' in choice ? choice.simId : '';
+  const area = AREAS.find(a => a.labs.some(l => l.sim.id === labId));
   const noteId = choice && 'noteId' in choice ? choice.noteId : null;
   const noteMoon = scope.moonId ?? records.find(r => r.id === noteId)?.moonId;
   const list = () => { setChoice(null); setNoteTitle(''); };
@@ -248,27 +261,34 @@ function Lab({ scope, onClose }: { scope: { moonId?: string; recordId?: string; 
       <header className="flex items-center justify-between px-10 pt-7">
         <div>
           <p className="text-sm text-hologram-cyan/80">시뮬레이션 실험실</p>
-          <h1 className="mt-1 text-2xl">{world ? world.sim.title : sim ? sim.title : noteId ? noteTitle || '내 기록으로 실험 만들기' : '어떤 실험을 해 볼까요?'}</h1>
+          <h1 className="mt-1 text-2xl">{area ? area.title : sim ? sim.title : noteId ? noteTitle || '내 기록으로 실험 만들기' : '어떤 실험을 해 볼까요?'}</h1>
         </div>
+        {area && area.labs.length > 1 && (
+          <nav aria-label={`${area.title} 실험실`} className="flex rounded-xl border border-white/15 p-1">
+            {area.labs.map(({ name, sim: s }) => (
+              <button key={s.id} aria-pressed={s.id === labId} title={s.goal} onClick={() => setChoice({ simId: s.id })} className={`rounded-lg px-5 py-2 transition-colors ${s.id === labId ? 'bg-white/15 text-white' : 'text-white/60 hover:text-white'}`}>{name}</button>
+            ))}
+          </nav>
+        )}
         <div className="flex gap-2">
-        {world && <button onClick={list} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">다른 실험 고르기</button>}
+        {area && <button onClick={list} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">다른 영역 고르기</button>}
         <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">닫기</button>
         </div>
       </header>
       {/* Mission rounds are opened from the note they left, so there is always a moon. */}
       {sim && scope.moonId && <Run key={`${sim.id}-${round}`} sim={sim} scope={{ ...scope, moonId: scope.moonId }} onAgain={() => setRound(r => r + 1)} onList={list} />}
       {noteId && noteMoon && <NoteRun key={noteId} recordId={noteId} scope={{ moonId: noteMoon }} onList={list} onTitle={setNoteTitle} />}
-      {world && <world.Lab scope={scope} />}
-      {!world && !sim && !noteId && (
-        <main className="custom-scrollbar mx-auto mt-8 w-full max-w-5xl overflow-y-auto px-10 pb-10">
+      {area && <Area key={area.title} area={area} simId={labId} scope={scope} />}
+      {!area && !sim && !noteId && (
+        <main className="custom-scrollbar mx-auto mt-8 w-full max-w-4xl overflow-y-auto px-10 pb-10">
           {/* The mission rounds (PC 조립, 전기 회로) live on in these labs; they still open from the notes they left. */}
-          <ul className="grid grid-cols-3 gap-4">
-            {WORLDS.map(({ sim: s }) => (
-              <li key={s.id}>
-                <button onClick={() => setChoice({ simId: s.id })} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-6 text-left transition-colors hover:border-hologram-cyan/70 hover:bg-hologram-cyan/[0.05]">
-                  <span className="text-sm text-white/55">{s.subject}</span>
-                  <span className="mt-1 block text-xl">{s.title}</span>
-                  <span className="mt-2 block text-sm leading-6 text-white/65">{s.goal.split(/(?<=[.?])\s/)[0]}</span>
+          <ul className="grid grid-cols-2 gap-5">
+            {AREAS.map(a => (
+              <li key={a.title}>
+                <button onClick={() => setChoice({ simId: a.labs[0].sim.id })} className="h-full w-full rounded-2xl border border-white/15 bg-white/[0.03] p-7 text-left transition-colors hover:border-hologram-cyan/70 hover:bg-hologram-cyan/[0.05]">
+                  <span className="block text-2xl">{a.title}</span>
+                  <span className="mt-2 block text-white/65">{a.line}</span>
+                  <span className="mt-4 block text-sm text-hologram-cyan/80">{a.labs.map(l => l.name).join(' · ')}</span>
                 </button>
               </li>
             ))}

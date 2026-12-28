@@ -29,7 +29,7 @@ export const MATTER_GOALS: LabGoal[] = [
   { id: 'cool', title: '기체를 다시 액체나 고체로 되돌리기', hint: '흩어진 알갱이가 다시 붙잡히려면 어떻게 되어야 할까요?', learned: '식으면 입자가 느려져 서로 끌어당기는 힘에 다시 붙잡힌다(액화, 응고). 상태 변화는 되돌릴 수 있다.' },
   { id: 'mix', title: '젓지 않고 두 색을 고루 섞기', hint: '고체에서는 잘 섞이지 않아요.', learned: '입자는 저마다 제멋대로 움직여서 젓지 않아도 저절로 섞인다(확산). 뜨거울수록 빠르고, 고체에서는 거의 일어나지 않는다.' },
 ];
-export const MATTER_SIM: LabInfo = { id: 'matter', title: '물질', subject: '화학', goal: '알갱이가 든 상자를 데우고, 식히고, 눌러 보세요. 얼고 녹고 끓는 일이 알갱이들의 움직임에서 저절로 생겨요.' };
+export const MATTER_SIM: LabInfo = { id: 'matter', title: '물질', goal: '알갱이가 든 상자를 데우고, 식히고, 눌러 보세요. 얼고 녹고 끓는 일이 알갱이들의 움직임에서 저절로 생겨요.' };
 export const PHASES: Record<Phase, string> = { solid: '고체', liquid: '액체', gas: '기체' };
 
 const DT = 0.01, REACH = 2.5, WEIGHT = 0.03;

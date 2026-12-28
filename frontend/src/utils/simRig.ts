@@ -291,4 +291,4 @@ export function run(state: RigState, rig: Rig, controls: Controls, seconds: numb
   return s;
 }
 
-export const RIG_SIM = { id: 'pc-run', title: '컴퓨터', subject: '하드웨어와 운영체제', goal: 'PC를 조립하고 켜서 마음껏 써 보세요. 켜진 PC 안에서 프로그램이 코어와 메모리를 나눠 쓰는 모습도 보여요.' };
+export const RIG_SIM = { id: 'pc-run', title: '컴퓨터', goal: 'PC를 조립하고 켜서 마음껏 써 보세요. 켜진 PC 안에서 프로그램이 코어와 메모리를 나눠 쓰는 모습도 보여요.' };

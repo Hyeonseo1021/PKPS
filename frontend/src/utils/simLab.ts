@@ -2,7 +2,7 @@
 
 export interface LabLine { at: number; id: string; text: string }
 export interface LabGoal { id: string; title: string; hint: string; learned: string }
-export interface LabInfo { id: string; title: string; subject: string; goal: string }
+export interface LabInfo { id: string; title: string; goal: string }
 export interface LabState { time: number; log: LabLine[]; reached: string[] }
 
 export const say = (s: LabState, id: string, text: string) => { s.log = [{ at: s.time, id, text }, ...s.log].slice(0, 30); };

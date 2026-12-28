@@ -53,7 +53,7 @@ export const ECO_GOALS: { id: EcoGoalId; title: string; hint: string; learned: s
     learned: '토끼 한 마리의 털색이 바뀐 것이 아니다. 눈에 덜 띄는 토끼가 더 많이 살아남아 새끼를 남기면서 무리 전체의 털색이 바뀐다(자연 선택).' },
 ];
 
-export const ECO_SIM = { id: 'ecosystem', title: '생태계', subject: '생물', goal: '빈 땅에 토끼와 여우를 풀어 놓고 비와 기온을 바꿔 보세요. 늘고, 굶고, 쫓기고, 여러 세대에 걸쳐 모습까지 달라져요.' };
+export const ECO_SIM = { id: 'ecosystem', title: '생태계', goal: '빈 땅에 토끼와 여우를 풀어 놓고 비와 기온을 바꿔 보세요. 늘고, 굶고, 쫓기고, 여러 세대에 걸쳐 모습까지 달라져요.' };
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 export const cellAt = (x: number, y: number) => clamp(Math.floor(y), 0, LAND.h - 1) * LAND.w + clamp(Math.floor(x), 0, LAND.w - 1);

@@ -59,7 +59,7 @@ export const MOTION_GOALS: LabGoal[] = [
     learned: '비탈에서 물체를 끌어내리는 힘보다 마찰이 버틸 수 있는 힘이 크면 움직이지 않는다. 가파를수록 더 큰 마찰이 필요하다.' },
 ];
 
-export const MOTION_SIM: LabInfo = { id: 'motion', title: '힘과 운동', subject: '물리', goal: '공과 상자를 던지고 굴리고 부딪쳐 보세요. 달이나 목성으로 옮기고, 공기를 없애고, 바닥을 얼음으로 바꿀 수도 있어요.' };
+export const MOTION_SIM: LabInfo = { id: 'motion', title: '힘과 운동', goal: '공과 상자를 던지고 굴리고 부딪쳐 보세요. 달이나 목성으로 옮기고, 공기를 없애고, 바닥을 얼음으로 바꿀 수도 있어요.' };
 
 const LEFT = { top: 9, from: 3, to: 18 }, RIGHT = { top: 8, from: 26, to: 38 };
 export const MOST_BODIES = 14;
