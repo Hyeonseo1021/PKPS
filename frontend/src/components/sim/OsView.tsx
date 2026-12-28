@@ -1,4 +1,5 @@
 import { SLICE, victim, type OwnerId } from '../../utils/simOs';
+import { Pick } from './Pick';
 import { APPS, CPUS, DISKS, type Controls, type Rig, type RigState } from '../../utils/simRig';
 
 const LOOK: Record<OwnerId, { short: string; name: string; rgb: string }> = {
@@ -10,17 +11,6 @@ const LOOK: Record<OwnerId, { short: string; name: string; rgb: string }> = {
 const tint = (owner: OwnerId, alpha: number) => ({ backgroundColor: `rgba(${LOOK[owner].rgb},${alpha})`, borderColor: `rgba(${LOOK[owner].rgb},0.9)` });
 
 const Chip = ({ owner, text }: { owner: OwnerId; text: string }) => <span className="shrink-0 whitespace-nowrap rounded border px-2 text-xs leading-5" style={tint(owner, 0.25)}>{text}</span>;
-
-function Pick<T extends string | boolean>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (value: T) => void }) {
-  return (
-    <div className="flex items-center gap-2 text-sm" role="group" aria-label={label}>
-      <span className="text-white/65">{label}</span>
-      <span className="flex rounded-lg border border-white/15 p-0.5">
-        {options.map(([id, name]) => <button key={String(id)} aria-pressed={id === value} onClick={() => onPick(id)} className={`rounded-md px-2 py-0.5 ${id === value ? 'bg-white/15 text-white' : 'text-white/60 hover:text-white'}`}>{name}</button>)}
-      </span>
-    </div>
-  );
-}
 
 /** Inside the running system: threads taking turns on the cores, and pages coming into memory and being pushed out.
  *  A choice shows up once it makes a difference: whose turn it is when threads wait, which page goes when memory is full. */

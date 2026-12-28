@@ -4,6 +4,7 @@ import {
   type AppId, type Controls, type GoalId, type Removable, type Rig, type RigState,
 } from '../../utils/simRig';
 import { EventList, GoalLine, GoalList, KeepNote } from './Goals';
+import type { LabScope } from './LabFrame';
 import { quiet, toggle } from './lab';
 import { Knob } from './Knob';
 import { OsView } from './OsView';
@@ -77,7 +78,7 @@ function PartPicker({ id, rig, dispatch }: { id: RigPart; rig: Rig; dispatch: (a
 }
 
 /** Everything that is not needed at a glance. */
-function Details({ scope, machine, dispatch }: { scope: { moonId: string; recordId?: string }; machine: Machine; dispatch: (action: Action) => void }) {
+function Details({ scope, machine, dispatch }: { scope: LabScope; machine: Machine; dispatch: (action: Action) => void }) {
   const { rig, controls, state } = machine;
   return (
     <div className="mt-8 grid grid-cols-3 gap-10 border-t border-white/10 pt-6">
@@ -103,7 +104,7 @@ function Details({ scope, machine, dispatch }: { scope: { moonId: string; record
 
 /** A PC to put together, switch on, push and look into. There is nothing to answer: whatever is done has its effect.
  *  One scene, and beside it only what can be done right now: parts while it is off, programs while it is on. */
-export function RigLab({ scope }: { scope: { moonId: string; recordId?: string } }) {
+export function RigLab({ scope }: { scope: LabScope }) {
   const [machine, dispatch] = useReducer(reduce, undefined, (): Machine => ({ rig: START_RIG, controls: START_CONTROLS, state: newRigState() }));
   const [speed, setSpeed] = useState<1 | 5>(1);
   const [picked, setPicked] = useState<RigPart | null>(null);

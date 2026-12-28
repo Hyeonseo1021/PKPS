@@ -9,6 +9,28 @@ import { FeatureGuide } from './FeatureGuide';
 
 const barButton = 'flex h-9 items-center rounded-xl px-3.5 text-sm text-white/80 transition-colors hover:bg-white/[0.07] hover:text-white';
 
+/** A few things under one name on the bar. */
+function BarMenu({ name, items }: { name: string; items: [string, () => void][] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen(o => !o)} aria-expanded={open} className={`${barButton} ${open ? 'bg-white/[0.08] text-white' : ''}`}>
+        {name} <span className="ml-1 text-white/45" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div className="absolute right-0 top-12 z-20 w-44 rounded-2xl border border-white/10 bg-[#070b16]/95 p-1.5 shadow-2xl">
+            {items.map(([item, act]) => (
+              <button key={item} onClick={() => { setOpen(false); act(); }} className="block w-full rounded-xl px-3.5 py-2.5 text-left text-sm text-white/92 hover:bg-white/[0.07]">{item}</button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export const HUD = ({ children }: { children: ReactNode }) => {
   const addPlanet = useAppStore(s => s.addPlanet);
   const selectedPlanetId = useAppStore(s => s.selectedPlanetId);
@@ -29,9 +51,9 @@ export const HUD = ({ children }: { children: ReactNode }) => {
   const setWeeklyOpen = useAppStore(s => s.setWeeklyOpen);
   const setFocusOpen = useAppStore(s => s.setFocusOpen);
   const setRadioOpen = useAppStore(s => s.setRadioOpen);
+  const openSim = useAppStore(s => s.openSim);
   const username = useAppStore(s => s.username);
   const planetCount = useAppStore(s => s.planets.length);
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const setBadgeCaseOpen = useAppStore(s => s.setBadgeCaseOpen);
   const arrivedCapsules = useAppStore(s => s.capsules.filter(c => c.due).length);
   const setCapsuleVaultOpen = useAppStore(s => s.setCapsuleVaultOpen);
@@ -96,36 +118,22 @@ export const HUD = ({ children }: { children: ReactNode }) => {
 
         {/* 2. TOP RIGHT: 설정 (창 최소화·닫기는 맨 위 오른쪽의 기본 창 버튼) */}
         <div className={`absolute top-14 right-6 flex items-center gap-3 ${selectedPlanetId ? 'pointer-events-none' : 'pointer-events-auto'}`} style={{ WebkitAppRegion: 'no-drag' } as any}>
-          {/* One bar in groups: find · go somewhere · look back · help and settings. */}
+          {/* One bar in groups: find · learn and look around · help and settings. */}
           <div className="flex h-12 items-center gap-0.5 rounded-2xl border border-white/10 bg-white/5 px-1.5 backdrop-blur-md">
             <button onClick={() => setSearchOpen(true)} className={barButton}>
               검색 <kbd className="ml-1.5 rounded-md border border-white/10 px-1.5 text-xs text-white/50">Ctrl K</kbd>
             </button>
             <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
-            <button onClick={() => setFocusOpen(true)} className={barButton}>집중 항해</button>
-            <button onClick={() => setRadioOpen(true)} className={barButton}>우주 라디오</button>
-            <button onClick={() => setConstellationOpen(true)} className={barButton}>지식 별자리</button>
-            <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
-            <div className="relative">
-              <button onClick={() => setArchiveOpen(open => !open)} aria-expanded={archiveOpen} className={`${barButton} ${archiveOpen ? 'bg-white/[0.08] text-white' : ''}`}>
-                기록실 <span className="ml-1 text-white/45" aria-hidden="true">▾</span>
-              </button>
-              {archiveOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setArchiveOpen(false)} aria-hidden="true" />
-                  <div className="absolute right-0 top-12 z-20 w-44 rounded-2xl border border-white/10 bg-[#070b16]/95 p-1.5 shadow-2xl">
-                    {([
-                      ['훈장', () => setBadgeCaseOpen(true)],
-                      ['주간 보고서', () => setWeeklyOpen(true)],
-                    ] as const).map(([name, open]) => (
-                      <button key={name} onClick={() => { setArchiveOpen(false); open(); }} className="block w-full rounded-xl px-3.5 py-2.5 text-left hover:bg-white/[0.07]">
-                        <span className="block text-sm text-white/92">{name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <button onClick={() => openSim({})} className={barButton}>시뮬레이션 실험실</button>
+            <BarMenu name="둘러보기" items={[
+              ['집중 항해', () => setFocusOpen(true)],
+              ['우주 라디오', () => setRadioOpen(true)],
+              ['지식 별자리', () => setConstellationOpen(true)],
+            ]} />
+            <BarMenu name="기록실" items={[
+              ['훈장', () => setBadgeCaseOpen(true)],
+              ['주간 보고서', () => setWeeklyOpen(true)],
+            ]} />
             <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
             <button onClick={() => setShowGuide(true)} title="기능 안내" aria-label="기능 안내" className={`${barButton} w-9 justify-center px-0`}>?</button>
             <button onClick={() => setShowSettings(true)} className={barButton}>설정</button>

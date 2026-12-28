@@ -205,8 +205,9 @@ interface AppState {
   saveRace: (key: string, run: Run) => Promise<void>;
   repairScope: { moonId: string; recordId?: string } | null;
   /** The simulation lab: its list, or (with simId) one simulation straight away. */
-  simScope: { moonId: string; recordId?: string; simId?: string } | null;
-  openSim: (scope: { moonId: string; recordId?: string; simId?: string }) => void;
+  /** Without a moon when opened from the main screen; the moon is asked for when a note is kept. */
+  simScope: { moonId?: string; recordId?: string; simId?: string } | null;
+  openSim: (scope: { moonId?: string; recordId?: string; simId?: string }) => void;
   closeSim: () => void;
   alignmentPair: AlignmentPair | null;
   openAlignment: (pair: AlignmentPair) => void;
