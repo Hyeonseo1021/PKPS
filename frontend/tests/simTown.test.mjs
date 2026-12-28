@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { answered, board, newTownState, PEOPLE, PERSON_IDS, runTown, sceneFor, trainAt } from '../src/utils/simTown.ts';
+
+const says = (s, id, act, thing = 'none', count = 1, more = {}) => answered(s, id, 'Hello', { reply: 'Sure.', act, thing, count, better: '', why: '', ...more });
+
+test('what was asked for is handed over and paid', () => {
+  const s = says(newTownState(), 'mia', 'sell', 'coffee', 2);
+  assert.deepEqual([s.money, s.bag.map(b => b.id)], [24, ['coffee', 'coffee']]);
+  assert.ok(s.reached.includes('buy'));
+  const back = says(s, 'mia', 'refund', 'coffee');
+  assert.ok(back.money === 27 && back.bag.length === 1 && back.reached.includes('back'));
+  assert.equal(says(newTownState(), 'mia', 'refund', 'cake').money, 30);
+});
+
+test('nothing is sold that is not there or not paid for', () => {
+  assert.equal(says(newTownState(), 'mia', 'sell', 'guitar').bag.length, 0);
+  const poor = says(newTownState(), 'omar', 'sell', 'guitar');
+  assert.ok(poor.bag.length === 0 && poor.money === 30);
+  const deal = says(says(says(newTownState(), 'omar', 'cut'), 'omar', 'cut'), 'omar', 'sell', 'guitar');
+  assert.deepEqual([deal.money, deal.reached], [1, ['deal']]);
+});
+
+test('Lily goes where she is told, right or wrong', () => {
+  let s = runTown(says(newTownState(), 'lily', 'walk', 'shop'), 10);
+  assert.ok(s.lily.at === 'shop' && !s.reached.includes('guide'));
+  s = runTown(says(s, 'lily', 'walk', 'station'), 1);
+  assert.equal(s.lily.at, null);
+  assert.ok(runTown(s, 10).reached.includes('guide'));
+});
+
+test('a train takes only those with its ticket', () => {
+  assert.deepEqual([trainAt(600)?.to, trainAt(631)?.to, trainAt(610)], ['riverside', 'lakeside', null]);
+  const s = { ...says(newTownState(), 'reed', 'sell', 'riverside'), clock: 632 };
+  assert.ok(!board(s).reached.includes('train') && board(s).bag.length === 1);
+  const on = board({ ...s, clock: 601 });
+  assert.ok(on.reached.includes('train') && on.bag.length === 0);
+});
+
+test('the AI is told prices as they are, and a better sentence is kept', () => {
+  assert.ok(sceneFor(newTownState(), 'omar').facts.includes('guitar: $36'));
+  assert.ok(sceneFor(says(newTownState(), 'omar', 'cut'), 'omar').facts.includes('guitar: $29'));
+  const s = says(newTownState(), 'mia', 'none', 'none', 1, { better: 'Hello there!', why: '인사' });
+  assert.ok(s.log.some(l => l.text.includes('Hello there!')) && s.talks.mia.length === 3);
+});
+
+test('what is sent keeps to what the backend takes', () => {
+  let s = newTownState();
+  for (let i = 0; i < 20; i++) s = says(s, 'mia', 'sell', 'tea');
+  for (const id of PERSON_IDS) {
+    const scene = sceneFor(s, id);
+    assert.ok(scene.history.length <= 12 && scene.role.length <= 600 && scene.facts.length <= 20 && scene.facts.every(f => f.length <= 300), id);
+    assert.ok([...PEOPLE[id].acts, ...PEOPLE[id].things].every(x => /^[a-z][a-z0-9-]{0,30}$/.test(x.id)));
+    assert.ok(PEOPLE[id].acts.every(a => a.when.length <= 300));
+  }
+});
+
+test('a new morning fills an empty purse', () => {
+  const s = runTown({ ...newTownState(), money: 1, cut: true, clock: 1259 }, 6);
+  assert.ok(s.money === 30 && !s.cut && s.clock < 600);
+});
