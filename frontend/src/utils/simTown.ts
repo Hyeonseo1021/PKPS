@@ -11,11 +11,11 @@ interface Act { id: string; when: string; needsThing?: boolean }
 interface Person { name: string; at: PlaceId; job: string; hello: string; role: string; acts: Act[]; things: Thing[] }
 
 const thing = (id: string, name: string, ko: string, price: number): Thing => ({ id, name, ko, price });
-const SELL: Act = { id: 'sell', when: 'the visitor clearly asks to have or buy one of your things; put it in thing and how many in count' };
-const REFUND: Act = { id: 'refund', when: 'the visitor wants to return a thing they bought here, or says it is not what they wanted; put it in thing' };
+const SELL: Act = { id: 'sell', when: 'the visitor asks to have or buy things you sell, and can afford them' };
+const REFUND: Act = { id: 'refund', when: 'the visitor wants to return a thing they bought here, or says it is not what they wanted' };
 export const PEOPLE: Record<PersonId, Person> = {
-  lily: { name: 'Lily', at: 'park', job: '여행자', hello: 'Oh, hi there!', role: 'You are a traveler looking a little lost. You want to get to the train station but do not know the way. Say so only when asked how you are or whether you need help. You do not know this town at all.',
-    acts: [{ id: 'walk', when: 'the visitor tells you where to go or how to get to the station; put the place their directions lead to in thing, even if it is the wrong place' }],
+  lily: { name: 'Lily', at: 'park', job: '여행자', hello: 'Oh, hi there!', role: 'You are a friendly traveler who is lost. You are new here and know no places. Until you are at the station you need help: when someone offers help or asks how you are, say yes and ask the way to the train station.',
+    acts: [{ id: 'walk', when: 'the visitor tells you where to go or how to get there; the item is the place their directions lead to, even if it is the wrong place. Thank them' }],
     things: [thing('park', 'the park', '공원', 0), thing('cafe', 'the café, the next building to the right of the park', '카페', 0), thing('shop', 'the shop, to the right of the café', '가게', 0), thing('station', 'the station, at the right end of the street, past the shop', '역', 0)] },
   mia: { name: 'Mia', at: 'cafe', job: '카페 직원', hello: 'Hi! What can I get for you?', role: 'You are a cheerful barista at the café.', acts: [SELL, REFUND],
     things: [thing('coffee', 'hot coffee', '따뜻한 커피', 3), thing('iced-coffee', 'iced coffee', '아이스커피', 4), thing('tea', 'tea', '차', 2), thing('sandwich', 'sandwich', '샌드위치', 6), thing('cake', 'slice of cake', '케이크', 5)] },
@@ -26,16 +26,17 @@ export const PEOPLE: Record<PersonId, Person> = {
 };
 export const PERSON_IDS = Object.keys(PEOPLE) as PersonId[];
 
-export interface Turn { who: 'me' | 'them'; text: string; better?: string; why?: string }
+export interface Turn { id: number; who: 'me' | 'them'; text: string; better?: string; why?: string }
 export interface Held { id: string; from: PersonId; paid: number }
 export interface TownState extends LabState {
   /** Minutes since midnight. */
   clock: number; money: number; bag: Held[]; cut: boolean;
-  talks: Record<PersonId, Turn[]>;
+  talks: Record<PersonId, Turn[]>; nextTurn: number;
   lily: { x: number; at: PlaceId | null; to: PlaceId | null };
 }
 /** What the AI sends back for a person. */
-export interface TownReply { reply: string; act: string; thing: string; count: number; better: string; why: string }
+export interface TownReply { reply: string; act: string; items: { thing: string; count: number }[] }
+export interface Correction { better: string; why: string }
 
 export const TOWN_GOALS: LabGoal[] = [
   { id: 'buy', title: '카페에서 먹고 싶은 것 사기', hint: '미아를 누르고 영어로 말해 보세요. 말한 그대로 나와요.', learned: '주문할 때는 "Can I have ~, please?"나 "I\'d like ~, please."처럼 부탁하는 말로 한다. "I want ~"은 뜻은 통하지만 무뚝뚝하게 들린다.' },
@@ -49,7 +50,7 @@ export const TOWN_SIM: LabInfo = { id: 'town', title: '영어 마을', goal: '�
 const PURSE = 30, MORNING = 9 * 60 + 10, NIGHT = 21 * 60, WALK = 60;
 export const newTownState = (): TownState => ({
   time: 0, log: [], reached: [], clock: MORNING, money: PURSE, bag: [], cut: false,
-  talks: Object.fromEntries(PERSON_IDS.map(id => [id, [{ who: 'them', text: PEOPLE[id].hello }]])) as Record<PersonId, Turn[]>, lily: { x: PLACES.park.x, at: 'park', to: null },
+  talks: Object.fromEntries(PERSON_IDS.map(id => [id, [{ id: 0, who: 'them', text: PEOPLE[id].hello }]])) as Record<PersonId, Turn[]>, nextTurn: 1, lily: { x: PLACES.park.x, at: 'park', to: null },
 });
 
 export const clockText = (minutes: number) => `${Math.floor(minutes / 60)}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`;
@@ -84,7 +85,7 @@ export function sceneFor(s: TownState, id: PersonId) {
   const facts = [`It is ${clockText(s.clock)}.`];
   if (id === 'lily') facts.push(`You are standing at the ${s.lily.at ?? 'street'}.`, s.lily.at === 'station' ? 'You have found the station and you are thankful.' : s.lily.at === 'park' ? 'You have not found the station yet.' : 'Someone sent you here, but this is not the station.');
   else {
-    facts.push(...p.things.map(t => `${t.name}: $${priceOf(s, id, t.price)}`), bought.length ? `The visitor has bought from you: ${bought.join(', ')}.` : 'The visitor has bought nothing from you so far, so there is nothing to return.', `The visitor has $${s.money}.`);
+    facts.push(...p.things.map(t => { const price = priceOf(s, id, t.price); return `${t.name}: $${price}${price > s.money ? ', more than the visitor has, so you cannot sell it' : ''}`; }), bought.length ? `The visitor has bought from you: ${bought.join(', ')}.` : 'The visitor has bought nothing from you so far, so there is nothing to return.', `The visitor has $${s.money}.`);
     if (id === 'omar') facts.push(s.cut ? 'You have already taken 20% off everything for this visitor. You cannot go lower.' : 'You have given no discount yet. The most you can give is 20% off.');
     if (id === 'reed') facts.push('Trains to Riverside leave at 5 past every hour, trains to Lakeside at 35 past.');
   }
@@ -94,25 +95,35 @@ export function sceneFor(s: TownState, id: PersonId) {
 /** What was said and answered, and what comes of it. */
 export function answered(before: TownState, id: PersonId, said: string, r: TownReply): TownState {
   const s = { ...before, bag: [...before.bag], lily: { ...before.lily }, talks: { ...before.talks } }, p = PEOPLE[id];
-  if (r.better) say(s, 'better', `“${said}”보다 “${r.better}”가 자연스러워요. ${r.why}`.trim());
-  s.talks[id] = [...s.talks[id], { who: 'me' as const, text: said, better: r.better, why: r.why }, { who: 'them' as const, text: r.reply }].slice(-30);
-  const item = itemOf(id, r.thing);
-  if (r.act === 'sell' && item) {
-    const count = clamp(Math.round(r.count), 1, 9), price = priceOf(s, id, item.price), sum = price * count;
-    if (sum > s.money) say(s, 'short', `${josa(item.ko, '은/는')} 모두 $${sum}인데 $${s.money}밖에 없어서 사지 못했어요.`);
+  s.talks[id] = [...s.talks[id], { id: s.nextTurn++, who: 'me' as const, text: said }, { id: s.nextTurn++, who: 'them' as const, text: r.reply }].slice(-30);
+  const items = r.items.flatMap(({ thing, count }) => { const item = itemOf(id, thing); return item ? [{ item, count: clamp(Math.round(count), 1, 9) }] : []; });
+  if (r.act === 'sell' && items.length) {
+    const what = items.map(({ item, count }) => (count > 1 ? `${item.ko} ${count}개` : item.ko)).join(', '), sum = items.reduce((all, { item, count }) => all + priceOf(s, id, item.price) * count, 0);
+    if (sum > s.money) say(s, 'short', `${what}, 모두 $${sum}인데 $${s.money}밖에 없어서 사지 못했어요.`);
     else {
       s.money -= sum;
-      for (let i = 0; i < count; i++) s.bag.push({ id: item.id, from: id, paid: price });
-      say(s, 'buy', `${item.ko}${count > 1 ? ` ${count}개` : ''}, $${sum}에 샀어요.`);
+      for (const { item, count } of items) for (let i = 0; i < count; i++) s.bag.push({ id: item.id, from: id, paid: priceOf(s, id, item.price) });
+      say(s, 'buy', `${what}, $${sum}에 샀어요.`);
       if (id === 'mia') reach(s, 'buy');
       if (id === 'omar' && s.cut) reach(s, 'deal');
     }
-  } else if (r.act === 'refund' && item) {
-    const at = s.bag.findIndex(b => b.from === id && b.id === item.id);
-    if (at < 0) say(s, 'none', `가방에 ${josa(item.ko, '이/가')} 없어서 돌려줄 수 없어요.`);
-    else { const [back] = s.bag.splice(at, 1); s.money += back.paid; say(s, 'back', `${josa(item.ko, '을/를')} 돌려주고 $${back.paid}를 받았어요.`); reach(s, 'back'); }
+  } else if (r.act === 'refund') for (const { item, count } of items) {
+    let paid = 0;
+    for (let i = 0; i < count; i++) { const at = s.bag.findIndex(b => b.from === id && b.id === item.id); if (at >= 0) paid += s.bag.splice(at, 1)[0].paid; }
+    s.money += paid;
+    if (paid) { say(s, 'back', `${josa(item.ko, '을/를')} 돌려주고 $${paid}를 받았어요.`); reach(s, 'back'); } else say(s, 'none', `가방에 ${josa(item.ko, '이/가')} 없어서 돌려줄 수 없어요.`);
   } else if (r.act === 'cut' && id === 'omar' && !s.cut) { s.cut = true; say(s, 'cut', `${p.name}가 모든 값을 20% 깎아 줬어요.`); }
-  else if (r.act === 'walk' && id === 'lily' && item && item.id !== s.lily.at) { s.lily.to = item.id as PlaceId; s.lily.at = null; say(s, 'walk', `릴리가 ${item.ko} 쪽으로 걸어가요.`); }
+  else if (r.act === 'walk' && id === 'lily' && items.length && items[0].item.id !== s.lily.at) { s.lily.to = items[0].item.id as PlaceId; s.lily.at = null; say(s, 'walk', `릴리가 ${items[0].item.ko} 쪽으로 걸어가요.`); }
+  return s;
+}
+
+/** A better way to say something that was said, once it is known. */
+export function corrected(before: TownState, id: PersonId, turn: number, { better, why }: Correction): TownState {
+  const mine = before.talks[id].find(t => t.id === turn);
+  if (!better || !mine) return before;
+  const s = { ...before, talks: { ...before.talks, [id]: before.talks[id].map(t => (t.id === turn ? { ...t, better, why } : t)) } };
+  // Under what came of it, which stays the newest line.
+  s.log = [...s.log.slice(0, 1), { at: s.time, id: 'better', text: `“${mine.text}”는 “${better}”라고도 해요. ${why}`.trim() }, ...s.log.slice(1)].slice(0, 30);
   return s;
 }
 

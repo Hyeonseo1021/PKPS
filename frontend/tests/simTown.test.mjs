@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, board, newTownState, PEOPLE, PERSON_IDS, runTown, sceneFor, trainAt } from '../src/utils/simTown.ts';
+import { answered, board, corrected, newTownState, PEOPLE, PERSON_IDS, runTown, sceneFor, trainAt } from '../src/utils/simTown.ts';
 
-const says = (s, id, act, thing = 'none', count = 1, more = {}) => answered(s, id, 'Hello', { reply: 'Sure.', act, thing, count, better: '', why: '', ...more });
+const says = (s, id, act, thing, count = 1) => answered(s, id, 'Hello', { reply: 'Sure.', act, items: thing ? [{ thing, count }] : [] });
 
 test('what was asked for is handed over and paid', () => {
   const s = says(newTownState(), 'mia', 'sell', 'coffee', 2);
@@ -11,6 +11,8 @@ test('what was asked for is handed over and paid', () => {
   const back = says(s, 'mia', 'refund', 'coffee');
   assert.ok(back.money === 27 && back.bag.length === 1 && back.reached.includes('back'));
   assert.equal(says(newTownState(), 'mia', 'refund', 'cake').money, 30);
+  const both = answered(newTownState(), 'mia', 'Two teas and a cake, please.', { reply: 'Sure.', act: 'sell', items: [{ thing: 'tea', count: 2 }, { thing: 'cake', count: 1 }] });
+  assert.deepEqual([both.money, both.bag.length, both.log[0].text], [21, 3, '차 2개, 케이크, $9에 샀어요.']);
 });
 
 test('nothing is sold that is not there or not paid for', () => {
@@ -38,9 +40,13 @@ test('a train takes only those with its ticket', () => {
 });
 
 test('the AI is told prices as they are, and a better sentence is kept', () => {
-  assert.ok(sceneFor(newTownState(), 'omar').facts.includes('guitar: $36'));
+  assert.ok(sceneFor(newTownState(), 'omar').facts.some(f => f.startsWith('guitar: $36, more than')));
   assert.ok(sceneFor(says(newTownState(), 'omar', 'cut'), 'omar').facts.includes('guitar: $29'));
-  const s = says(newTownState(), 'mia', 'none', 'none', 1, { better: 'Hello there!', why: '인사' });
+  const s = says(newTownState(), 'mia', 'sell', 'tea'), better = corrected(s, 'mia', 1, { better: 'Hello there!', why: '인사' });
+  assert.ok(better.talks.mia[1].better === 'Hello there!' && better.log[0].id === 'buy' && better.log[1].text.includes('Hello there!'));
+  assert.equal(corrected(s, 'mia', 1, { better: '', why: '' }), s);
+  assert.equal(corrected(s, 'mia', 99, { better: 'x', why: '' }), s);
+});
   assert.ok(s.log.some(l => l.text.includes('Hello there!')) && s.talks.mia.length === 3);
 });
 

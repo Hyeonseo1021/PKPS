@@ -3,18 +3,19 @@ import { useAppStore } from '../../store/appStore';
 import { API_BASE, profileHeaders } from '../../utils/api';
 import { readApiResponse, requestErrorMessage } from '../../utils/apiError';
 import { carry, fresh } from '../../utils/simLab';
-import { answered, board, clockText, itemOf, newTownState, PEOPLE, PERSON_IDS, PLACES, runTown, sceneFor, TOWN_GOALS, TOWN_SIM, townNews, trainAt, type PersonId, type PlaceId, type TownReply, type TownState } from '../../utils/simTown';
+import { answered, board, clockText, corrected, itemOf, newTownState, PEOPLE, PERSON_IDS, PLACES, runTown, sceneFor, TOWN_GOALS, TOWN_SIM, townNews, trainAt, type Correction, type PersonId, type PlaceId, type TownReply, type TownState } from '../../utils/simTown';
 import { ListenButton } from '../ListenButton';
 import { quiet } from './lab';
 import { Invite, LabFrame, type LabScope } from './LabFrame';
 import { Scene } from './Scene';
 import { useTicks } from './useTicks';
 
-type Action = { type: 'tick'; seconds: number } | { type: 'answered'; id: PersonId; said: string; reply: TownReply } | { type: 'board' } | { type: 'fresh' };
+type Action = { type: 'tick'; seconds: number } | { type: 'answered'; id: PersonId; said: string; reply: TownReply } | { type: 'corrected'; id: PersonId; turn: number; correction: Correction } | { type: 'board' } | { type: 'fresh' };
 function reduce(s: TownState, a: Action): TownState {
   switch (a.type) {
     case 'tick': return runTown(s, a.seconds);
     case 'answered': return answered(s, a.id, a.said, a.reply);
+    case 'corrected': return corrected(s, a.id, a.turn, a.correction);
     case 'board': return board(s);
     case 'fresh': return carry(newTownState(), s);
   }
@@ -72,18 +73,24 @@ export function TownLab({ scope }: { scope: LabScope }) {
   const round = useRef(0);
   // Nobody is hurried: time waits while a sentence is written or answered.
   useTicks(busy || draft ? 0 : speed, useCallback(seconds => dispatch({ type: 'tick', seconds }), []));
-  const talk = near ? state.talks[near] : [], count = talk.length;
-  useEffect(() => { lines.current?.scrollTo({ top: lines.current.scrollHeight }); }, [near, count, busy]);
+  const talk = near ? state.talks[near] : [], count = talk.length, last = talk[count - 2];
+  useEffect(() => { lines.current?.scrollTo({ top: lines.current.scrollHeight }); }, [near, count, busy, last?.better]);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
     const said = draft.trim(), id = near, asked = round.current;
     if (!id || !said || busy) return;
     setBusy(true); setError('');
+    const ask = (path: string, body: unknown) => fetch(`${API_BASE}/simulations/${path}`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify(body) });
+    // The answer takes this number for the sentence.
+    const turn = state.nextTurn, before = state.talks[id][state.talks[id].length - 1].text;
     try {
-      const res = await fetch(`${API_BASE}/simulations/speak`, { method: 'POST', headers: profileHeaders(profileId, true), body: JSON.stringify({ ...sceneFor(state, id), said }) });
-      const reply = await readApiResponse<TownReply>(res, '상대의 대답을 받지 못했어요.');
-      if (asked === round.current) { dispatch({ type: 'answered', id, said, reply }); setDraft(''); }
+      const reply = await readApiResponse<TownReply>(await ask('speak', { ...sceneFor(state, id), said }), '상대의 대답을 받지 못했어요.');
+      if (asked === round.current) {
+        dispatch({ type: 'answered', id, said, reply }); setDraft('');
+        // Comes later and beside the talk; without it the talk just goes on.
+        void ask('correct', { before, said }).then(res => readApiResponse<Correction>(res, '')).then(correction => { if (asked === round.current) dispatch({ type: 'corrected', id, turn, correction }); }).catch(() => undefined);
+      }
     } catch (cause) {
       if (asked === round.current) setError(requestErrorMessage(cause, '상대의 대답을 받지 못했어요. 백엔드와 AI 연결을 확인해 주세요.'));
     }
@@ -107,7 +114,7 @@ export function TownLab({ scope }: { scope: LabScope }) {
         <p className="text-lg">{PEOPLE[near].name} <span className="text-sm text-white/55">{PEOPLE[near].job}</span></p>
         <ol ref={lines} aria-live="polite" className="custom-scrollbar mt-3 h-64 space-y-3 overflow-y-auto pr-2 leading-7">
           {talk.map((t, i) => (
-            <li key={i} className={t.who === 'me' ? 'text-right' : ''}>
+            <li key={t.id} className={t.who === 'me' ? 'text-right' : ''}>
               <span lang="en" className={`inline-block rounded-xl px-4 py-1.5 text-left ${t.who === 'me' ? 'bg-hologram-cyan/15' : 'bg-white/[0.07]'}`}>{t.text}</span>
               {t.better && <span className="mt-1 block text-sm leading-6 text-warning">이렇게도 말해 보세요. <span lang="en" className="text-white">{t.better}</span>{t.why && <span className="block text-white/60">{t.why}</span>}</span>}
               {t.who === 'them' && i === talk.length - 1 && <span className="mt-2 block"><ListenButton text={t.text} speechTag="en-US" /></span>}

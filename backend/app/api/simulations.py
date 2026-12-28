@@ -65,3 +65,19 @@ def speak(payload: Speech, x_profile_id: str = Header(alias="X-Profile-Id", min_
         return scene_service.answer(**payload.model_dump())
     except AIServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error))
+
+
+class Sentence(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    # What the other person had said before it.
+    before: str = Field(default="", max_length=400)
+    said: str = Field(min_length=1, max_length=300)
+
+
+@router.post("/correct")
+def correct(payload: Sentence, x_profile_id: str = Header(alias="X-Profile-Id", min_length=1, max_length=64)) -> dict:
+    """A more natural way to say a sentence, or empty strings. Nothing is saved."""
+    try:
+        return scene_service.correct(payload.before, payload.said)
+    except AIServiceError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error))
